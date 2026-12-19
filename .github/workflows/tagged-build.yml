@@ -1,4 +1,4 @@
-name: Tagged Windows Build
+name: Tagged Windows and Linux Build
 
 on:
   push:
@@ -6,56 +6,43 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    name: Build Windows release packages
+    name: Build and test Windows packages
     runs-on: windows-latest
-
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Validate release tag
+      - uses: actions/checkout@v4
+      - name: Validate release version
         shell: pwsh
         run: |
+          $version = "${{ github.ref_name }}" -replace '^v', ''
           if ("${{ github.ref_name }}" -notmatch '^v\d+\.\d+\.\d+(?:\.\d+)?$') {
             throw "Release tags must use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH.REVISION."
           }
-
-      - name: Configure MSBuild
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Build release packages
-        id: package
+          foreach ($source in @("app/Properties/AssemblyInfo.cs", "app/Grimoire.Updater/Properties/AssemblyInfo.cs")) {
+            $text = Get-Content -LiteralPath $source -Raw
+            $match = [regex]::Match($text, 'AssemblyFileVersion\("([^"]+)"\)')
+            if (-not $match.Success -or [version]$match.Groups[1].Value -ne [version]("$version" + $(if ($version.Split('.').Count -eq 3) { ".0" } else { "" }))) {
+              throw "The release tag and client/updater versions must match."
+            }
+          }
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build installer and Release client
         shell: pwsh
         run: |
           .\exodus.ps1 installer
-          $installer = (Get-ChildItem "dist\Grimoire-Exodus-Setup-*.msi" | Select-Object -First 1).FullName
-          if (-not $installer) { throw "The installer build did not produce an MSI." }
-
-          $portableSource = Join-Path $PWD "installer\obj\stage"
-          if (-not (Test-Path -LiteralPath $portableSource)) {
-            throw "The installer build did not produce the portable staging directory."
-          }
-
-          $version = "${{ github.ref_name }}" -replace '^v', ''
-          $portable = Join-Path $PWD "dist\Grimoire-Exodus-Portable-$version.zip"
-          Compress-Archive `
-            -Path (Join-Path $portableSource "*") `
-            -DestinationPath $portable `
-            -CompressionLevel Optimal `
-            -Force
-
-          "installer=$installer" >> $env:GITHUB_OUTPUT
-          "portable=$portable" >> $env:GITHUB_OUTPUT
-
+          .\exodus.ps1 build -Configuration Release
       - name: Run compatibility smoke tests
         shell: pwsh
         run: |
-          .\exodus.ps1 build -Configuration Release
-          .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release
+          .\tests\Test-ModernUiProtocol.ps1 -Configuration Release
+          .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release -BotDirectory .\app\Bot
           .\tests\Test-KillForRecovery.ps1 -Configuration Release
           .\tests\Test-PingMetric.ps1 -Configuration Release
           .\tests\Test-UpdateService.ps1 -Configuration Release
@@ -64,75 +51,89 @@ jobs:
           .\tests\Test-IssueReportService.ps1 -Configuration Release
           .\tests\Test-UpdaterMerge.ps1 -Configuration Release
           .\tests\Test-FlashActivation.ps1 -Configuration Release
-
-      - name: Create SHA-256 checksums
-        id: checksums
+      - name: Package portable payload
         shell: pwsh
         run: |
-          $checksumFile = Join-Path $PWD "dist\SHA256SUMS.txt"
-          $artifacts = @(
-            "${{ steps.package.outputs.installer }}"
-            "${{ steps.package.outputs.portable }}"
-          )
-          $lines = foreach ($artifact in $artifacts) {
-            $hash = (Get-FileHash -LiteralPath $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $([IO.Path]::GetFileName($artifact))"
-          }
-          [IO.File]::WriteAllLines($checksumFile, $lines)
-          "path=$checksumFile" >> $env:GITHUB_OUTPUT
-
-      - name: Upload release packages
-        uses: actions/upload-artifact@v4
+          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
+          if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
+          Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
+      - uses: actions/upload-artifact@v4
         with:
-          name: Grimoire-Exodus-${{ github.ref_name }}
+          name: Windows-packages
           path: |
-            ${{ steps.package.outputs.installer }}
-            ${{ steps.package.outputs.portable }}
-            ${{ steps.checksums.outputs.path }}
+            dist/*.msi
+            dist/*.zip
           if-no-files-found: error
 
-      - name: Publish GitHub release
-        shell: pwsh
+  appimage:
+    name: Build and test Linux AppImage
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-packages
+          path: windows-release
+      - name: Install packaging and headless-test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb xauth file desktop-file-utils appstream
+      - name: Build and smoke-test AppImage
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          unzip -q "windows-release/Grimoire-Exodus-Portable-$version.zip" -d payload
+          bash linux/build-appimage.sh payload "$version" dist
+          package="dist/Grimoire-Exodus-$version-x86_64.AppImage"
+          "$package" --exodus-smoke-test
+          test_data="$(mktemp -d -t grimoire-exodus-bootstrap.XXXXXX)"
+          trap 'rm -rf -- "$test_data"' EXIT
+          XDG_DATA_HOME="$test_data" xvfb-run --auto-servernum "$package" --exodus-bootstrap-test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linux-package
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  release:
+    name: Publish complete release
+    needs: [build, appimage]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "*-package*"
+          merge-multiple: true
+          path: dist
+      - name: Verify packages and generate combined checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          cd dist
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage")
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - name: Publish all packages together
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          $notes = Join-Path $PWD "docs\releases\$tag.md"
-          $artifacts = @(
-            "${{ steps.package.outputs.installer }}"
-            "${{ steps.package.outputs.portable }}"
-            "${{ steps.checksums.outputs.path }}"
-          )
-          gh release view $tag --repo "${{ github.repository }}" *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @artifacts --clobber --repo "${{ github.repository }}"
-            if (Test-Path -LiteralPath $notes) {
-              gh release edit $tag `
-                --repo "${{ github.repository }}" `
-                --title "Grimoire Exodus $tag" `
-                --notes-file $notes
-            }
-            else {
-              gh release edit $tag `
-                --repo "${{ github.repository }}" `
-                --title "Grimoire Exodus $tag"
-            }
-          }
-          else {
-            if (Test-Path -LiteralPath $notes) {
-              gh release create $tag @artifacts `
-                --repo "${{ github.repository }}" `
-                --title "Grimoire Exodus $tag" `
-                --notes-file $notes `
-                --latest `
-                --verify-tag
-            }
-            else {
-              gh release create $tag @artifacts `
-                --repo "${{ github.repository }}" `
-                --title "Grimoire Exodus $tag" `
-                --generate-notes `
-                --latest `
-                --verify-tag
-            }
-          }
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          notes="docs/releases/$tag.md"
+          test -f "$notes"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" --latest --verify-tag --repo "$GITHUB_REPOSITORY"
+          fi

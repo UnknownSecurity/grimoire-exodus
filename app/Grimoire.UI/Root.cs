@@ -1552,6 +1552,14 @@ namespace Grimoire.UI
 
         private void HomeBrowser_Navigating(object sender, WebBrowserNavigatingEventArgs e)
         {
+            if (e.Url != null
+                && e.Url.Scheme.Equals("grimoire-exodus", StringComparison.OrdinalIgnoreCase))
+            {
+                e.Cancel = true;
+                HandleHomeNavigationBridge();
+                return;
+            }
+
             if (e.Url == null || e.Url.Scheme.Equals("about", StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1564,6 +1572,29 @@ namespace Grimoire.UI
             {
                 e.Cancel = true;
             }
+        }
+
+        private void HandleHomeNavigationBridge()
+        {
+            if (homeUri == null
+                || homeBrowser.Url == null
+                || !string.Equals(homeBrowser.Url.LocalPath, homeUri.LocalPath, StringComparison.OrdinalIgnoreCase)
+                || homeBrowser.Document == null
+                || homeBridge == null)
+            {
+                return;
+            }
+
+            HtmlElement requestElement = homeBrowser.Document.GetElementById("grimoire-bridge-request");
+            HtmlElement responseElement = homeBrowser.Document.GetElementById("grimoire-bridge-response");
+            if (requestElement == null || responseElement == null)
+            {
+                return;
+            }
+
+            string request = requestElement.GetAttribute("data-value");
+            string response = homeBridge.InvokeNavigationRequest(request);
+            responseElement.SetAttribute("data-value", response ?? string.Empty);
         }
 
         private void HomeBrowser_DocumentCompleted(object sender, WebBrowserDocumentCompletedEventArgs e)
@@ -2807,7 +2838,7 @@ namespace Grimoire.UI
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(28)))), ((int)(((byte)(32)))), ((int)(((byte)(40)))));
-            this.ClientSize = new System.Drawing.Size(960, 620);
+            this.ClientSize = new System.Drawing.Size(1140, 620);
             this.Controls.Add(this.panel1);
             this.Controls.Add(this.GamePanel);
             this.Controls.Add(this.metricsPanel);
@@ -2942,6 +2973,7 @@ namespace Grimoire.UI
         {
             UpdateModernWindowFrame();
             LayoutClientWorkspace();
+            HandleModernWindowStateChange();
             if (startupComplete
                 && WindowState == FormWindowState.Minimized
                 && AppPreferences.Load().MinimizeToTray)
@@ -2989,6 +3021,7 @@ namespace Grimoire.UI
             WindowState = FormWindowState.Normal;
             BringToFront();
             Activate();
+            HandleModernWindowStateChange();
             UpdateRecoveryActivity(false);
         }
 

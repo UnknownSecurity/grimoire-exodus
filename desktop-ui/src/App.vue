@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Activity,
+  Archive,
   ArrowRight,
   Banknote,
   BookOpen,
@@ -258,9 +259,7 @@ const sections: Record<string, ShellSection> = {
 
 const homeActions: ShellAction[] = [
   { id: "bot-manager", label: "Bot Manager", description: "Edit and inspect the active GBot.", icon: Bot },
-  { id: "settings", label: "Settings", description: "Open global Grimoire settings.", icon: Settings },
-  { id: "bank", label: "Bank", description: "Open the active character's in-game bank.", icon: Banknote, requiresLogin: true },
-  { id: "ultra-kit", label: "Ultra Kit", description: "Monitor the current encounter.", icon: ShieldCheck, requiresLogin: true }
+  { id: "settings", label: "Settings", description: "Open global Grimoire settings.", icon: Settings }
 ];
 
 const toolActions: ShellAction[] = [
@@ -802,6 +801,11 @@ function reportViewport() {
   });
 }
 
+function refreshViewportAfterWindowChange() {
+  lastViewportKey = "";
+  reportViewport();
+}
+
 watch(showGame, () => {
   lastViewportKey = "";
   nextTick(reportViewport);
@@ -820,6 +824,7 @@ watch(gameSlot, (current, previous) => {
 
 onMounted(async () => {
   document.addEventListener("scroll", revealScrollbars, true);
+  window.addEventListener("resize", refreshViewportAfterWindowChange);
   if (!bridge.available) {
     store.fail("This shell must run inside Grimoire Exodus.");
     return;
@@ -852,6 +857,7 @@ onBeforeUnmount(() => {
   window.clearTimeout(actionNoticeTimer);
   window.clearTimeout(scrollbarHideTimer);
   document.removeEventListener("scroll", revealScrollbars, true);
+  window.removeEventListener("resize", refreshViewportAfterWindowChange);
   document.documentElement.classList.remove("is-scrolling");
   routeMotion?.stop();
 });
@@ -1116,6 +1122,7 @@ onBeforeUnmount(() => {
                     <li><span>✓</span>Encrypted one-click Account Locker<strong>Done</strong></li>
                     <li><span>✓</span>Experimental multi-client workspace<strong>Done</strong></li>
                     <li><span>✓</span>Bundled native Flash runtime and verified updates<strong>Done</strong></li>
+                    <li><span>✓</span>Self-contained Linux AppImage release package<strong>Done</strong></li>
                     <li><span>✓</span>Startup diagnostics, tray controls, and crash recovery<strong>Done</strong></li>
                     <li><span>✓</span>Flash.ocx / Ruffle engine switcher<strong>Experimental</strong></li>
                     <li><span>•</span>Remote companion control<strong>Planned</strong></li>
@@ -1131,6 +1138,7 @@ onBeforeUnmount(() => {
               </header>
               <Transition name="accordion">
                 <form v-if="openAccordion === 'report'" class="accordion-body report-form" autocomplete="off" @submit.prevent="submitReport">
+                  <p class="contact-note">You can also contact me on Reddit at <button type="button" @click="openHomeLink('https://www.reddit.com/user/Helpful_Cow466/')">u/Helpful_Cow466</button>.</p>
                   <div class="report-grid">
                     <label>Report type<select v-model="reportCategory"><option value="Bug">Bug report</option><option value="Feature">Feature request</option><option value="Support">General support</option></select></label>
                     <label>Grimoire version<input :value="store.snapshot.version" type="text" readonly /></label>
@@ -1204,6 +1212,17 @@ onBeforeUnmount(() => {
       >
         <ChevronDown v-if="statsVisible" :size="16" />
         <ChevronUp v-else :size="16" />
+      </button>
+      <button
+        v-if="showGame"
+        class="bank-quick"
+        type="button"
+        title="Open bank"
+        aria-label="Open bank"
+        :disabled="!activeSession?.isLoggedIn || actionPending"
+        @click="openTool('bank')"
+      >
+        <Archive :size="16" />
       </button>
       <div class="status-actions">
         <div v-if="store.snapshot.location.available" class="location-controls">

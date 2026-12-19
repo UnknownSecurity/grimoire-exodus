@@ -30,6 +30,8 @@ $shellStoreSource = Join-Path $rootDirectory "desktop-ui\src\stores\app.ts"
 $shellStylesSource = Join-Path $rootDirectory "desktop-ui\src\styles.css"
 $shellPackageSource = Join-Path $rootDirectory "desktop-ui\package.json"
 $rootShellSource = Join-Path $rootDirectory "app\Grimoire.UI\Root.ModernShell.cs"
+$rootSource = Join-Path $rootDirectory "app\Grimoire.UI\Root.cs"
+$legacyHomeSource = Join-Path $rootDirectory "app\Resources\Home\index.html"
 $shellHostSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernShellHost.cs"
 $protocolSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernUiProtocol.cs"
 $rootMultiClientSource = Join-Path $rootDirectory "app\Grimoire.UI\Root.MultiClient.cs"
@@ -39,7 +41,7 @@ $ruffleBadgeSource = Join-Path $rootDirectory "app\Resources\Brand\ruffle-logo.p
 $flashBadgeOutput = Join-Path $outputDirectory "Resources\Brand\flash-logo.png"
 $ruffleBadgeOutput = Join-Path $outputDirectory "Resources\Brand\ruffle-logo.png"
 
-foreach ($requiredPath in @($compiler, $source, $client, $json, $shellSource, $shellIndexSource, $shellStoreSource, $shellStylesSource, $shellPackageSource, $rootShellSource, $shellHostSource, $protocolSource, $rootMultiClientSource, $ruffleBridgeSource, $flashBadgeSource, $ruffleBadgeSource, $flashBadgeOutput, $ruffleBadgeOutput)) {
+foreach ($requiredPath in @($compiler, $source, $client, $json, $shellSource, $shellIndexSource, $shellStoreSource, $shellStylesSource, $shellPackageSource, $rootShellSource, $rootSource, $legacyHomeSource, $shellHostSource, $protocolSource, $rootMultiClientSource, $ruffleBridgeSource, $flashBadgeSource, $ruffleBadgeSource, $flashBadgeOutput, $ruffleBadgeOutput)) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required modern UI smoke-test input was not found: $requiredPath"
     }
@@ -51,6 +53,8 @@ $shellStoreText = Get-Content -LiteralPath $shellStoreSource -Raw
 $shellStylesText = Get-Content -LiteralPath $shellStylesSource -Raw
 $shellPackageText = Get-Content -LiteralPath $shellPackageSource -Raw
 $rootShellText = Get-Content -LiteralPath $rootShellSource -Raw
+$rootText = Get-Content -LiteralPath $rootSource -Raw
+$legacyHomeText = Get-Content -LiteralPath $legacyHomeSource -Raw
 $shellHostText = Get-Content -LiteralPath $shellHostSource -Raw
 $protocolText = Get-Content -LiteralPath $protocolSource -Raw
 $rootMultiClientText = Get-Content -LiteralPath $rootMultiClientSource -Raw
@@ -58,6 +62,11 @@ $ruffleBridgeText = Get-Content -LiteralPath $ruffleBridgeSource -Raw
 $quickLoadLabels = [regex]::Matches($shellText, "Quick Load\s*<ChevronDown").Count
 if ($quickLoadLabels -ne 1) {
     throw "The modern shell must expose exactly one Quick Load label; found $quickLoadLabels."
+}
+
+if (($legacyHomeText -notmatch 'grimoire-exodus://bridge/invoke') -or
+    ($rootText -notmatch 'HandleHomeNavigationBridge')) {
+    throw "The legacy Home surface must retain its trusted Wine-compatible navigation bridge."
 }
 
 if ($shellText -match 'v-else-if="routeWorkspace"') {
@@ -118,6 +127,11 @@ if (($rootShellText -notmatch 'ModernMinimumWidthLogicalPixels\s*=\s*960') -or
     ($rootShellText -notmatch 'MinimumSize\s*=\s*GetModernMinimumSize\(\)')) {
     throw "The modern shell must enforce a DPI-aware minimum window size."
 }
+if (($rootText -notmatch 'ClientSize\s*=\s*new\s+System\.Drawing\.Size\(1140,\s*620\)') -or
+    ($shellStylesText -notmatch 'grid-template:\s*52px\s+minmax\(0,\s*1fr\)\s+32px\s*/\s*196px') -or
+    ($shellStylesText -notmatch '\.side-tools button\s*\{[^}]*min-height:\s*34px')) {
+    throw "The default modern window must reveal the full compact sidebar and reserve more space for workspace components."
+}
 if (($rootShellText -notmatch 'modernStartupPresentationPending') -or
     ($rootShellText -notmatch 'Opacity\s*=\s*0d') -or
     ($rootShellText -notmatch 'CompleteModernStartupPresentation\(\)') -or
@@ -136,6 +150,13 @@ if (($rootShellText -notmatch 'FallbackToLegacyShell[\s\S]{0,1800}CompleteModern
 if ($rootShellText -notmatch 'ShouldApplyViewport') {
     throw "The native modern shell must ignore duplicate viewport reports so the AQW surface is not repeatedly rebound."
 }
+if (($rootShellText -notmatch 'RestoreModernShellAfterMinimize') -or
+    ($rootShellText -notmatch 'ApplyModernClientSurfaceLayout\(true\)') -or
+    ($rootShellText -notmatch 'SetWindowPos\([\s\S]{0,600}workspace\.ClientControl\.Handle') -or
+    ($shellHostText -notmatch 'RefreshAfterWindowRestore') -or
+    ($shellText -notmatch 'window\.addEventListener\("resize",\s*refreshViewportAfterWindowChange\)')) {
+    throw "Restoring a minimized modern window must reapply the native client bounds and republish the web viewport."
+}
 if ($shellText -notmatch 'v-if="store\.snapshot\.multiClientEnabled"\s+class="client-tabs"') {
     throw "The modern shell must hide client tabs when experimental multi-client mode is disabled."
 }
@@ -147,6 +168,12 @@ if ($shellText -match 'Native engine preserved') {
 }
 if (($shellText -notmatch 'class="stats-toggle"') -or ($shellText -notmatch "'stats-hidden': !showStatusCards")) {
     throw "The modern status bar must provide an arrow toggle for the operations cards."
+}
+if (($shellText -notmatch 'class="bank-quick"') -or
+    ($shellText -notmatch '<Archive\s+:size="16"') -or
+    ($shellText -notmatch '@click="openTool\(''bank''\)"') -or
+    ($shellStylesText -notmatch '\.statusbar \.stats-toggle,[\s\S]{0,100}\.statusbar \.bank-quick[\s\S]{0,180}border-color:\s*transparent')) {
+    throw "The modern status bar must expose borderless Bank and status-card icon actions."
 }
 if (($rootShellText -notmatch '\["hideDeviceStats"\]\s*=\s*GetDesktopPreferences\(\)\.HideDeviceStats') -or
     ($shellStoreText -notmatch 'hideDeviceStats:\s*boolean') -or
@@ -248,6 +275,19 @@ foreach ($action in @("location.refresh", "location.pads", "location.move")) {
     if ($protocolText -notmatch ('["'']' + [regex]::Escape($action) + '["'']')) {
         throw "The modern UI protocol allowlist is missing the '$action' action."
     }
+}
+
+$homeActionsBlock = [regex]::Match(
+    $shellText,
+    'const\s+homeActions:\s*ShellAction\[\]\s*=\s*\[(?<body>[\s\S]*?)\];',
+    [Text.RegularExpressions.RegexOptions]::Singleline).Groups['body'].Value
+if ([string]::IsNullOrWhiteSpace($homeActionsBlock) -or
+    $homeActionsBlock -match 'id:\s*"(?:bank|ultra-kit)"') {
+    throw "Bank and Ultra Kit must remain in Tools instead of being duplicated on Home."
+}
+if (($shellText -notmatch 'https://www\.reddit\.com/user/Helpful_Cow466/') -or
+    ($rootShellText -notmatch 'https://www\.reddit\.com/user/Helpful_Cow466/')) {
+    throw "The Home contact panel must expose the approved Reddit contact link."
 }
 
 if (($rootShellText -notmatch 'World\.CellInfo\(requestedCell\)') -or

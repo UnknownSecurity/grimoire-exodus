@@ -546,6 +546,12 @@
     }
     .roadmap-item.done .status-tag { border-color: #315e4c; color: #71c6a1; }
     .report-form { padding-top: 13px; }
+    .report-contact {
+      margin: 0 0 12px;
+      color: #bdb5c8;
+      font-size: 11px;
+      line-height: 1.45;
+    }
     .report-grid {
       display: -ms-flexbox;
       display: flex;
@@ -878,6 +884,7 @@
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Grimoire Home with an encrypted, one-click Account Locker<span class="status-tag">Done</span></li>
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Conventional commit linting with Commitlint and Husky<span class="status-tag">Done</span></li>
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Tag-triggered GitHub Actions release builds<span class="status-tag">Done</span></li>
+                    <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Self-contained x86_64 Linux AppImage with isolated local data<span class="status-tag">Done</span></li>
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Experimental multi-client workspace with per-client state and an advanced unlimited override<span class="status-tag">Done</span></li>
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Windows installer with desktop-shortcut and launch-after-setup options<span class="status-tag">Done</span></li>
                     <li class="roadmap-item done"><span class="roadmap-dot">✓</span>Bundled native Flash runtime instead of a separate Clean Flash installation<span class="status-tag">Done</span></li>
@@ -904,6 +911,7 @@
                   <span class="accordion-chevron" aria-hidden="true">+</span>
                 </button>
                 <div id="report-content" class="accordion-content">
+                  <p class="report-contact">You can also contact me on Reddit at <button class="credit-link" type="button" onclick="openExternal('https://www.reddit.com/user/Helpful_Cow466/')">u/Helpful_Cow466</button>.</p>
                   <form id="report-form" class="report-form" autocomplete="off" onsubmit="submitIssueReport(); return false;">
                     <label class="report-honeypot" aria-hidden="true">Website<input id="report-website" type="text" tabindex="-1" autocomplete="off"></label>
                     <div class="report-grid">
@@ -1008,36 +1016,70 @@
     ];
 
     function parseHostResponse(raw) {
-      try { return JSON.parse(raw); }
-      catch (error) { return { success: false, message: "The Grimoire Home bridge returned an invalid response.", accounts: [] }; }
+      try { return JSON.parse(String(raw)); }
+      catch (error) {
+        return {
+          success: false,
+          bridgeInvalid: true,
+          message: "The Grimoire Home bridge returned an invalid response.",
+          accounts: []
+        };
+      }
+    }
+
+    function invokeNavigationHost(method, args) {
+      var requestElement = document.getElementById("grimoire-bridge-request");
+      var responseElement = document.getElementById("grimoire-bridge-response");
+      if (!requestElement) {
+        requestElement = document.createElement("span");
+        requestElement.id = "grimoire-bridge-request";
+        requestElement.style.display = "none";
+        document.body.appendChild(requestElement);
+      }
+      if (!responseElement) {
+        responseElement = document.createElement("span");
+        responseElement.id = "grimoire-bridge-response";
+        responseElement.style.display = "none";
+        document.body.appendChild(responseElement);
+      }
+
+      requestElement.setAttribute("data-value", JSON.stringify({ method: method, arguments: args }));
+      responseElement.setAttribute("data-value", "");
+      try { window.location.href = "grimoire-exodus://bridge/invoke"; }
+      catch (error) { }
+      return parseHostResponse(responseElement.getAttribute("data-value"));
     }
 
     function invokeHost(method, first, second, third, fourth, fifth, sixth, seventh) {
-      if (!window.external) {
-        return { success: false, message: "The Grimoire Home bridge is unavailable.", accounts: [] };
+      var args = [first, second, third, fourth, fifth, sixth, seventh];
+      var raw;
+
+      if (window.external) {
+        try {
+          if (method === "GetState") raw = window.external.GetState();
+          if (method === "SaveAccount") raw = window.external.SaveAccount(first, second, third);
+          if (method === "RemoveAccount") raw = window.external.RemoveAccount(first);
+          if (method === "OpenAccount") raw = window.external.OpenAccount(first);
+          if (method === "OpenGame") raw = window.external.OpenGame();
+          if (method === "OpenRunningClient") raw = window.external.OpenRunningClient();
+          if (method === "OpenClient") raw = window.external.OpenClient(first);
+          if (method === "AddClient") raw = window.external.AddClient();
+          if (method === "OpenBotFolder") raw = window.external.OpenBotFolder();
+          if (method === "OpenWebsite") raw = window.external.OpenWebsite(first);
+          if (method === "BeginIssueReport") raw = window.external.BeginIssueReport(first, second, third, fourth, fifth, sixth, seventh);
+          if (method === "GetIssueReportStatus") raw = window.external.GetIssueReportStatus(first);
+          if (method === "BeginCompatibilityCheck") raw = window.external.BeginCompatibilityCheck();
+          if (method === "GetCompatibilityCheckStatus") raw = window.external.GetCompatibilityCheckStatus(first);
+          if (method === "CopyCompatibilityCheckResults") raw = window.external.CopyCompatibilityCheckResults(first);
+
+          if (typeof raw !== "undefined" && raw !== null) {
+            var directResponse = parseHostResponse(raw);
+            if (!directResponse.bridgeInvalid) return directResponse;
+          }
+        } catch (error) { }
       }
 
-      try {
-        if (method === "GetState") return parseHostResponse(window.external.GetState());
-        if (method === "SaveAccount") return parseHostResponse(window.external.SaveAccount(first, second, third));
-        if (method === "RemoveAccount") return parseHostResponse(window.external.RemoveAccount(first));
-        if (method === "OpenAccount") return parseHostResponse(window.external.OpenAccount(first));
-        if (method === "OpenGame") return parseHostResponse(window.external.OpenGame());
-        if (method === "OpenRunningClient") return parseHostResponse(window.external.OpenRunningClient());
-        if (method === "OpenClient") return parseHostResponse(window.external.OpenClient(first));
-        if (method === "AddClient") return parseHostResponse(window.external.AddClient());
-        if (method === "OpenBotFolder") return parseHostResponse(window.external.OpenBotFolder());
-        if (method === "OpenWebsite") return parseHostResponse(window.external.OpenWebsite(first));
-        if (method === "BeginIssueReport") return parseHostResponse(window.external.BeginIssueReport(first, second, third, fourth, fifth, sixth, seventh));
-        if (method === "GetIssueReportStatus") return parseHostResponse(window.external.GetIssueReportStatus(first));
-        if (method === "BeginCompatibilityCheck") return parseHostResponse(window.external.BeginCompatibilityCheck());
-        if (method === "GetCompatibilityCheckStatus") return parseHostResponse(window.external.GetCompatibilityCheckStatus(first));
-        if (method === "CopyCompatibilityCheckResults") return parseHostResponse(window.external.CopyCompatibilityCheckResults(first));
-      } catch (error) {
-        return { success: false, message: error.message || "Grimoire could not complete the request.", accounts: [] };
-      }
-
-      return { success: false, message: "Unknown Grimoire Home action.", accounts: [] };
+      return invokeNavigationHost(method, args);
     }
 
     function showNotice(message, isError, progress) {

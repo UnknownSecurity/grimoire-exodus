@@ -1,5 +1,7 @@
 # Store text files with LF line endings in the repository.
 * text=auto
+*.sh text eol=lf
+linux/AppRun text eol=lf
 
 # Mark binaries so git never diffs or converts them.
 *.dll binary

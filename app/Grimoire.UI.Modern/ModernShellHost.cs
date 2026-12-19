@@ -104,6 +104,18 @@ namespace Grimoire.UI.Modern
             PublishState(false);
         }
 
+        public void RefreshAfterWindowRestore()
+        {
+            if (disposed || !initialized || webView.CoreWebView2 == null)
+                return;
+
+            PerformLayout();
+            webView.PerformLayout();
+            _ = webView.CoreWebView2.ExecuteScriptAsync(
+                "window.dispatchEvent(new Event('resize')); void 0;");
+            RequestStatePublication();
+        }
+
         private void ConfigureBrowser(string resourcesPath)
         {
             CoreWebView2Settings settings = webView.CoreWebView2.Settings;

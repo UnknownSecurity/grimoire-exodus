@@ -23,6 +23,9 @@ namespace Grimoire.UI
         private const int DwmNcRenderingEnabled = 2;
         private const int WmNcCalcSize = 0x0083;
         private const int WmNcHitTest = 0x0084;
+        private const uint SwpNoActivate = 0x0010;
+        private const uint SwpNoZOrder = 0x0004;
+        private const uint SwpFrameChanged = 0x0020;
         private const int HtClient = 1;
         private const int HtLeft = 10;
         private const int HtRight = 11;
@@ -73,6 +76,16 @@ namespace Grimoire.UI
             IntPtr windowHandle,
             ref NativeDwmMargins margins);
 
+        [DllImport("user32.dll", CallingConvention = CallingConvention.Winapi, SetLastError = true)]
+        private static extern bool SetWindowPos(
+            IntPtr windowHandle,
+            IntPtr insertAfter,
+            int x,
+            int y,
+            int width,
+            int height,
+            uint flags);
+
         private bool modernShellRequested;
         private bool modernShellActive;
         private bool modernShellInitializationAttempted;
@@ -81,6 +94,7 @@ namespace Grimoire.UI
         private bool legacyHeaderWasVisible;
         private bool legacyMetricsWereVisible;
         private bool legacyClientStripWasVisible;
+        private FormWindowState lastObservedWindowState = FormWindowState.Normal;
         private double legacyWindowOpacity = 1d;
         private Rectangle modernGameViewportBounds = Rectangle.Empty;
         private Rectangle legacyGamePanelBounds;
@@ -232,7 +246,7 @@ namespace Grimoire.UI
             Opacity = legacyWindowOpacity;
         }
 
-        private void ApplyModernClientSurfaceLayout()
+        private void ApplyModernClientSurfaceLayout(bool forceNativeLayout = false)
         {
             if (!modernShellActive)
                 return;
@@ -254,7 +268,71 @@ namespace Grimoire.UI
                 workspace.Host.Bounds = bounds.IsEmpty && requiresVisibleInitialization
                     ? GamePanel.ClientRectangle
                     : bounds;
+
+                if (!forceNativeLayout || workspace.Host.Bounds.IsEmpty)
+                    continue;
+
+                Rectangle hostBounds = workspace.Host.Bounds;
+                if (workspace.Host.IsHandleCreated)
+                {
+                    SetWindowPos(
+                        workspace.Host.Handle,
+                        IntPtr.Zero,
+                        hostBounds.X,
+                        hostBounds.Y,
+                        hostBounds.Width,
+                        hostBounds.Height,
+                        SwpNoActivate | SwpNoZOrder | SwpFrameChanged);
+                }
+
+                workspace.Host.PerformLayout();
+                if (workspace.ClientControl != null
+                    && workspace.ClientControl.IsHandleCreated
+                    && workspace.ClientControl.Visible)
+                {
+                    SetWindowPos(
+                        workspace.ClientControl.Handle,
+                        IntPtr.Zero,
+                        0,
+                        0,
+                        workspace.Host.ClientSize.Width,
+                        workspace.Host.ClientSize.Height,
+                        SwpNoActivate | SwpNoZOrder | SwpFrameChanged);
+                }
             }
+        }
+
+        private void HandleModernWindowStateChange()
+        {
+            FormWindowState currentState = WindowState;
+            bool restoredFromMinimized = lastObservedWindowState == FormWindowState.Minimized
+                && currentState != FormWindowState.Minimized;
+            lastObservedWindowState = currentState;
+
+            if (!restoredFromMinimized || !modernShellActive || IsDisposed || Disposing)
+                return;
+
+            BeginInvoke(new Action(RestoreModernShellAfterMinimize));
+        }
+
+        private void RestoreModernShellAfterMinimize()
+        {
+            if (!modernShellActive
+                || modernShellHost == null
+                || IsDisposed
+                || Disposing
+                || WindowState == FormWindowState.Minimized)
+            {
+                return;
+            }
+
+            ApplyModernWindowFrameLayout();
+            GamePanel.PerformLayout();
+            modernShellHost.Bounds = GamePanel.ClientRectangle;
+            modernShellHost.RefreshAfterWindowRestore();
+            ApplyModernClientSurfaceLayout(true);
+            RestoreWorkspaceZOrder();
+            GamePanel.Invalidate(true);
         }
 
         private void ApplyModernWorkspaceZOrder()
@@ -681,6 +759,10 @@ namespace Grimoire.UI
                 || string.Equals(
                     normalized,
                     "https://github.com/UnknownSecurity/grimoire-mobile/releases/latest",
+                    StringComparison.OrdinalIgnoreCase)
+                || string.Equals(
+                    normalized,
+                    "https://www.reddit.com/user/Helpful_Cow466/",
                     StringComparison.OrdinalIgnoreCase)
                 || normalized.StartsWith(
                     "https://github.com/UnknownSecurity/grimoire-exodus/issues/",

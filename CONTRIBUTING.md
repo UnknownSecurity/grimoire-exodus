@@ -28,6 +28,21 @@ data, or credentials.
 
 ## Testing changes
 
+For repository navigation, install the Graphify CLI in an isolated Python 3.12
+environment (the official package name has two trailing y characters):
+
+```powershell
+uv tool install --python 3.12 graphifyy
+graphify --version
+graphify reflect --if-stale
+graphify query "release packaging"
+```
+
+The `uv` tool executable directory must be on `PATH`. Run `uv tool update-shell`
+and reopen the shell if `graphify` is not found. After source changes, run
+`graphify update .`; this refreshes the code graph locally without an LLM.
+Keep Graphify caches, local paths, memory, and reflections untracked.
+
 Run the checks relevant to your change:
 
 ```powershell
@@ -41,7 +56,7 @@ For release, runtime, or installer changes, also run:
 .\exodus.ps1 installer
 ```
 
-Confirm UI changes at the default 960×620 window size. Changes to the private
+Confirm UI changes at the default 1140×620 size and the 960×620 minimum size. Changes to the private
 Flash activation path should also run `tests\Test-FlashActivation.ps1` from a
 Developer PowerShell environment.
 

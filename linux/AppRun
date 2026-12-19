@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APPDIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+SELF_APPIMAGE="${APPIMAGE:-}"
+WINE_RUNNER="$APPDIR/usr/libexec/wine-runtime/AppRun"
+WINE_ADDONS="$APPDIR/usr/libexec/wine-addons"
+WINE_GECKO_X86="$WINE_ADDONS/wine-gecko-2.47.4-x86.msi"
+WINE_GECKO_X64="$WINE_ADDONS/wine-gecko-2.47.4-x86_64.msi"
+WINETRICKS_CACHE="$APPDIR/usr/libexec/winetricks-cache"
+DOTNET40_INSTALLER="$WINETRICKS_CACHE/dotnet40/dotNetFx40_Full_x86_x64.exe"
+DOTNET48_INSTALLER="$WINETRICKS_CACHE/dotnet48/ndp48-x86-x64-allos-enu.exe"
+CLIENT="$APPDIR/usr/lib/grimoire-exodus/Grimoire Exodus.exe"
+
+if [[ ! -x "$WINE_RUNNER" ]]; then
+  printf 'Grimoire Exodus: bundled Wine runtime is missing.\n' >&2
+  exit 1
+fi
+if [[ ! -f "$CLIENT" ]]; then
+  printf 'Grimoire Exodus: Windows application payload is missing.\n' >&2
+  exit 1
+fi
+if [[ ! -f "$DOTNET40_INSTALLER" || ! -f "$DOTNET48_INSTALLER" \
+  || ! -f "$WINE_GECKO_X86" || ! -f "$WINE_GECKO_X64" ]]; then
+  printf 'Grimoire Exodus: bundled Wine compatibility components are missing.\n' >&2
+  exit 1
+fi
+
+DATA_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/grimoire-exodus"
+export WINEPREFIX="$DATA_ROOT/wine-prefix"
+export WINEDEBUG="${WINEDEBUG:--all}"
+export WINE_MONO_CACHE_DIR="$WINE_ADDONS"
+export WINE_GECKO_CACHE_DIR="$WINE_ADDONS"
+mkdir -p "$WINEPREFIX"
+
+if [[ "${1:-}" == "--exodus-smoke-test" ]]; then
+  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine --version
+  test -r "$CLIENT"
+  test -r "$DOTNET40_INSTALLER"
+  test -r "$DOTNET48_INSTALLER"
+  test -r "$WINE_GECKO_X86"
+  test -r "$WINE_GECKO_X64"
+  test -w "$WINEPREFIX"
+  printf 'PASS: bundled Wine, native .NET installers, both Gecko architectures, Grimoire payload, and persistent data directory are available.\n'
+  exit 0
+fi
+
+BOOTSTRAP_TEST=false
+if [[ "${1:-}" == "--exodus-bootstrap-test" ]]; then
+  BOOTSTRAP_TEST=true
+fi
+
+DOTNET48_MARKER="$WINEPREFIX/drive_c/windows/dotnet48.installed.workaround"
+if [[ ! -f "$DOTNET48_MARKER" ]]; then
+  printf 'Preparing the private Grimoire Exodus .NET environment. This one-time step can take several minutes...\n'
+  env -u APPIMAGE -u APPDIR \
+    W_CACHE="$WINETRICKS_CACHE" \
+    WINE_SKIP_MONO_INSTALLATION=1 \
+    WINE_SKIP_GECKO_INSTALLATION=1 \
+    WINEDLLOVERRIDES='mscoree,mshtml=' \
+    "$WINE_RUNNER" winetricks -q dotnet48
+  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -k || true
+  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -w || true
+
+  if [[ -n "$SELF_APPIMAGE" && -x "$SELF_APPIMAGE" ]]; then
+    exec env -u APPDIR "$SELF_APPIMAGE" "$@"
+  fi
+fi
+
+if [[ "$BOOTSTRAP_TEST" == true ]]; then
+  test -f "$DOTNET48_MARKER"
+  printf 'PASS: the private native .NET Framework 4.8 prefix was prepared successfully.\n'
+  exit 0
+fi
+
+# WebView2 is a Windows-only runtime. The legacy shell keeps the same native
+# bot engine and bundled Flash client available under Wine.
+exec env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine "$CLIENT" --legacy-ui "$@"

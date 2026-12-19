@@ -4,7 +4,7 @@
 
 Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It is developed and maintained by **dsenin**.
 
-Version 1.7.0 is the latest stable release. It introduces the optional Modern UI with custom window controls, animated navigation, Home tools, Account Locker, live Cell/Pad controls, runtime status cards, bot and option notifications, and the complete native tool set. The Legacy UI remains available, Flash.ocx remains the default engine, and legacy `.gbot` compatibility is preserved.
+Version 1.8.0 adds a tagged Linux AppImage build, restores the modern shell correctly after minimize/Alt+Tab, and refines the Home and status-bar actions. The optional Modern UI retains its custom window controls, animated navigation, Home tools, Account Locker, live Cell/Pad controls, runtime status cards, bot and option notifications, and complete native tool set. The Legacy UI remains available, Flash.ocx remains the default engine, and legacy `.gbot` compatibility is preserved.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -33,6 +33,7 @@ Use the dedicated Exodus developer CLI from PowerShell:
 .\exodus.ps1 dev
 .\exodus.ps1 runtime
 .\exodus.ps1 installer
+.\exodus.ps1 appimage
 .\exodus.ps1 version -Part patch
 .\exodus.ps1 plugin -Name MyPlugin
 .\exodus.ps1 man
@@ -41,6 +42,21 @@ Use the dedicated Exodus developer CLI from PowerShell:
 Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default outputs are built in a clean staging directory and published only after the complete payload succeeds, preventing an older executable from being mixed with newer libraries after a downgrade. If that output is in use, the CLI leaves it unchanged and asks you to close that instance or use `-OutputDirectory` for an isolated build. The CLI verifies and copies `Flash.ocx` beside the executable; Windows activates it through the embedded registration-free COM manifest, without changing the system Flash registration. It also downloads and verifies the allowlisted official Ruffle 0.7.1 web runtime used by the opt-in experimental engine. The CLI preserves the legacy internal `Grimoire` assembly identity required by existing dependencies, while leaving only the branded executable in the final output. `dev` performs a verbose Debug build and launches it directly. `plugin` creates a standalone starter workspace under `plugin-workspaces` unless `-OutputDirectory` is supplied.
 
 `installer` builds Release in an isolated staging directory and creates `dist\Grimoire-Exodus-Setup-<version>.msi` with WiX Toolset 3.14.1. Setup offers an optional desktop shortcut and a **Launch Grimoire Exodus** checkbox on its final page. Writable settings, hotkeys, sets, plugins, the encrypted account vault, and its bounded character visuals live under `%LOCALAPPDATA%\Grimoire Exodus`, while user-managed GBots live under `Documents\Grimoire\Bot`, so an installation under Program Files runs without administrator rights. Both WiX and the Flash archive are downloaded into the ignored `.tools` cache and verified with pinned SHA-256 hashes. Tagged GitHub releases publish both the native MSI and a portable ZIP made from the same validated payload.
+
+`appimage` builds the Release payload and packages it in WSL as `dist\Grimoire-Exodus-<version>-x86_64.AppImage`. Tagged releases build the same artifact on Ubuntu, run its packaged-runtime smoke test, add it to the GitHub release, and include it in `SHA256SUMS.txt`.
+
+## Linux AppImage
+
+The x86_64 AppImage contains the validated Windows portable payload and a pinned, self-contained Wine runtime, so a separate Wine installation is not required. It is intended for x86_64 desktop distributions such as Debian, Ubuntu, Fedora, and Arch; validation was performed on Ubuntu 24.04 under WSL. Other distributions still need testing. Make it executable and run it:
+
+```bash
+chmod +x Grimoire-Exodus-1.8.0-x86_64.AppImage
+./Grimoire-Exodus-1.8.0-x86_64.AppImage
+```
+
+Microsoft supports WebView2 only on Windows, so the Linux launcher deliberately uses Grimoire's legacy shell. The bundled Flash client, native bot engine, GBot format, tools, and local Account Locker remain the same. Linux state is stored under `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`; account data and the Wine prefix stay on the local machine and are never written into the AppImage or source tree. See [linux/README.md](linux/README.md) for the reproducible build and smoke-test commands.
+
+The first launch silently prepares an isolated native .NET Framework 4.8 Wine prefix from checksum-pinned offline installers and may take several minutes. It needs no separate Wine installation or first-run download; later launches reuse the prepared prefix.
 
 The compact **Quick Load** toolbar button opens a searchable, scrollable selector that combines official GBots bundled in the release `Bot` directory with user-managed GBots in `Documents\Grimoire\Bot` and sorts them by name. Existing bots from the previous `%LOCALAPPDATA%\Grimoire Exodus\Bots` or portable `Bots` locations are copied into the Documents folder on first use without overwriting files already there.
 
@@ -90,6 +106,10 @@ The installer build uses [WiX Toolset 3.14.1](https://github.com/wixtoolset/wix3
 
 The experimental engine includes the official [Ruffle](https://github.com/ruffle-rs/ruffle) 0.7.1 self-hosted runtime under its MIT or Apache-2.0 license. Its license files are shipped beside the runtime. The host uses the [Microsoft Edge WebView2 SDK](https://developer.microsoft.com/microsoft-edge/webview2/) 1.0.4314.35; its license and notice are included in release packages. The WebView2 Runtime itself is supplied and serviced by Microsoft.
 
+### Wine AppImage
+
+The Linux package embeds a flattened, checksum-pinned [pkgforge-dev Wine AppImage](https://github.com/pkgforge-dev/wine-AppImage) runtime, currently based on Wine 11.23, plus the official Microsoft .NET Framework redistributables and Wine Gecko packages required by the client. These third-party components retain their upstream licenses and terms.
+
 ## Community
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
@@ -104,6 +124,7 @@ The experimental engine includes the official [Ruffle](https://github.com/ruffle
 | ✅ Completed | Grimoire Home with an encrypted, one-click Account Locker |
 | ✅ Completed | Conventional commit linting with Commitlint and Husky |
 | ✅ Completed | Tag-triggered GitHub Actions release builds |
+| ✅ Completed | A self-contained x86_64 Linux AppImage with a pinned Wine runtime and isolated local data |
 | ✅ Completed | A native Windows installer with desktop-shortcut and launch-after-setup options |
 | ✅ Completed | A bundled native Flash runtime that removes the separate Clean Flash requirement |
 | ✅ Completed | Opt-in experimental multi-client mode for up to six independent AQW clients, with per-client bots, state, toolbar effects, safe switching, and an advanced unlimited override |

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Grimoire Exodus
+Comment=AQW client and bot manager
+Exec=grimoire-exodus
+Icon=grimoire-exodus
+Terminal=false
+Categories=Game;
+StartupNotify=true
+StartupWMClass=grimoire.exe

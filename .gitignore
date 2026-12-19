@@ -43,6 +43,8 @@ dist/
 # Graphify machine-specific state and generated caches
 graphify-out/.graphify_python
 graphify-out/.graphify_root
+graphify-out/.graphify_build_state.json
+graphify-out/.graphify_partition_cache.json
 graphify-out/.graphify_learning.json
 graphify-out/.vocab.txt
 graphify-out/cache/

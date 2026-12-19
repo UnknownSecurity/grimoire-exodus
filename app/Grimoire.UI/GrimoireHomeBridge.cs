@@ -2,6 +2,7 @@ using Grimoire.Clients;
 using Grimoire.Tools;
 using Grimoire.Utils;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -35,6 +36,69 @@ namespace Grimoire.UI
             catch (Exception ex)
             {
                 return CreateError(ex.Message);
+            }
+        }
+
+        internal string InvokeNavigationRequest(string requestJson)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(requestJson) || requestJson.Length > 65536)
+                    return CreateError("The Home request was empty or too large.");
+
+                JObject request = JObject.Parse(requestJson);
+                string method = request.Value<string>("method") ?? string.Empty;
+                JArray arguments = request["arguments"] as JArray ?? new JArray();
+                Func<int, string> text = index => index < arguments.Count
+                    ? arguments[index]?.Value<string>() ?? string.Empty
+                    : string.Empty;
+
+                switch (method)
+                {
+                    case "GetState":
+                        return GetState();
+                    case "SaveAccount":
+                        return SaveAccount(text(0), text(1), text(2));
+                    case "RemoveAccount":
+                        return RemoveAccount(text(0));
+                    case "OpenAccount":
+                        return OpenAccount(text(0));
+                    case "OpenGame":
+                        return OpenGame();
+                    case "OpenRunningClient":
+                        return OpenRunningClient();
+                    case "OpenClient":
+                        return OpenClient(text(0));
+                    case "AddClient":
+                        return AddClient();
+                    case "OpenBotFolder":
+                        return OpenBotFolder();
+                    case "OpenWebsite":
+                        return OpenWebsite(text(0));
+                    case "BeginIssueReport":
+                        return BeginIssueReport(
+                            text(0),
+                            text(1),
+                            text(2),
+                            text(3),
+                            text(4),
+                            arguments.Count > 5 && arguments[5].Value<bool>(),
+                            arguments.Count > 6 ? arguments[6].Value<double>() : 0d);
+                    case "GetIssueReportStatus":
+                        return GetIssueReportStatus(text(0));
+                    case "BeginCompatibilityCheck":
+                        return BeginCompatibilityCheck();
+                    case "GetCompatibilityCheckStatus":
+                        return GetCompatibilityCheckStatus(text(0));
+                    case "CopyCompatibilityCheckResults":
+                        return CopyCompatibilityCheckResults(text(0));
+                    default:
+                        return CreateError("Unknown Grimoire Home action.");
+                }
+            }
+            catch
+            {
+                return CreateError("The Home request could not be read.");
             }
         }
 

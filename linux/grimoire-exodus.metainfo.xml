@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.unknownsecurity.grimoire-exodus</id>
+  <name>Grimoire Exodus</name>
+  <summary>AQW automation client with legacy GBot compatibility</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>CC0-1.0</project_license>
+  <developer id="io.github.unknownsecurity">
+    <name>dsenin</name>
+  </developer>
+  <description>
+    <p>
+      Grimoire Exodus is a desktop AQW client with bot management, packet
+      tools, encrypted account shortcuts, and compatibility with legacy GBot
+      files.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.unknownsecurity.grimoire-exodus.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <url type="homepage">https://github.com/UnknownSecurity/grimoire-exodus</url>
+  <url type="bugtracker">https://github.com/UnknownSecurity/grimoire-exodus/issues</url>
+  <releases>
+    <release version="1.8.0" date="2026-12-15" />
+  </releases>
+</component>
