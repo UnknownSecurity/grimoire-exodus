@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   Activity,
+  CalendarDays,
+  Newspaper,
   Archive,
   ArrowRight,
   Banknote,
@@ -51,9 +53,17 @@ import {
   X
 } from "@lucide/vue";
 import { animate } from "motion/mini";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from "vue";
 import { bridge, type BridgeEvent } from "./bridge";
 import { type AppSnapshot, useAppStore } from "./stores/app";
+import { resolveWorkspaceRoute } from "./workspaceNavigation";
+const PluginStudio = defineAsyncComponent(() => import("./components/PluginStudio.vue"));
+import PluginDocumentation from "./components/PluginDocumentation.vue";
+import ModernSettings from "./components/ModernSettings.vue";
+import HomeFeed from "./components/HomeFeed.vue";
+import NewsCarousel from "./components/NewsCarousel.vue";
+import "./homeContent.css";
+import "./workbench.css";
 
 type ShellActionKind = "tool" | "bot-start" | "bot-stop" | "option";
 
@@ -135,6 +145,12 @@ const flashBadgeUrl = "/Brand/flash-logo.png";
 const ruffleBadgeUrl = "/Brand/ruffle-logo.png";
 const homeArtUrl = "/Home/images/ashfall-dragons.png";
 const route = ref("home");
+const pluginPanel = ref("plugin-studio");
+const homePanel = ref("news");
+const settingsPanel = ref("general");
+const studioVisited = ref(false);
+const settingsVisited = ref(false);
+const isWorkbench = computed(() => route.value === "plugins" || route.value === "settings");
 const gameSlot = ref<HTMLElement | null>(null);
 const ruffleFrames = ref<RuffleFrameSnapshot[]>([]);
 const gameViewportStyle = ref<Record<string, string>>({
@@ -191,7 +207,7 @@ let reportPollCount = 0;
 let routeMotion: { stop: () => void } | undefined;
 
 const activeSession = computed(() => store.activeSession);
-const showGame = computed(() => route.value !== "home" && !store.snapshot.homeVisible && Boolean(activeSession.value));
+const showGame = computed(() => !isWorkbench.value && route.value !== "home" && !store.snapshot.homeVisible && Boolean(activeSession.value));
 const activeRuffleFrame = computed(() => ruffleFrames.value.find(
   (frame) => frame.sessionId === activeSession.value?.id
 ));
@@ -247,9 +263,10 @@ const sections: Record<string, ShellSection> = {
   },
   plugins: {
     label: "Plugins",
-    description: "Manage the existing in-process plugin collection without broadening plugin discovery.",
+    description: "Build, test, run and document C# plugins.",
     icon: Plug
   },
+  settings: { label: "Settings", description: "Application preferences", icon: Settings },
   client: {
     label: "AQW client",
     description: "Monitor the active game and bot session.",
@@ -258,8 +275,9 @@ const sections: Record<string, ShellSection> = {
 };
 
 const homeActions: ShellAction[] = [
-  { id: "bot-manager", label: "Bot Manager", description: "Edit and inspect the active GBot.", icon: Bot },
-  { id: "settings", label: "Settings", description: "Open global Grimoire settings.", icon: Settings }
+  { id: "news", label: "News", description: "Updates and your Home dashboard.", icon: Newspaper },
+  { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
+  { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
 ];
 
 const toolActions: ShellAction[] = [
@@ -286,7 +304,17 @@ const packetActions: ShellAction[] = [
 ];
 
 const pluginActions: ShellAction[] = [
-  { id: "plugin-manager", label: "Plugin Manager", description: "Load and manage plugins from the existing trusted location.", icon: Plug }
+  { id: "plugin-studio", label: "Plugin Studio", description: "Compile, test, run and export C# plugins.", icon: SquareTerminal },
+  { id: "plugin-documentation", label: "Documentation", description: "Learn the plugin SDK and lifecycle.", icon: BookOpen },
+  { id: "plugin-manager", label: "Plugin Manager", description: "Load and manage installed DLL plugins.", icon: Plug }
+];
+const settingsActions: ShellAction[] = [
+  { id: "general", label: "General", description: "Interface, startup and window behavior.", icon: Settings },
+  { id: "performance", label: "Performance", description: "Renderer and client frame rates.", icon: Gauge },
+  { id: "keys", label: "Key Bindings", description: "Capture application shortcuts.", icon: Keyboard },
+  { id: "advanced", label: "Advanced", description: "Experimental settings, updates and reset.", icon: SlidersHorizontal },
+  { id: "logs", label: "Logs", description: "Review a privacy-filtered support report.", icon: FileText },
+  { id: "version", label: "Version", description: "Choose an official release.", icon: Download }
 ];
 
 const botActions = computed<ShellAction[]>(() => [
@@ -318,6 +346,7 @@ const routeActions = computed<ShellAction[]>(() => {
     case "packets": return packetActions;
     case "options": return optionActions.value;
     case "plugins": return pluginActions;
+    case "settings": return settingsActions;
     case "home": return homeActions;
     default: return [];
   }
@@ -354,7 +383,8 @@ function revealScrollbars() {
 
 async function selectRoute(id: string) {
   route.value = id;
-  await invoke(id === "home" ? "navigation.home" : "navigation.client");
+  if (id === "plugins" || id === "settings") await invoke("workspace.open", { workspace: id });
+  else await invoke(id === "home" ? "navigation.home" : "navigation.client");
   if (id === "home") await refreshHomeState();
 }
 
@@ -386,7 +416,7 @@ function playRouteMotion() {
 }
 
 async function activateSession(sessionId: string) {
-  if (route.value === "home" || route.value === "client") route.value = "bots";
+  if (route.value === "home" || route.value === "client" || isWorkbench.value) route.value = "bots";
   await invoke("sessions.activate", { sessionId });
   await nextTick();
   reportViewport();
@@ -398,6 +428,7 @@ async function closeSession(sessionId: string, event: MouseEvent) {
 }
 
 async function openTool(tool: string) {
+  if (tool === "settings") { await selectRoute("settings"); return; }
   await invoke("tools.open", { tool });
 }
 
@@ -411,7 +442,10 @@ function isActionDisabled(action: ShellAction) {
 }
 
 async function runShellAction(action: ShellAction) {
+  if (route.value === "home") { homePanel.value = action.id; return; }
   if (isActionDisabled(action)) return;
+  if (route.value === "plugins" && action.id !== "plugin-manager") { pluginPanel.value = action.id; return; }
+  if (route.value === "settings") { settingsPanel.value = action.id; return; }
   const session = activeSession.value;
   if (action.kind === "bot-start" && session) {
     const succeeded = await invoke("bots.start", { sessionId: session.id });
@@ -740,8 +774,7 @@ function handleBridgeEvent(event: BridgeEvent) {
   const snapshot = event.payload as AppSnapshot;
   store.apply(snapshot);
   syncLocation(snapshot);
-  if (store.snapshot.homeVisible) route.value = "home";
-  else if (route.value === "home" || route.value === "client") route.value = "bots";
+  route.value = resolveWorkspaceRoute(store.snapshot, route.value);
 }
 
 function isTrustedRuffleFrame(frame: Partial<RuffleFrameSnapshot>) {
@@ -811,6 +844,14 @@ watch(showGame, () => {
   nextTick(reportViewport);
 });
 watch(route, playRouteMotion);
+watch(route, value => {
+  if (value === "plugins") studioVisited.value = true;
+  if (value === "settings") settingsVisited.value = true;
+  void bridge.request("workspace.focus", { editing: false }).catch(() => undefined);
+});
+watch(() => store.snapshot.workspace, value => {
+  if (value === "plugins" || value === "settings") route.value = value;
+});
 watch(() => store.snapshot.hideDeviceStats, (hidden) => {
   if (hidden) statsVisible.value = false;
 });
@@ -948,10 +989,10 @@ onBeforeUnmount(() => {
       </div>
       <TransitionGroup name="side-action" tag="nav" class="side-tools" :aria-label="`${currentSection.label} actions`">
         <button
-          v-for="(item, index) in routeActions"
+          v-for="item in routeActions"
           :key="item.id"
           type="button"
-          :class="{ primary: route === 'home' && index === 0, 'active-toggle': item.kind === 'option' && item.checked }"
+          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) }"
           :disabled="isActionDisabled(item)"
           :title="`${item.label} — ${item.description}`"
           @click="runShellAction(item)"
@@ -976,7 +1017,7 @@ onBeforeUnmount(() => {
       </section>
     </aside>
 
-    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards }">
+    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench }">
       <div class="chrome-toasts" aria-live="polite" aria-atomic="true">
         <Transition name="toast">
           <div v-if="store.error" class="error-toast" role="alert">{{ store.error }}</div>
@@ -1012,20 +1053,8 @@ onBeforeUnmount(() => {
       </TransitionGroup>
 
       <section v-if="store.snapshot.homeVisible && route === 'home'" class="home-workspace" data-motion-surface :style="{ '--home-art': `url(${homeArtUrl})` }">
-        <div class="home-hero">
-          <div class="hero-copy">
-            <span class="eyebrow">Modern shell preview</span>
-            <h1>Command your AQW clients from one focused workspace.</h1>
-            <p>The new interface is running over the unchanged native Grimoire engine. Your Flash client, bots, packets, and saved data remain C#-owned.</p>
-            <div class="hero-actions">
-              <button v-if="activeSession" class="accent-button" type="button" @click="activateSession(activeSession.id)">
-                <Play :size="16" fill="currentColor" /> Open {{ activeSession.title }}
-              </button>
-              <button class="ghost-button" type="button" @click="openTool('bot-manager')"><ListTree :size="16" /> Bot Manager</button>
-            </div>
-          </div>
-          <div class="hero-emblem"><img :src="emblemUrl" alt="" /></div>
-        </div>
+        <template v-if="homePanel === 'news'">
+        <NewsCarousel @navigate="section => { if (section === 'plugins') selectRoute('plugins'); else homePanel = section; }" />
         <button class="android-promo" type="button" @click="openHomeLink('https://github.com/UnknownSecurity/grimoire-mobile/releases/latest')">
           <span class="android-promo-icon"><Smartphone :size="24" /></span>
           <span class="android-promo-copy">
@@ -1157,9 +1186,17 @@ onBeforeUnmount(() => {
             </article>
           </section>
         </div>
+        </template>
+        <HomeFeed v-else :kind="homePanel === 'releases' ? 'releases' : 'calendar'" />
       </section>
 
-      <template v-else>
+      <div v-show="isWorkbench" class="workbench-host">
+        <PluginStudio v-if="studioVisited" v-show="route === 'plugins' && pluginPanel === 'plugin-studio'" />
+        <PluginDocumentation v-if="route === 'plugins' && pluginPanel === 'plugin-documentation'" />
+        <ModernSettings v-if="settingsVisited" v-show="route === 'settings'" :tab="settingsPanel" />
+      </div>
+
+      <template v-if="!(store.snapshot.homeVisible && route === 'home') && !isWorkbench">
         <section ref="gameSlot" class="game-slot" aria-label="Native AQW game viewport">
           <div class="game-loading">
             <Monitor :size="28" />

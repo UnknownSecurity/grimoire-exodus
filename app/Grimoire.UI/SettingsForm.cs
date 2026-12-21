@@ -369,7 +369,7 @@ namespace Grimoire.UI
                 content,
                 3,
                 "Full reset",
-                "Removes Grimoire settings, saved characters, logs, recovery data, cache, and downloaded updates. Bot folders are preserved.",
+                "Removes Grimoire settings, saved characters, logs, recovery data, cache, and downloaded updates. Bot folders and saved plugin source projects are preserved.",
                 "Full reset",
                 FullReset_Click);
             AddAdvancedAction(
@@ -465,7 +465,7 @@ namespace Grimoire.UI
             lblCurrentVersion.Dock = DockStyle.Fill;
             lblCurrentVersion.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
             lblCurrentVersion.ForeColor = Color.MediumPurple;
-            lblCurrentVersion.Text = "Installed version: " + UpdateService.CurrentVersion.ToString(3);
+            lblCurrentVersion.Text = "Installed version: " + UpdateService.CurrentDisplayVersion;
             lblCurrentVersion.TextAlign = ContentAlignment.MiddleLeft;
 
             Label introduction = CreateBodyLabel(
@@ -599,7 +599,7 @@ namespace Grimoire.UI
                 for (int index = 0; index < cmbVersions.Items.Count; index++)
                 {
                     VersionReleaseItem item = (VersionReleaseItem)cmbVersions.Items[index];
-                    if (item.Release.Version == UpdateService.CurrentVersion)
+                    if (UpdateService.IsInstalledRelease(item.Release))
                     {
                         currentIndex = index;
                         break;
@@ -647,7 +647,7 @@ namespace Grimoire.UI
                 ? "Downgrade"
                 : comparison > 0
                     ? "Update"
-                    : "Installed";
+                    : UpdateService.IsInstalledRelease(item.Release) ? "Installed" : "Change channel";
             string channel = item.Release.IsPrerelease ? "Experimental prerelease" : "Stable release";
             string packages = item.Release.PortableAsset != null && item.Release.InstallerAsset != null
                 ? "portable and installer packages"
@@ -662,13 +662,13 @@ namespace Grimoire.UI
                         ? " Newer application features will be unavailable until you update again."
                         : " This release cannot be downgraded safely because it has no portable package."
                     : string.Empty);
-            btnApplyVersion.Enabled = comparison != 0 && downgradeSupported && !versionsLoading;
+            btnApplyVersion.Enabled = !UpdateService.IsInstalledRelease(item.Release) && downgradeSupported && !versionsLoading;
         }
 
         private async void ApplyVersion_Click(object sender, EventArgs e)
         {
             VersionReleaseItem item = cmbVersions.SelectedItem as VersionReleaseItem;
-            if (item == null || item.Release.Version == UpdateService.CurrentVersion)
+            if (item == null || UpdateService.IsInstalledRelease(item.Release))
                 return;
 
             btnApplyVersion.Enabled = false;
@@ -986,7 +986,7 @@ namespace Grimoire.UI
         {
             DialogResult confirmation = DarkMessageBox.Show(
                 this,
-                "Reset all Grimoire settings and app data?\r\n\r\nSaved characters, settings, logs, recovery data, cache, and downloaded updates will be removed. Bot folders are preserved. Grimoire will restart.\r\n\r\nThis cannot be undone.",
+                "Reset all Grimoire settings and app data?\r\n\r\nSaved characters, settings, logs, recovery data, cache, and downloaded updates will be removed. Bot folders and saved plugin source projects are preserved. Grimoire will restart.\r\n\r\nThis cannot be undone.",
                 "Full reset Grimoire Exodus?",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,
@@ -1297,7 +1297,7 @@ namespace Grimoire.UI
                     ? "downgrade"
                     : comparison > 0
                         ? "update"
-                        : "installed";
+                        : UpdateService.IsInstalledRelease(Release) ? "installed" : "change channel";
                 return Release.TagName
                     + (Release.IsPrerelease ? " · prerelease" : " · stable")
                     + " · "

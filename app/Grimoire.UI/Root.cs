@@ -1094,6 +1094,13 @@ namespace Grimoire.UI
 
         private void btnSettings_Click(object sender, EventArgs e)
         {
+            if (IsModernShellActive)
+            {
+                modernWorkspace = "settings";
+                ShowHome();
+                modernShellHost?.RequestStatePublication();
+                return;
+            }
             if (settingsForm == null || settingsForm.IsDisposed)
             {
                 settingsForm = new SettingsForm(this);
@@ -1202,6 +1209,7 @@ namespace Grimoire.UI
             RunStartupStage("Hotkeys", Hotkeys.Instance.LoadHotkeys, failures);
             RunStartupStage("Plugins", delegate
             {
+                if (Environment.GetCommandLineArgs().Contains("--no-plugins")) return;
                 Directory.CreateDirectory(PluginsPath);
                 foreach (string pluginPath in Directory.GetFiles(PluginsPath, "*.dll"))
                 {
@@ -1335,7 +1343,7 @@ namespace Grimoire.UI
         {
             if (release == null)
                 throw new ArgumentNullException(nameof(release));
-            if (release.Version == UpdateService.CurrentVersion)
+            if (UpdateService.IsInstalledRelease(release))
             {
                 DarkMessageBox.Show(
                     this,
@@ -1617,7 +1625,7 @@ namespace Grimoire.UI
 
         public bool IsQuickBotIndexing => quickBotIndexing;
 
-        public string AppVersion => Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "Development";
+        public string AppVersion => UpdateService.CurrentDisplayVersion;
 
         public void RequestGameOpen(AccountCredentials credentials)
         {
@@ -1911,6 +1919,11 @@ namespace Grimoire.UI
                 {
                     Proxy.AppClosingToken.Cancel(true);
                 }
+            });
+            RunShutdownStep("Plugin Studio", delegate { pluginStudio?.Dispose(); });
+            RunShutdownStep("Plugins", delegate
+            {
+                foreach (var plugin in GrimoirePlugin.LoadedPlugins.ToArray()) plugin.Unload();
             });
             RunShutdownStep("Keyboard hook", delegate { KeyboardHook.Instance.Dispose(); });
             RunShutdownStep("Command colors", delegate { CommandColorForm.Instance.Dispose(); });

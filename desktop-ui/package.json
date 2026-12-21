@@ -6,15 +6,21 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:ui": "playwright test"
   },
   "dependencies": {
     "@lucide/vue": "^1.69.0",
+    "markdown-it": "15.1.1",
+    "monaco-editor": "0.52.2",
     "motion": "^14.9.1",
+    "motion-v": "2.15.0",
     "pinia": "^2.3.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@vitejs/plugin-vue": "^5.2.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",

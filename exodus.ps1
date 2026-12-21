@@ -406,6 +406,13 @@ function Assert-CompleteBuildOutput([string]$OutputDirectory) {
     $requiredFiles = @(
         "Grimoire Exodus.exe",
         "Grimoire.Updater.exe",
+        "Grimoire.PluginSdk.dll",
+        "Grimoire.PluginRuntime.dll",
+        "Microsoft.CodeAnalysis.dll",
+        "Microsoft.CodeAnalysis.CSharp.dll",
+        "System.Collections.Immutable.dll",
+        "System.Reflection.Metadata.dll",
+        "System.Text.Encoding.CodePages.dll",
         "Flash.ocx",
         "grimoire-exodus.swf",
         "Microsoft.Web.WebView2.Core.dll",
@@ -719,14 +726,17 @@ function Update-ExodusVersion([string]$VersionPart) {
         $parts[$position] = 0
     }
     $newVersion = $parts -join "."
+    $displayVersion = if ($parts[3] -eq 0) { $parts[0..2] -join "." } else { $newVersion }
 
     $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyVersion(`"$newVersion`")")
     $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyFileVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyFileVersion(`"$newVersion`")")
+    $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?(?<channel>[^"\d.][^"]*)?"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + $match.Groups['channel'].Value + '")' })
     Set-Content -LiteralPath $script:AssemblyInfoPath -Value $assemblyInfo -Encoding UTF8 -NoNewline
 
     $updaterAssemblyInfo = Get-Content -LiteralPath $script:UpdaterAssemblyInfoPath -Raw
     $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyVersion(`"$newVersion`")")
     $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyFileVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyFileVersion(`"$newVersion`")")
+    $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?(?<channel>[^"\d.][^"]*)?"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + $match.Groups['channel'].Value + '")' })
     Set-Content -LiteralPath $script:UpdaterAssemblyInfoPath -Value $updaterAssemblyInfo -Encoding UTF8 -NoNewline
 
     $project = Get-Content -LiteralPath $script:ProjectPath -Raw
@@ -813,19 +823,31 @@ function New-PluginWorkspace([string]$PluginName, [string]$RequestedOutputDirect
     }
 
     $debugDirectory = Join-Path $script:RootDirectory "app\bin\Debug"
+    if (-not (Test-Path -LiteralPath (Join-Path $debugDirectory "Grimoire.PluginSdk.dll"))) {
+        $debugDirectory = Join-Path $script:RootDirectory "app\bin\Release"
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $debugDirectory "Grimoire.PluginSdk.dll"))) {
+        throw "Build the Debug or Release client before creating a plugin workspace."
+    }
     $grimoireReference = [Security.SecurityElement]::Escape((Join-Path $debugDirectory "Grimoire Exodus.exe"))
     $darkUiReference = [Security.SecurityElement]::Escape((Join-Path $debugDirectory "DarkUI.dll"))
+    $sdkReference = [Security.SecurityElement]::Escape((Join-Path $debugDirectory "Grimoire.PluginSdk.dll"))
 
     New-Item -ItemType Directory -Path $destination | Out-Null
     $projectContents = @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
     <OutputType>Library</OutputType>
     <AssemblyName>$safeName</AssemblyName>
     <RootNamespace>$namespaceName</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Grimoire.PluginSdk">
+      <HintPath>$sdkReference</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Grimoire">
       <HintPath>$grimoireReference</HintPath>
       <Private>false</Private>
@@ -840,24 +862,30 @@ function New-PluginWorkspace([string]$PluginName, [string]$RequestedOutputDirect
     Set-Content -LiteralPath (Join-Path $destination "$safeName.csproj") -Value $projectContents -Encoding UTF8
 
     $sourceContents = @"
-using Grimoire.Tools.Plugins;
+using System.Threading;
+using System.Threading.Tasks;
+using Grimoire.PluginSdk;
 
 namespace $namespaceName
 {
-    [GrimoirePluginEntry]
-    public sealed class Plugin : IGrimoirePlugin
+    [PluginEntry]
+    public sealed class Plugin : PluginBase
     {
-        public string Author => "dsenin";
-        public string Description => "$safeName plugin for Grimoire Exodus.";
+        public override string Name => "$safeName";
+        public override string Author => "Your name";
+        public override string Description => "$safeName plugin for Grimoire Exodus.";
 
-        public void Load()
+        public override async Task RunAsync(CancellationToken token)
         {
-            // Register plugin behavior here.
+            var bot = await Context.Bot.GetSnapshotAsync();
+            Context.Log(bot.Name + ": " + bot.CommandCount + " commands");
         }
 
-        public void Unload()
+        public override Task TestAsync(CancellationToken token)
         {
-            // Release resources and unregister handlers here.
+            if (!Context.IsTestMode) throw new System.InvalidOperationException("Expected test mode.");
+            Context.Log("SDK context is available.");
+            return Task.CompletedTask;
         }
     }
 }
@@ -872,6 +900,7 @@ Plugin workspace generated by the Grimoire Exodus developer CLI.
 1. Run ``.\exodus.ps1 build -Configuration Debug`` from the repository root.
 2. Build this project.
 3. Copy ``bin\Debug\net48\$safeName.dll`` into the Grimoire Exodus Plugins folder.
+4. See ``docs/plugin-development.md`` for SDK APIs, lifecycle, self-tests and cancellation.
 "@
     Set-Content -LiteralPath (Join-Path $destination "README.md") -Value $readmeContents -Encoding UTF8
     Write-Host "Plugin workspace created: $destination" -ForegroundColor Green

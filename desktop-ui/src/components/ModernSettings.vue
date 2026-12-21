@@ -1,0 +1,128 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from "vue";
+import { bridge } from "../bridge";
+const props = defineProps<{ tab: string }>();
+interface Preferences {
+  InterfaceMode: number; SkipHomePage: boolean; HideDeviceStats: boolean; ConfirmOnClose: boolean; MinimizeToTray: boolean;
+  EnableMultiClient: boolean; AllowUnlimitedClients: boolean; UsePrereleaseUpdates: boolean; GameEngine: number;
+  RenderingProfile: number; RenderQuality: number; UseActiveClientFrameRate: boolean; ActiveClientFramesPerSecond: number;
+  ThrottleInactiveClients: boolean; InactiveClientFramesPerSecond: number;
+}
+interface Binding { action: number; label: string; key: number; modifiers: number; display: string; defaultKey: number }
+interface Release { tag: string; version: string; prerelease: boolean; current: boolean; canInstall: boolean }
+const preferences = ref<Preferences>();
+const bindings = ref<Binding[]>([]);
+const currentVersion = ref("");
+const releases = ref<Release[]>([]);
+const selectedRelease = ref("");
+const report = ref("");
+const busy = ref(false);
+const dirty = ref(false);
+const notice = ref("");
+async function perform(action: () => Promise<void>) {
+  busy.value = true;
+  try { await action(); } catch (error) { notice.value = error instanceof Error ? error.message : "Settings action failed."; }
+  finally { busy.value = false; }
+}
+async function operation<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  const job = await bridge.request<{ operationId: string }>(method, params);
+  for (let index = 0; index < 600; index++) {
+    const state = await bridge.request<{ complete: boolean; result: T }>("workspace.operation", job);
+    if (state.complete) return state.result;
+    await new Promise(resolve => window.setTimeout(resolve, 500));
+  }
+  throw new Error("The operation is taking longer than expected. Check its status before trying again.");
+}
+async function load() {
+  const state = await bridge.request<{ preferences: Preferences; bindings: Binding[]; currentVersion: string }>("settings.load");
+  preferences.value = state.preferences; bindings.value = state.bindings; currentVersion.value = state.currentVersion; dirty.value = false;
+}
+async function save() {
+  const result = await bridge.request<{ saved?: boolean; cancelled?: boolean; message: string }>("settings.save", { preferences: preferences.value, bindings: bindings.value });
+  notice.value = result.cancelled ? "Settings were not changed." : result.message;
+  if (result.saved) dirty.value = false;
+}
+function capture(event: KeyboardEvent, binding: Binding) {
+  if (event.key === "Tab") return;
+  event.preventDefault(); event.stopPropagation();
+  if (["Control", "Shift", "Alt", "Meta"].includes(event.key) || event.metaKey) return;
+  if (["Backspace", "Delete"].includes(event.key) && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+    binding.key = 0; binding.modifiers = 0; binding.display = "None";
+  } else {
+    binding.key = event.keyCode;
+    binding.modifiers = (event.ctrlKey ? 131072 : 0) | (event.shiftKey ? 65536 : 0) | (event.altKey ? 262144 : 0);
+    binding.display = [event.ctrlKey ? "Ctrl" : "", event.altKey ? "Alt" : "", event.shiftKey ? "Shift" : "", event.key.length === 1 ? event.key.toUpperCase() : event.key].filter(Boolean).join("+");
+  }
+  dirty.value = true;
+}
+function focus(editing: boolean) { void bridge.request("workspace.focus", { editing }).catch(() => undefined); }
+function multiClientChanged() { if (preferences.value && !preferences.value.EnableMultiClient) preferences.value.AllowUnlimitedClients = false; }
+async function copyReport() { await navigator.clipboard.writeText(report.value); notice.value = "Report copied."; }
+async function refreshLogs() { notice.value = "Creating a privacy-filtered support report…"; report.value = (await operation<{ report: string }>("settings.logs")).report; notice.value = "Report ready. Review it before sharing."; }
+async function refreshReleases() {
+  notice.value = "Loading verified official releases…";
+  releases.value = (await operation<{ releases: Release[] }>("settings.releases")).releases;
+  selectedRelease.value = releases.value.find(item => item.current)?.tag ?? releases.value[0]?.tag ?? "";
+  notice.value = releases.value.length ? "Choose an official release to update or downgrade." : "No verified releases are available.";
+}
+async function advanced(method: string) {
+  const result = await bridge.request<{ cancelled?: boolean }>(method);
+  notice.value = result.cancelled ? "Action cancelled." : "Action completed.";
+}
+watch(() => props.tab, tab => {
+  if (tab === "logs" && !report.value) void perform(refreshLogs);
+  if (tab === "version" && !releases.value.length) void perform(refreshReleases);
+});
+onMounted(() => void perform(async () => { await load(); if (props.tab === "logs") await refreshLogs(); if (props.tab === "version") await refreshReleases(); }));
+</script>
+
+<template>
+  <section class="workbench-panel modern-settings" aria-label="Modern settings">
+    <header class="workbench-title"><div><span class="eyebrow">Application settings</span><h1>{{ { general: 'General', performance: 'Performance', keys: 'Key Bindings', advanced: 'Advanced', logs: 'Logs', version: 'Version' }[tab] }}</h1></div><span>v{{ currentVersion }}</span></header>
+    <p class="studio-notice" role="status">{{ notice || 'Preferences are shared with the legacy Settings window.' }}</p>
+    <form v-if="preferences" @submit.prevent="perform(save)" @change="dirty = true">
+      <fieldset :disabled="busy">
+        <template v-if="tab === 'general'">
+          <label class="setting-row"><span><strong>Application interface</strong><small>Applies after restart. Running clients are not restarted automatically.</small></span><select v-model.number="preferences.InterfaceMode"><option :value="0">Legacy UI</option><option :value="1">Modern UI</option></select></label>
+          <label class="setting-row"><span><strong>Open AQW login on startup</strong><small>Skip Home on the next launch.</small></span><input v-model="preferences.SkipHomePage" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Hide device stats</strong><small>Hide CPU, uptime, and network status.</small></span><input v-model="preferences.HideDeviceStats" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Confirm before closing</strong><small>Keep confirmation for active game and bot sessions.</small></span><input v-model="preferences.ConfirmOnClose" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Minimize to tray</strong><small>Keep Grimoire running in the notification area.</small></span><input v-model="preferences.MinimizeToTray" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Enable multi-client mode</strong><small>Experimental; up to six independent clients. Restart after changing launch behavior.</small></span><input v-model="preferences.EnableMultiClient" type="checkbox" @change="multiClientChanged" /></label>
+        </template>
+        <template v-else-if="tab === 'performance'">
+          <label class="setting-row"><span><strong>AQW engine</strong><small>Applies to newly created clients.</small></span><select v-model.number="preferences.GameEngine"><option :value="0">Flash.ocx (recommended)</option><option :value="1">Ruffle (experimental)</option></select></label>
+          <label class="setting-row"><span><strong>Flash rendering profile</strong><small>GPU presentation can cause graphical artifacts on some systems.</small></span><select v-model.number="preferences.RenderingProfile"><option :value="0">Automatic</option><option :value="1">Direct</option><option :value="2">GPU (experimental)</option></select></label>
+          <label class="setting-row"><span><strong>Render quality</strong></span><select v-model.number="preferences.RenderQuality"><option :value="0">Automatic</option><option :value="1">High</option><option :value="2">Medium</option><option :value="3">Low</option></select></label>
+          <label class="setting-row"><span><strong>Use active-client frame rate</strong></span><input v-model="preferences.UseActiveClientFrameRate" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Active-client FPS</strong><small>1–240 frames per second.</small></span><input v-model.number="preferences.ActiveClientFramesPerSecond" type="number" min="1" max="240" :disabled="!preferences.UseActiveClientFrameRate" /></label>
+          <label class="setting-row"><span><strong>Throttle inactive clients</strong></span><input v-model="preferences.ThrottleInactiveClients" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Inactive-client FPS</strong><small>1–60 frames per second.</small></span><input v-model.number="preferences.InactiveClientFramesPerSecond" type="number" min="1" max="60" :disabled="!preferences.ThrottleInactiveClients" /></label>
+        </template>
+        <template v-else-if="tab === 'keys'">
+          <p>Focus a shortcut field and press a key or combination. Backspace/Delete clears it. Changes apply when saved.</p>
+          <label v-for="binding in bindings" :key="binding.action" class="setting-row"><span><strong>{{ binding.label }}</strong></span><input :value="binding.display" readonly :aria-label="binding.label + ' shortcut'" @focus="focus(true)" @blur="focus(false)" @keydown="capture($event, binding)" /></label>
+          <button type="button" @click="bindings.forEach(item => { item.key = item.defaultKey; item.modifiers = 0; item.display = 'F' + (item.defaultKey - 111); }); dirty = true">Restore defaults</button>
+        </template>
+        <template v-else-if="tab === 'advanced'">
+          <label class="setting-row"><span><strong>Testing / experimental updates</strong><small>Include GitHub prereleases when checking for updates.</small></span><input v-model="preferences.UsePrereleaseUpdates" type="checkbox" /></label>
+          <label class="setting-row"><span><strong>Remove the six-client safety limit</strong><small>Requires multi-client mode. Each client consumes more 32-bit process resources.</small></span><input v-model="preferences.AllowUnlimitedClients" type="checkbox" :disabled="!preferences.EnableMultiClient" /></label>
+          <div class="setting-row"><span><strong>Delete character information</strong><small>Remove saved accounts and encrypted passwords. Confirmation required.</small></span><button type="button" class="danger" @click="perform(() => advanced('settings.deleteCredentials'))">Delete credentials</button></div>
+          <div class="setting-row"><span><strong>Full reset</strong><small>Reset app data and restart. Bot folders and saved plugin source projects are preserved.</small></span><button type="button" class="danger" @click="perform(() => advanced('settings.reset'))">Full reset</button></div>
+          <div class="setting-row"><span><strong>Check for an update</strong><small>Uses the saved stable/experimental release channel.</small></span><button type="button" @click="perform(async () => { const result = await operation<{version: string}>('settings.checkUpdate'); notice = result.version ? 'Available version: ' + result.version : 'You have the latest release on your selected channel.'; })">Check now</button></div>
+        </template>
+        <template v-else-if="tab === 'logs'">
+          <p>Device information and logs are privacy-filtered. Review the report before sharing it.</p>
+          <div class="workbench-actions"><button type="button" @click="perform(refreshLogs)">Refresh report</button><button type="button" :disabled="!report" @click="perform(copyReport)">Copy report</button><button type="button" @click="perform(() => advanced('settings.openDiagnostics'))">Open diagnostics folder</button></div>
+          <textarea class="support-report" :value="report" readonly aria-label="Privacy-filtered support report"></textarea>
+        </template>
+        <template v-else-if="tab === 'version'">
+          <p>Installed version: <strong>{{ currentVersion }}</strong>. Select a verified official release to update or downgrade. Existing client-close confirmations and payload checks remain active.</p>
+          <label class="setting-row"><span><strong>Official release</strong></span><select v-model="selectedRelease"><option v-for="release in releases" :key="release.tag" :value="release.tag">{{ release.version }}{{ release.prerelease ? ' · experimental' : ' · stable' }}{{ release.current ? ' · installed' : '' }}</option></select></label>
+          <div class="workbench-actions"><button type="button" @click="perform(refreshReleases)">Refresh releases</button><button type="button" :disabled="!releases.find(item => item.tag === selectedRelease)?.canInstall" @click="perform(async () => { notice = 'Downloading and verifying the selected release…'; const result = await operation<{installed: boolean}>('settings.install', { tag: selectedRelease }); notice = result.installed ? 'Release prepared.' : 'Installation cancelled.'; })">Use selected version</button></div>
+        </template>
+      </fieldset>
+      <footer v-if="!['logs', 'version'].includes(tab)" class="settings-save"><span>{{ dirty ? 'You have unsaved changes.' : 'Settings are up to date.' }}</span><button class="primary" type="submit" :disabled="busy">Save settings</button></footer>
+    </form>
+  </section>
+</template>

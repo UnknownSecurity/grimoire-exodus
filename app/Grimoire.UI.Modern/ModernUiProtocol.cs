@@ -33,7 +33,7 @@ namespace Grimoire.UI.Modern
     public static class ModernUiProtocol
     {
         public const string Version = "1.0";
-        public const int MaximumMessageCharacters = 64 * 1024;
+        public const int MaximumMessageCharacters = 256 * 1024;
         private const int MaximumIdentifierCharacters = 128;
         private const int MaximumMethodCharacters = 96;
 
@@ -41,6 +41,33 @@ namespace Grimoire.UI.Modern
             new[]
             {
                 "app.getBootstrap",
+                "workspace.open",
+                "workspace.focus",
+                "workspace.operation",
+                "plugins.project",
+                "plugins.save",
+                "plugins.import",
+                "plugins.compile",
+                "plugins.check",
+                "home.content.releases",
+                "home.content.calendar",
+                "home.content.open",
+                "plugins.buildStatus",
+                "plugins.run",
+                "plugins.test",
+                "plugins.status",
+                "plugins.stop",
+                "plugins.export",
+                "plugins.exportSdk",
+                "settings.load",
+                "settings.save",
+                "settings.logs",
+                "settings.releases",
+                "settings.install",
+                "settings.checkUpdate",
+                "settings.openDiagnostics",
+                "settings.deleteCredentials",
+                "settings.reset",
                 "ui.ready",
                 "ui.setGameViewport",
                 "navigation.home",
@@ -248,6 +275,7 @@ namespace Grimoire.UI.Modern
         private static bool RequiresSession(string method)
         {
             return string.Equals(method, "sessions.activate", StringComparison.Ordinal)
+                || string.Equals(method, "plugins.run", StringComparison.Ordinal)
                 || string.Equals(method, "sessions.close", StringComparison.Ordinal)
                 || string.Equals(method, "bots.start", StringComparison.Ordinal)
                 || string.Equals(method, "bots.stop", StringComparison.Ordinal)

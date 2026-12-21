@@ -202,6 +202,9 @@ namespace Grimoire.Utils
 
             foreach (string directory in Directory.GetDirectories(dataDirectory))
             {
+                // Authored plugin source is user work, like GBots, rather than disposable cache.
+                if (string.Equals(Path.GetFileName(directory), "PluginProjects", StringComparison.OrdinalIgnoreCase))
+                    continue;
                 string normalized = NormalizeDirectory(directory);
                 if (IsSameOrParent(normalized, externalBots))
                     continue;

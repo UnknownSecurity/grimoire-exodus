@@ -4,7 +4,7 @@
 
 Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It is developed and maintained by **dsenin**.
 
-Version 1.8.0 adds a tagged Linux AppImage build, restores the modern shell correctly after minimize/Alt+Tab, and refines the Home and status-bar actions. The optional Modern UI retains its custom window controls, animated navigation, Home tools, Account Locker, live Cell/Pad controls, runtime status cards, bot and option notifications, and complete native tool set. The Legacy UI remains available, Flash.ocx remains the default engine, and legacy `.gbot` compatibility is preserved.
+Version **1.9.0-prerelease.1** adds News, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics and Vue Bits WarmTooltip controls; the reusable Plugin SDK 1.0; and modern sidebar Settings. This is a pre-release development build. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -16,6 +16,13 @@ The current build supports AQW's R0048 / Game4000r2.swf client. It restores Smar
 The checked-in `game-client/grimoire-exodus.swf` bridge is copied into the application output automatically.
 
 ## Build from source
+
+The Modern UI includes **Plugins → Plugin Studio** for C# plugin development,
+with live Roslyn diagnostics, plugin lint guidance, simulated self-tests, client-bound execution, DLL/SDK
+export, and in-app documentation.
+See [plugin development](docs/plugin-development.md) for the standalone SDK and
+legacy plugin compatibility. The topbar Settings cog now opens modern sidebar
+pages; the Legacy UI retains its native Settings window.
 
 Requirements:
 
@@ -50,8 +57,8 @@ Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default out
 The x86_64 AppImage contains the validated Windows portable payload and a pinned, self-contained Wine runtime, so a separate Wine installation is not required. It is intended for x86_64 desktop distributions such as Debian, Ubuntu, Fedora, and Arch; validation was performed on Ubuntu 24.04 under WSL. Other distributions still need testing. Make it executable and run it:
 
 ```bash
-chmod +x Grimoire-Exodus-1.8.0-x86_64.AppImage
-./Grimoire-Exodus-1.8.0-x86_64.AppImage
+chmod +x Grimoire-Exodus-1.9.0-x86_64.AppImage
+./Grimoire-Exodus-1.9.0-x86_64.AppImage
 ```
 
 Microsoft supports WebView2 only on Windows, so the Linux launcher deliberately uses Grimoire's legacy shell. The bundled Flash client, native bot engine, GBot format, tools, and local Account Locker remain the same. Linux state is stored under `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`; account data and the Wine prefix stay on the local machine and are never written into the AppImage or source tree. See [linux/README.md](linux/README.md) for the reproducible build and smoke-test commands.

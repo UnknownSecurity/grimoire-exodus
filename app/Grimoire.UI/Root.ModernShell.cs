@@ -405,6 +405,7 @@ namespace Grimoire.UI
             return new JObject
             {
                 ["version"] = AppVersion,
+                ["workspace"] = modernWorkspace,
                 ["homeVisible"] = homeWorkspaceVisible,
                 ["hideDeviceStats"] = GetDesktopPreferences().HideDeviceStats,
                 ["windowState"] = WindowState.ToString(),
@@ -437,14 +438,21 @@ namespace Grimoire.UI
 
         internal JToken InvokeModernUiAction(string method, JObject parameters)
         {
+            if (method.StartsWith("workspace.", StringComparison.Ordinal)
+                || method.StartsWith("plugins.", StringComparison.Ordinal)
+                || method.StartsWith("home.content.", StringComparison.Ordinal)
+                || method.StartsWith("settings.", StringComparison.Ordinal))
+                return InvokeWorkbench(method, parameters);
             switch (method)
             {
                 case "app.getBootstrap":
                     return BuildModernUiBootstrap();
                 case "navigation.home":
+                    modernWorkspace = null;
                     ShowHome();
                     return Accepted();
                 case "navigation.client":
+                    modernWorkspace = null;
                     ClientSession activeSession = CaptureActiveSession();
                     if (activeSession == null || activeSession.IsDisposed)
                     {
@@ -455,6 +463,7 @@ namespace Grimoire.UI
                     ShowModernSession(activeSession);
                     return Accepted();
                 case "sessions.activate":
+                    modernWorkspace = null;
                     ShowModernSession(RequireModernSession(parameters));
                     return Accepted();
                 case "sessions.create":

@@ -33,6 +33,25 @@ jobs:
             }
           }
       - uses: microsoft/setup-msbuild@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: desktop-ui/package-lock.json
+      - name: Validate and package the modern UI
+        working-directory: desktop-ui
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw "Frontend restore failed." }
+          npm test
+          if ($LASTEXITCODE -ne 0) { throw "Frontend tests failed." }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw "Frontend build failed." }
+          npx playwright install chromium
+          if ($LASTEXITCODE -ne 0) { throw "Browser test runtime install failed." }
+          npm run test:ui
+          if ($LASTEXITCODE -ne 0) { throw "Home layout tests failed." }
       - name: Build installer and Release client
         shell: pwsh
         run: |
@@ -42,6 +61,8 @@ jobs:
         shell: pwsh
         run: |
           .\tests\Test-ModernUiProtocol.ps1 -Configuration Release
+          .\tests\Test-PluginStudio.ps1 -Configuration Release
+          .\tests\Test-HomeContent.ps1 -Configuration Release
           .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release -BotDirectory .\app\Bot
           .\tests\Test-KillForRecovery.ps1 -Configuration Release
           .\tests\Test-PingMetric.ps1 -Configuration Release
@@ -131,9 +152,13 @@ jobs:
           tag="$GITHUB_REF_NAME"
           notes="docs/releases/$tag.md"
           test -f "$notes"
+          release_flags=(--prerelease=false --latest)
+          if grep -q 'AssemblyInformationalVersion(".*-prerelease' app/Properties/AssemblyInfo.cs; then
+            release_flags=(--prerelease=true --latest=false)
+          fi
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+            gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" --latest --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
           fi

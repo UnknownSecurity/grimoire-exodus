@@ -54,6 +54,7 @@ export interface UpdateSnapshot {
 }
 
 export interface AppSnapshot {
+  workspace?: string | null;
   version: string;
   homeVisible: boolean;
   hideDeviceStats: boolean;

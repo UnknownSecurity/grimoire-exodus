@@ -1,0 +1,62 @@
+.workbench-host { min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
+.workspace.has-workbench { grid-template-rows: minmax(0, 1fr); }
+.workspace.has-workbench > .client-tabs { display: none; }
+.workbench-panel { height: 100%; min-height: 0; padding: 20px; color: var(--text); background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
+.workbench-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.workbench-title h1 { margin: 4px 0; font-size: 23px; letter-spacing: -.5px; }
+.workbench-title h1 small { font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.workbench-title p { color: var(--muted); line-height: 1.6; }
+.plugin-studio { display: grid; grid-template-rows: auto auto auto minmax(140px, 1fr) 29px; gap: 5px; padding: 10px; overflow: hidden; }
+.plugin-studio.output-expanded { grid-template-rows: auto auto auto minmax(140px, 1fr) minmax(80px, 24%); }
+.studio-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.studio-heading h1 { display: flex; align-items: center; gap: 8px; font-size: 17px; margin: 0; white-space: nowrap; }
+.studio-heading h1 small { font-size: 10px; font-weight: 500; color: var(--accent-strong); border: 1px solid var(--border); border-radius: 5px; padding: 3px 5px; }
+.studio-heading label { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 10px; white-space: nowrap; color: var(--muted); }
+.studio-heading input { accent-color: var(--accent); }
+.lint-status { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--muted); }
+.plugin-studio .workbench-title { margin: 0; }
+.studio-toolbar, .workbench-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.studio-toolbar { position: relative; }
+.plugin-studio .studio-toolbar > input { width: 120px; font-size: 11px; padding: 6px 7px; }
+.plugin-studio .studio-toolbar > select { width: 112px; font-size: 11px; padding: 6px 4px; }
+.studio-toolbar .wt-trigger > button { display: flex; align-items: center; justify-content: center; height: 29px; width: 30px; padding: 5px; }
+.studio-toolbar button.draft-dirty { border-color: var(--accent); }
+.studio-more { position: absolute; right: 0; top: 34px; z-index: 30; display: grid; gap: 3px; padding: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 35px #0008; }
+.studio-more button { display: flex; align-items: center; gap: 9px; text-align: left; }
+.studio-toolbar label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.studio-toolbar input { width: 120px; }
+.studio-toolbar select { max-width: 150px; }
+.workbench-panel button, .workbench-panel input, .workbench-panel select, .workbench-panel textarea { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+.workbench-panel button { cursor: pointer; font-size: 11px; }
+.workbench-panel button:hover { border-color: var(--accent); background: var(--surface-3); }
+.workbench-panel button.primary { background: #6c2bbc; border-color: #9b59df; color: white; }
+.workbench-panel button:disabled { opacity: .5; cursor: default; }
+.workbench-panel button.danger { color: #ff9da6; border-color: #753743; }
+.studio-notice { margin: 0; font-size: 10px; line-height: 1.5; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.code-editor { height: 100%; min-height: 160px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.studio-output { min-height: 0; overflow: auto; border: 1px solid var(--border); background: var(--surface-1); border-radius: 6px; padding: 3px 7px; }
+.studio-output header > button { border: 0; padding: 2px 0; background: transparent; color: var(--accent-strong); }
+.studio-output header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--muted); }
+.studio-output header strong { color: #d6b3ff; }
+.studio-output pre { margin: 8px 0 0; white-space: pre-wrap; font: 11px/1.6 Consolas, monospace; }
+.studio-output button.diagnostic { display: block; width: 100%; text-align: left; margin-top: 5px; color: #ffc4a2; background: transparent; }
+.documentation { max-width: 1100px; font-size: 13px; line-height: 1.75; }
+.documentation h2 { margin: 28px 0 8px; font-size: 17px; color: #d7b3ff; }
+.documentation pre { padding: 16px; overflow: auto; background: #0c0d11; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; line-height: 1.6; }
+.documentation code, .documentation kbd { font-family: Consolas, monospace; color: #d7b3ff; }
+.documentation table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.documentation th, .documentation td { border-bottom: 1px solid var(--border); padding: 10px; text-align: left; vertical-align: top; }
+.modern-settings { max-width: 1100px; }
+.modern-settings fieldset { border: 0; padding: 0; margin: 14px 0; min-width: 0; }
+.modern-settings fieldset > p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 15px 0; border-bottom: 1px solid var(--border); }
+.setting-row > span { display: grid; gap: 5px; }
+.setting-row strong { font-size: 13px; font-weight: 600; }
+.setting-row small { color: var(--muted); font-size: 11px; max-width: 580px; line-height: 1.5; }
+.setting-row input[type=checkbox] { width: 18px; height: 18px; accent-color: #a855f7; flex: 0 0 auto; }
+.setting-row input[type=number] { width: 90px; }
+.setting-row input[readonly] { width: 190px; text-align: center; }
+.setting-row select { max-width: 230px; }
+.settings-save { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: -20px; padding: 14px 0; border-top: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font-size: 11px; }
+.support-report { display: block; width: 100%; height: min(450px, 50vh); resize: vertical; margin-top: 12px; font: 11px/1.6 Consolas, monospace !important; }
+@media (max-width: 1000px) { .plugin-studio { padding: 10px; gap: 6px; } .workbench-panel { padding: 12px; } .workbench-title h1 { font-size: 20px; } .setting-row { gap: 10px; } }

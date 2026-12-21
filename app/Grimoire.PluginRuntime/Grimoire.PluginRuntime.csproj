@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Grimoire.PluginSdk/Grimoire.PluginSdk.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" GeneratePathProperty="true" />
+    <None Include="$(PkgMicrosoft_CodeAnalysis_CSharp)\ThirdPartyNotices.rtf" Link="ThirdParty\Roslyn.ThirdPartyNotices.rtf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

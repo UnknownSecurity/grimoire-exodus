@@ -7,6 +7,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Grimoire Exodus", "Grimoire
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Grimoire Updater", "Grimoire.Updater\Grimoire.Updater.csproj", "{35C75C7D-0136-41C4-8503-AEDB7F3AF17B}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Grimoire.PluginSdk", "Grimoire.PluginSdk\Grimoire.PluginSdk.csproj", "{C063E380-CBAA-48D3-89C3-7AD477793177}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Grimoire.PluginRuntime", "Grimoire.PluginRuntime\Grimoire.PluginRuntime.csproj", "{899842B3-A28C-4CA3-862B-E1C51C184A41}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +19,22 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Debug|x86.Build.0 = Debug|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Release|x86.ActiveCfg = Release|Any CPU
+		{C063E380-CBAA-48D3-89C3-7AD477793177}.Release|x86.Build.0 = Release|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Release|Any CPU.Build.0 = Release|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Debug|x86.Build.0 = Debug|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Release|x86.ActiveCfg = Release|Any CPU
+		{899842B3-A28C-4CA3-862B-E1C51C184A41}.Release|x86.Build.0 = Release|Any CPU
 		{16F81920-2DC0-4AAB-AA6C-D9AE599F6367}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{16F81920-2DC0-4AAB-AA6C-D9AE599F6367}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{16F81920-2DC0-4AAB-AA6C-D9AE599F6367}.Debug|x86.ActiveCfg = Debug|x86

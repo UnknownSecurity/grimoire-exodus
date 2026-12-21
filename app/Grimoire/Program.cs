@@ -6,12 +6,13 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 
 namespace Grimoire
 {
     internal static class Program
     {
-        public static string versionDate = "2026-11-07";
+        public static string versionDate = "2026-12-21";
 
         public static string flashVersion;
 
@@ -26,7 +27,8 @@ namespace Grimoire
                 SingleInstanceBroker instanceBroker = null;
                 try
                 {
-                    if (ShouldCreateSingleInstanceBroker(startupPreferences.EnableMultiClient))
+                    if (ShouldCreateSingleInstanceBroker(startupPreferences.EnableMultiClient)
+                        && !Environment.GetCommandLineArgs().Contains("--new-instance"))
                     {
                         instanceBroker = SingleInstanceBroker.CreateForCurrentUser();
                         if (ShouldForwardAdditionalLaunch(

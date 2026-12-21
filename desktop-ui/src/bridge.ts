@@ -63,7 +63,11 @@ class DesktopBridge {
 
     const id = `ui-${Date.now()}-${++this.counter}`;
     return new Promise<T>((resolve, reject) => {
-      const timer = window.setTimeout(() => {
+      // Native pickers/confirmations are modal and may remain open while the user
+      // chooses a file or reads a warning. Their response arrives on dismiss.
+      const interactive = ["plugins.import", "plugins.export", "plugins.exportSdk", "settings.save",
+        "settings.install", "settings.deleteCredentials", "settings.reset"].includes(method);
+      const timer = interactive ? 0 : window.setTimeout(() => {
         this.pending.delete(id);
         reject(new Error("Grimoire did not answer the UI request in time."));
       }, 10000);

@@ -23,6 +23,11 @@ namespace Grimoire.Utils
         private static readonly HttpClient Client = CreateClient();
 
         public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version;
+        public static string CurrentDisplayVersion => Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? CurrentVersion.ToString(3);
+        public static bool CurrentIsPrerelease => CurrentDisplayVersion.IndexOf("-", StringComparison.Ordinal) >= 0;
+        public static bool IsInstalledRelease(UpdateRelease release) => release != null
+            && release.Version == CurrentVersion && release.IsPrerelease == CurrentIsPrerelease;
 
         public static async Task<UpdateRelease> CheckForUpdateAsync(CancellationToken cancellationToken)
         {
@@ -38,7 +43,8 @@ namespace Grimoire.Utils
             IList<UpdateRelease> releases = await GetAvailableReleasesAsync(
                 includePrereleases,
                 cancellationToken);
-            return releases.FirstOrDefault(release => release.Version > CurrentVersion);
+            return releases.FirstOrDefault(release => release.Version > CurrentVersion
+                || (release.Version == CurrentVersion && CurrentIsPrerelease && !release.IsPrerelease));
         }
 
         public static async Task<IList<UpdateRelease>> GetAvailableReleasesAsync(

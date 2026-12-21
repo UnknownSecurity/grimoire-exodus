@@ -1,0 +1,4 @@
+# Packaged frontend bundles are generated from desktop-ui/src and include Monaco.
+# Index authored source rather than thousands of vendor/minified symbols.
+app/Resources/Shell/assets/**
+app/Resources/ThirdParty/**

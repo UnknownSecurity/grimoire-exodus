@@ -14,3 +14,6 @@ linux/AppRun text eol=lf
 
 # Keep embedded and generated HTML out of GitHub's repository language totals.
 *.html linguist-detectable=false
+
+# Generated vendor bundles contain meaningful whitespace in template literals.
+app/Resources/Shell/assets/*.js -whitespace

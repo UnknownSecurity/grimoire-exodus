@@ -97,20 +97,8 @@ namespace Grimoire.UI
             string text;
             if (File.Exists(text = Path.Combine(path, e.Node.FullPath)))
             {
-                GrimoirePlugin grimoirePlugin = new GrimoirePlugin(text);
-                if (grimoirePlugin.Load())
-                {
-                    txtPlugin.Clear();
-                    lstLoaded.Items.Clear();
-                    ListBox.ObjectCollection items = lstLoaded.Items;
-                    object[] items2 = GrimoirePlugin.LoadedPlugins.ToArray();
-                    items.AddRange(items2);
-                    lstLoaded.SelectedItem = grimoirePlugin;
-                }
-                else
-                {
-                    DarkMessageBox.Show(new Form { TopMost = true, StartPosition = FormStartPosition.CenterScreen }, grimoirePlugin.LastError, "Grimoire", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-                }
+                Plugintext = text;
+                txtPlugin.Text = Path.GetFileName(text);
             }
         }
 

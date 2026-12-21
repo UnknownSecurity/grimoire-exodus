@@ -26,7 +26,7 @@
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>1.8.0.0</ApplicationVersion>
+    <ApplicationVersion>1.9.0.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <BootstrapperEnabled>true</BootstrapperEnabled>
   </PropertyGroup>
@@ -132,8 +132,8 @@
     <Reference Include="System.Data" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
-    <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
-      <HintPath>packages\System.Memory.4.5.4\lib\net461\System.Memory.dll</HintPath>
+    <Reference Include="System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>packages\System.Memory.4.5.5\lib\net461\System.Memory.dll</HintPath>
     </Reference>
     <Reference Include="System.Net" />
     <Reference Include="System.Numerics" />
@@ -429,6 +429,7 @@
     </Compile>
     <Compile Include="Grimoire.Utils\InputBox.cs" />
     <Compile Include="Grimoire.Utils\AppPaths.cs" />
+    <Compile Include="Grimoire.Utils\HomeContentService.cs" />
     <Compile Include="Grimoire.Utils\AppPreferences.cs" />
     <Compile Include="Grimoire.Utils\AtomicFile.cs" />
     <Compile Include="Grimoire.Utils\BoundedTextBuffer.cs" />
@@ -689,6 +690,30 @@
     </Content>
     <Content Include="packages\Microsoft.Web.WebView2.1.0.4314.35\NOTICE.txt" Condition="Exists('packages\Microsoft.Web.WebView2.1.0.4314.35\NOTICE.txt')">
       <Link>ThirdParty\WebView2.NOTICE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Grimoire.PluginSdk\Grimoire.PluginSdk.csproj">
+      <Project>{C063E380-CBAA-48D3-89C3-7AD477793177}</Project>
+      <Name>Grimoire.PluginSdk</Name>
+    </ProjectReference>
+    <ProjectReference Include="Grimoire.PluginRuntime\Grimoire.PluginRuntime.csproj">
+      <Project>{899842B3-A28C-4CA3-862B-E1C51C184A41}</Project>
+      <Name>Grimoire.PluginRuntime</Name>
+    </ProjectReference>
+    <Compile Include="Grimoire.Tools.Plugins\PluginStudio.cs" />
+    <Compile Include="Grimoire.UI\Root.Workbench.cs" />
+    <Content Include="Resources\ThirdParty\Monaco.LICENSE.txt">
+      <Link>ThirdParty\Monaco.LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ThirdParty\MotionVue.LICENSE.txt">
+      <Link>ThirdParty\MotionVue.LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ThirdParty\Markdown.LICENSES.txt">
+      <Link>ThirdParty\Markdown.LICENSES.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

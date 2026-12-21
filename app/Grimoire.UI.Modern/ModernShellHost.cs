@@ -366,6 +366,7 @@ namespace Grimoire.UI.Modern
 
         private void CoreWebView2_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
         {
+            if (!IsTrustedDocument(e.Source)) return;
             string json = e.WebMessageAsJson;
             if (!ModernUiProtocol.TryParseRequest(json, out ModernUiRequest request, out JObject error))
             {
