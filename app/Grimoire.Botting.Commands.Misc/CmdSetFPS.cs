@@ -14,15 +14,16 @@ namespace Grimoire.Botting.Commands.Misc
 
         public Task Execute(IBotEngine instance)
         {
-            Flash.Call("SetFPS", FPS);
             ClientSession session = ClientSessionContext.Resolve();
             if (session != null)
             {
                 session.OptionState.UseCustomFrameRate = true;
                 session.OptionState.DesiredFramesPerSecond = FPS;
-                session.OptionState.LastAppliedFramesPerSecond = FPS;
                 session.OptionState.FrameRateManagedByPerformancePolicy = false;
+                session.TrySetFrameRate(FPS, false);
             }
+            else
+                Flash.Call("SetFPS", FPS);
             return Task.CompletedTask;
         }
 

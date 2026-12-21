@@ -89,7 +89,7 @@ namespace Grimoire.Botting
             set
             {
                 State.LagKiller = value;
-                SetLagKiller();
+                if (!TryWriteOption("worldVisible", !value)) SetLagKiller();
             }
         }
 
@@ -105,7 +105,7 @@ namespace Grimoire.Botting
             set
             {
                 State.DisableAnimations = value;
-                RunDisableAnimations(value);
+                if (!TryWriteOption("animations", value)) RunDisableAnimations(value);
             }
         }
 
@@ -276,7 +276,12 @@ namespace Grimoire.Botting
 
         public static void SetSkipCutscenes() => Flash.Call("SetSkipCutscenes", (BotData.BotCell == null) ? "Enter" : BotData.BotCell, (BotData.BotPad == null) ? "Spawn" : BotData.BotPad);
 
-        public static void SetWalkSpeed() => Flash.Call("SetWalkSpeed", WalkSpeed);
+        public static void SetWalkSpeed()
+        {
+            if (!TryWriteOption("walkSpeed", WalkSpeed)) Flash.Call("SetWalkSpeed", WalkSpeed);
+        }
+
+        private static bool TryWriteOption(string option, object value) => ClientSessionContext.Resolve()?.HotState.TryWrite(option, value) == true;
 
         public static void DisableDeathAds() => Flash.Call("DisableDeathAd", empty);
 
@@ -321,6 +326,7 @@ namespace Grimoire.Botting
 
         internal static void Stop(Configuration configuration)
         {
+            ClientSessionContext.Resolve()?.HotState.Invalidate();
             ClientOptionState state = State;
             lock (state.SyncRoot)
             {
@@ -462,15 +468,17 @@ namespace Grimoire.Botting
                 TaskScheduler.Default);
         }
         
-        private static void Provoke()
+        private static void Provoke(ClientOptionState state, CancellationTokenSource owner)
         {
-            if (ProvokeMonsters)
+            if (state.ProvokeMonsters)
             {
-                World.SendPacket($"%xt%zm%aggroMon%{World.RoomId}%{string.Join("%", World.MonstersInCell(Player.Cell)?.ConvertAll<int>(m => m.MonMapID))}%");
+                string packet = $"%xt%zm%aggroMon%{World.RoomId}%{string.Join("%", World.MonstersInCell(Player.Cell)?.ConvertAll<int>(m => m.MonMapID))}%";
+                if (OwnsSettings(state, owner)) World.SendPacket(packet);
             }
-            if (ProvokeAllMonster)
+            if (state.ProvokeAllMonsters && OwnsSettings(state, owner))
             {
-                World.SendPacket(!ProvokePacket.Contains("MonMapID") ? $"{ProvokePacket}" : $"%xt%zm%aggroMon%{World.RoomId}%{string.Join("%", World.Monsters?.ConvertAll<int>(m => m.MonMapID))}%");
+                string packet = !state.ProvokePacket.Contains("MonMapID") ? state.ProvokePacket : $"%xt%zm%aggroMon%{World.RoomId}%{string.Join("%", World.Monsters?.ConvertAll<int>(m => m.MonMapID))}%";
+                if (OwnsSettings(state, owner)) World.SendPacket(packet);
             }
         }
 
@@ -478,16 +486,19 @@ namespace Grimoire.Botting
 
         public static Task ApplySettings()
         {
-            ClientOptionState state = State;
+            ClientSession session = ClientSessionContext.Resolve();
+            session?.HotState.Invalidate();
+            ClientOptionState state = session?.OptionState ?? LegacyState;
             lock (state.SyncRoot)
             {
                 CancellationTokenSource previous = state.SettingsCancellation;
                 Task previousTask = state.SettingsTask;
                 previous?.Cancel(false);
 
-                state.SettingsCancellation = CreateSessionCancellation();
+                state.SettingsCancellation = session == null ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(session.LifetimeToken);
                 SetIsRunning(state, true);
-                state.SettingsTask = RunSettings(state, state.SettingsCancellation);
+                CancellationTokenSource owner = state.SettingsCancellation;
+                state.SettingsTask = Task.Run(() => RunSettings(state, owner, session));
                 if (previous != null)
                 {
                     if (previousTask == null)
@@ -507,25 +518,42 @@ namespace Grimoire.Botting
             }
         }
 
-        private static async Task RunSettings(ClientOptionState state, CancellationTokenSource owner)
+        private static bool OwnsSettings(ClientOptionState state, CancellationTokenSource owner) =>
+            !owner.IsCancellationRequested && ReferenceEquals(state.SettingsCancellation, owner);
+
+        private static async Task RunSettings(ClientOptionState state, CancellationTokenSource owner, ClientSession session)
         {
             CancellationToken token = owner.Token;
+            IDisposable context = null;
+            IDisposable bridgeContext = GameBridgeOperationContext.Push(token, session);
             try
             {
-                while (Player.IsLoggedIn && !token.IsCancellationRequested)
+                if (session != null)
                 {
-                    if (PacketSpam && Player.IsAlive)
+                    if (session.IsDisposed) return;
+                    context = ClientSessionContext.Push(session);
+                }
+                while ((session == null || !session.IsDisposed) && Player.IsLoggedIn && OwnsSettings(state, owner))
+                {
+                    if (state.PacketSpam && Player.IsAlive && OwnsSettings(state, owner))
                         await SetPacketSpam(token);
-                    if (EnemyMagnet && Player.IsAlive)
-                        SetEnemyMagnet();
-                    if (Untarget && Player.targetOnSelf)
-                        Player.CancelTargetSelf();
-                    if (SkipCutscenes && World.ActiveCutscene > 0)
-                        SetSkipCutscenes();
-                    if (Player.walkSpeed != WalkSpeed)
-                        SetWalkSpeed();
-                    Provoke();
-                    await Task.Delay(Math.Max(1, Timer), token);
+                    if (!OwnsSettings(state, owner)) break;
+                    // Synchronous evaluation only: no snapshot survives the await below.
+                    using (state.EnemyMagnet || state.Untarget || state.SkipCutscenes ? HotStateCoordinator.Begin() : null)
+                    {
+                        if (state.EnemyMagnet && Player.IsAlive && OwnsSettings(state, owner)) SetEnemyMagnet();
+                        if (!OwnsSettings(state, owner)) break;
+                        if (state.Untarget && Player.targetOnSelf && OwnsSettings(state, owner)) Player.CancelTargetSelf();
+                        if (!OwnsSettings(state, owner)) break;
+                        if (state.SkipCutscenes && World.ActiveCutscene > 0 && OwnsSettings(state, owner)) SetSkipCutscenes();
+                        if (!OwnsSettings(state, owner)) break;
+                        int observedSpeed = Player.walkSpeed;
+                        if (!OwnsSettings(state, owner)) break;
+                        if (observedSpeed != state.WalkSpeed) SetWalkSpeed();
+                        if (!OwnsSettings(state, owner)) break;
+                        Provoke(state, owner);
+                    }
+                    await Task.Delay(Math.Max(1, state.Timer), token);
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -533,15 +561,19 @@ namespace Grimoire.Botting
             }
             finally
             {
-                lock (state.SyncRoot)
+                try
                 {
-                    if (ReferenceEquals(state.SettingsCancellation, owner))
+                    lock (state.SyncRoot)
                     {
-                        state.SettingsCancellation = null;
-                        SetIsRunning(state, false);
-                        owner.Dispose();
+                        if (ReferenceEquals(state.SettingsCancellation, owner))
+                        {
+                            state.SettingsCancellation = null;
+                            SetIsRunning(state, false);
+                            owner.Dispose();
+                        }
                     }
                 }
+                finally { context?.Dispose(); bridgeContext.Dispose(); }
             }
         }
     }

@@ -253,6 +253,8 @@ namespace Grimoire.Botting
 
         private static async Task RunInSessionAsync(ClientSession session, Func<Task> operation)
         {
+            using (GameBridgeOperationContext.Push(CancellationToken.None, session))
+            {
             if (session == null)
             {
                 await operation();
@@ -262,6 +264,7 @@ namespace Grimoire.Botting
             using (ClientSessionContext.Push(session))
             {
                 await operation();
+            }
             }
         }
 
@@ -283,6 +286,7 @@ namespace Grimoire.Botting
 
         private void CancelCurrentRun()
         {
+            owningSession?.HotState.Invalidate();
             BotRunContext run = _currentRun;
             if (run != null && !run.Cancellation.IsCancellationRequested)
             {
@@ -292,6 +296,7 @@ namespace Grimoire.Botting
 
         private async Task StartRunAsync(Configuration config, int initialIndex)
         {
+            owningSession?.HotState.Invalidate();
             await _runTransition.WaitAsync();
             try
             {
@@ -303,6 +308,8 @@ namespace Grimoire.Botting
                 BotRunContext run = new BotRunContext(config);
                 _currentRun = run;
                 _ctsBot = run.Cancellation;
+                using (GameBridgeOperationContext.Push(run.Cancellation.Token, owningSession ?? ClientSessionContext.Resolve()))
+                {
                 IsRunning = true;
                 Player.CancelTarget();
                 BotUtilities.ActiveBot = true;
@@ -349,6 +356,7 @@ namespace Grimoire.Botting
                 _questTask = run.QuestTask;
                 _dropTask = run.DropTask;
                 _botTask = run.BotTask;
+                }
             }
             catch (OperationCanceledException)
             {

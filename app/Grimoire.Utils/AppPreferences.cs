@@ -51,6 +51,10 @@ namespace Grimoire.Utils
 
         public FlashRenderQuality RenderQuality { get; set; }
 
+        public RuffleRendererPreference RuffleRenderer { get; set; }
+
+        public RuffleQualityPreference RuffleQuality { get; set; }
+
         public bool UseActiveClientFrameRate { get; set; }
 
         public int ActiveClientFramesPerSecond { get; set; }
@@ -78,6 +82,8 @@ namespace Grimoire.Utils
         private const string GameEngineKey = "settings.gameEngine";
         private const string RenderingProfileKey = "settings.renderingProfile";
         private const string RenderQualityKey = "settings.renderQuality";
+        private const string RuffleRendererKey = "settings.ruffleRenderer";
+        private const string RuffleQualityKey = "settings.ruffleQuality";
         private const string UseActiveClientFrameRateKey = "settings.useActiveClientFrameRate";
         private const string ActiveClientFramesPerSecondKey = "settings.activeClientFramesPerSecond";
         private const string ThrottleInactiveClientsKey = "settings.throttleInactiveClients";
@@ -98,6 +104,8 @@ namespace Grimoire.Utils
                 GameEngine = GetEnum(GameEngineKey, GameEngineKind.FlashActiveX),
                 RenderingProfile = GetEnum(RenderingProfileKey, FlashRenderingProfile.Automatic),
                 RenderQuality = GetEnum(RenderQualityKey, FlashRenderQuality.Automatic),
+                RuffleRenderer = GetEnum(RuffleRendererKey, RuffleRendererPreference.Automatic),
+                RuffleQuality = GetEnum(RuffleQualityKey, RuffleQualityPreference.Automatic),
                 UseActiveClientFrameRate = GetBoolean(UseActiveClientFrameRateKey, false),
                 ActiveClientFramesPerSecond = GetInteger(ActiveClientFramesPerSecondKey, 60, 1, 240),
                 ThrottleInactiveClients = GetBoolean(ThrottleInactiveClientsKey, false),
@@ -109,6 +117,9 @@ namespace Grimoire.Utils
         {
             if (preferences == null)
                 throw new ArgumentNullException(nameof(preferences));
+            if (!Enum.IsDefined(typeof(RuffleRendererPreference), preferences.RuffleRenderer)
+                || !Enum.IsDefined(typeof(RuffleQualityPreference), preferences.RuffleQuality))
+                throw new ArgumentException("Choose a supported Ruffle renderer and quality.");
 
             Config.Instance.Set(InterfaceModeKey, preferences.InterfaceMode.ToString());
             Config.Instance.Set(SkipHomePageKey, preferences.SkipHomePage.ToString());
@@ -121,6 +132,8 @@ namespace Grimoire.Utils
             Config.Instance.Set(GameEngineKey, preferences.GameEngine.ToString());
             Config.Instance.Set(RenderingProfileKey, preferences.RenderingProfile.ToString());
             Config.Instance.Set(RenderQualityKey, preferences.RenderQuality.ToString());
+            Config.Instance.Set(RuffleRendererKey, preferences.RuffleRenderer.ToString());
+            Config.Instance.Set(RuffleQualityKey, preferences.RuffleQuality.ToString());
             Config.Instance.Set(UseActiveClientFrameRateKey, preferences.UseActiveClientFrameRate.ToString());
             Config.Instance.Set(
                 ActiveClientFramesPerSecondKey,

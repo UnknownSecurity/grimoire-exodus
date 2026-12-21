@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CheckCheck, FileCode2, FolderOpen, Hammer, MoreHorizontal, Play, Save, Square, TestTube2, Download, Package } from "@lucide/vue";
 import WarmTooltip, { WarmTooltipGroup } from "./vue-bits/WarmTooltip.vue";
+import SettingsSwitch from "./SettingsSwitch.vue";
+import StatusMark, { type StatusMarkStatus } from "./vue-bits/StatusMark.vue";
 import { contentOperation } from "../homeContent";
 import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
 import "monaco-editor/esm/vs/basic-languages/csharp/csharp.contribution";
@@ -22,6 +24,8 @@ const dirty = ref(false);
 const liveCheck = ref(true), checking = ref(false), lintNotice = ref(""), outputExpanded = ref(false), moreOpen = ref(false);
 const diagnostics = ref<Diagnostic[]>([]);
 const status = ref<RunStatus>({ state: "Idle", output: [] });
+const runMarks: Record<string, StatusMarkStatus> = { Running: "running", Stopping: "running", Completed: "done", Failed: "failed", Stopped: "cancelled" };
+const runMark = computed(() => runMarks[status.value.state] ?? "pending");
 let editor: monaco.editor.IStandaloneCodeEditor | undefined;
 let completion: monaco.IDisposable | undefined;
 let timer = 0;
@@ -167,7 +171,7 @@ onBeforeUnmount(() => { alive = false; ++checkGeneration; window.clearTimeout(ch
 
 <template>
   <section class="workbench-panel plugin-studio" :class="{ 'output-expanded': outputExpanded }" aria-label="Plugin Studio">
-    <header class="studio-heading"><h1>Plugin Studio <small>SDK 1.0</small></h1><label><input v-model="liveCheck" type="checkbox" />Live check</label><span class="lint-status" role="status">{{ checking ? 'Checking…' : lintNotice }}</span></header>
+    <header class="studio-heading"><h1>Plugin Studio <small>SDK 1.0</small></h1><label><SettingsSwitch v-model="liveCheck" label="Live C# checking" />Live check</label><span class="lint-status" role="status">{{ checking ? 'Checking…' : lintNotice }}</span></header>
     <div class="studio-toolbar">
       <input v-model="name" aria-label="Plugin project name" placeholder="Project name" maxlength="64" pattern="[A-Za-z][A-Za-z0-9_]*" :disabled="busy" />
       <select v-model="target" aria-label="Plugin run target"><option value="">Active client</option><option v-for="session in store.snapshot.sessions" :key="session.id" :value="session.id">{{ session.title }}</option></select>
@@ -190,7 +194,7 @@ onBeforeUnmount(() => { alive = false; ++checkGeneration; window.clearTimeout(ch
     <p class="studio-notice" role="status">{{ notice }}</p>
     <div ref="container" class="code-editor"></div>
     <section class="studio-output" aria-label="Compiler diagnostics and plugin output">
-      <header><button :aria-expanded="outputExpanded" @click="outputExpanded = !outputExpanded">{{ outputExpanded ? '▾' : '▸' }} Problems ({{ diagnostics.length }}) · Output · {{ status.state }}</button><span>Test: simulated · Run: trusted C#</span></header>
+      <header><button :aria-expanded="outputExpanded" @click="outputExpanded = !outputExpanded">{{ outputExpanded ? '▾' : '▸' }} Problems ({{ diagnostics.length }}) · Output · <StatusMark :status="runMark" :label="status.state" :size="13" :font-size="11" color="var(--muted)" /></button><span>Test: simulated · Run: trusted C#</span></header>
       <template v-if="outputExpanded">
       <button v-for="(item, index) in diagnostics" :key="index" class="diagnostic" @click="jump(item)">{{ item.Severity }} {{ item.Id }} ({{ item.Line }},{{ item.Column }}): {{ item.Message }}</button>
       <pre aria-live="polite">{{ status.output.join('\n') || 'Plugin output will appear here.' }}</pre>

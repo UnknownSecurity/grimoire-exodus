@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -8,6 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Grimoire.Utils;
 
 namespace Grimoire.Clients
 {
@@ -19,7 +21,6 @@ namespace Grimoire.Clients
     {
         private const int MaximumHeaderBytes = 32768;
         private const int MaximumRequestBodyBytes = 8 * 1024 * 1024;
-        private const int MaximumUpstreamResponseBytes = 64 * 1024 * 1024;
         private const int MaximumWebSocketMessageBytes = 4 * 1024 * 1024;
         private static readonly Uri OfficialGameBase = new Uri("https://game.aq.com/game/");
 
@@ -33,7 +34,11 @@ namespace Grimoire.Clients
         private readonly byte[] swf;
         private readonly byte[] index;
         private readonly RuffleServerMap serverMap;
+        private readonly Func<Uri, HttpWebRequest> requestFactory;
+        private readonly RuffleAssetCache assetCache;
+        internal bool AssetCacheEnabled => assetCache != null;
         private bool disposed;
+        internal PerformanceCapture Diagnostics { get; set; }
 
         public RuffleLocalHost(string runtimeDirectory, byte[] swf, string indexHtml, RuffleServerMap serverMap)
             : this(runtimeDirectory, swf, indexHtml, serverMap, 0)
@@ -46,6 +51,13 @@ namespace Grimoire.Clients
             string indexHtml,
             RuffleServerMap serverMap,
             int preferredPort)
+            : this(runtimeDirectory, swf, indexHtml, serverMap, preferredPort, RuffleAssetOptions.PublicCacheEnabled,
+                uri => (HttpWebRequest)WebRequest.Create(uri))
+        {
+        }
+
+        internal RuffleLocalHost(string runtimeDirectory, byte[] swf, string indexHtml, RuffleServerMap serverMap,
+            int preferredPort, bool enablePublicCache, Func<Uri, HttpWebRequest> requestFactory)
         {
             if (string.IsNullOrWhiteSpace(runtimeDirectory))
                 throw new ArgumentException("A Ruffle runtime directory is required.", nameof(runtimeDirectory));
@@ -57,6 +69,8 @@ namespace Grimoire.Clients
             this.runtimeDirectory = Path.GetFullPath(runtimeDirectory);
             this.swf = (byte[])swf.Clone();
             this.serverMap = serverMap ?? throw new ArgumentNullException(nameof(serverMap));
+            this.requestFactory = requestFactory ?? throw new ArgumentNullException(nameof(requestFactory));
+            if (enablePublicCache) assetCache = new RuffleAssetCache((metric, value) => Diagnostics?.Record(metric, value));
             Token = CreateToken();
             listener = StartLoopbackListener(preferredPort);
             Port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -100,7 +114,9 @@ namespace Grimoire.Clients
                 try
                 {
                     client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                    PerformanceStamp admission = Diagnostics?.Stamp() ?? default(PerformanceStamp);
                     await connectionLimit.WaitAsync(cancellation.Token).ConfigureAwait(false);
+                    Diagnostics?.Duration(PerformanceMetric.AdapterAdmissionWaitMs, admission);
                     lock (clientsSync)
                         clients.Add(client);
                     _ = HandleClientAndReleaseAsync(client);
@@ -148,7 +164,13 @@ namespace Grimoire.Clients
         {
             client.NoDelay = true;
             NetworkStream stream = client.GetStream();
-            HttpRequest request = await ReadRequestAsync(stream, cancellation.Token).ConfigureAwait(false);
+            HttpRequest request;
+            using (var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token))
+            using (readTimeout.Token.Register(client.Close))
+            {
+                readTimeout.CancelAfter(30000);
+                request = await ReadRequestAsync(stream, readTimeout.Token).ConfigureAwait(false);
+            }
             if (request == null)
                 return;
 
@@ -168,6 +190,17 @@ namespace Grimoire.Clients
                 await HandleWebSocketAsync(stream, request, routePath).ConfigureAwait(false);
                 return;
             }
+
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token))
+            using (timeout.Token.Register(client.Close))
+            {
+                timeout.CancelAfter(30000);
+                await HandleHttpRequestAsync(stream, request, route, routePath, timeout.Token).ConfigureAwait(false);
+            }
+        }
+
+        private async Task HandleHttpRequestAsync(NetworkStream stream, HttpRequest request, string route, string routePath, CancellationToken token)
+        {
 
             if (!string.Equals(request.Method, "GET", StringComparison.OrdinalIgnoreCase)
                 && !string.Equals(request.Method, "POST", StringComparison.OrdinalIgnoreCase))
@@ -189,19 +222,19 @@ namespace Grimoire.Clients
             }
             if (routePath.StartsWith("ruffle/", StringComparison.OrdinalIgnoreCase))
             {
-                await ServeRuffleFileAsync(stream, routePath.Substring("ruffle/".Length)).ConfigureAwait(false);
+                await ServeRuffleFileAsync(stream, routePath.Substring("ruffle/".Length), token).ConfigureAwait(false);
                 return;
             }
             if (route.StartsWith("game/", StringComparison.OrdinalIgnoreCase))
             {
-                await ProxyOfficialGameRequestAsync(stream, request, route.Substring("game/".Length)).ConfigureAwait(false);
+                await ProxyOfficialGameRequestAsync(stream, request, route.Substring("game/".Length), token).ConfigureAwait(false);
                 return;
             }
 
             await WriteResponseAsync(stream, 404, "Not Found", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
         }
 
-        private async Task ServeRuffleFileAsync(NetworkStream stream, string name)
+        private async Task ServeRuffleFileAsync(NetworkStream stream, string name, CancellationToken token)
         {
             if (string.IsNullOrWhiteSpace(name)
                 || name.IndexOf('/') >= 0
@@ -226,10 +259,32 @@ namespace Grimoire.Clients
                 : name.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
                     ? "application/javascript; charset=utf-8"
                     : "text/plain; charset=utf-8";
-            await WriteResponseAsync(stream, 200, "OK", contentType, File.ReadAllBytes(path), null).ConfigureAwait(false);
+            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                await RuffleAssetStreaming.WriteHeadersAsync(stream, 200, "OK", contentType, file.Length, null, token).ConfigureAwait(false);
+                Diagnostics?.Record(PerformanceMetric.AssetStreamBufferBytes, RuffleAssetStreaming.BufferBytes);
+                await RuffleAssetStreaming.CopyAsync(file, stream, file.Length, null, token, null).ConfigureAwait(false);
+            }
         }
 
-        private async Task ProxyOfficialGameRequestAsync(NetworkStream clientStream, HttpRequest request, string relative)
+        private async Task ProxyOfficialGameRequestAsync(NetworkStream clientStream, HttpRequest request, string relative, CancellationToken token)
+        {
+            PerformanceStamp assetStamp = Diagnostics?.Stamp() ?? default(PerformanceStamp);
+            try { await ProxyOfficialGameRequestCoreAsync(clientStream, request, relative, token).ConfigureAwait(false); }
+            catch { Diagnostics?.Record(PerformanceMetric.AssetFailures, 1); throw; }
+            finally { Diagnostics?.Duration(PerformanceMetric.AssetRequestMs, assetStamp); }
+        }
+
+        private static bool IsOfficialGameUri(Uri uri)
+        {
+            if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0
+                || !uri.Host.Equals(OfficialGameBase.Host, StringComparison.OrdinalIgnoreCase)) return false;
+            string decoded = Uri.UnescapeDataString(uri.AbsolutePath);
+            return decoded.StartsWith(OfficialGameBase.AbsolutePath, StringComparison.Ordinal)
+                && decoded.IndexOf("..", StringComparison.Ordinal) < 0 && decoded.IndexOf('\\') < 0 && decoded.IndexOf('%') < 0;
+        }
+
+        private async Task ProxyOfficialGameRequestCoreAsync(NetworkStream clientStream, HttpRequest request, string relative, CancellationToken token)
         {
             if (relative.IndexOf("..", StringComparison.Ordinal) >= 0
                 || relative.IndexOf('\\') >= 0)
@@ -238,89 +293,156 @@ namespace Grimoire.Clients
                 return;
             }
 
-            Uri upstream = new Uri(OfficialGameBase, relative);
-            if (!string.Equals(upstream.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(upstream.Host, OfficialGameBase.Host, StringComparison.OrdinalIgnoreCase)
-                || !upstream.AbsolutePath.StartsWith(OfficialGameBase.AbsolutePath, StringComparison.Ordinal))
+            Uri upstream;
+            if (!Uri.TryCreate(OfficialGameBase, relative, out upstream) || !IsOfficialGameUri(upstream))
             {
                 await WriteResponseAsync(clientStream, 403, "Forbidden", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
                 return;
             }
 
-            HttpWebRequest proxy = (HttpWebRequest)WebRequest.Create(upstream);
+            bool candidate = assetCache != null && RuffleAssetCache.IsCandidate(upstream, request.Method, request.Body.Length, request.Headers, cookies);
+            if (candidate)
+            {
+                using (RuffleAssetCache.Entry hit = assetCache.Get(upstream.AbsoluteUri))
+                {
+                    if (hit != null)
+                    {
+                        await RuffleAssetStreaming.WriteHeadersAsync(clientStream, 200, "OK", hit.ContentType, hit.Data.Length, hit.Headers, token).ConfigureAwait(false);
+                        await clientStream.WriteAsync(hit.Data, 0, hit.Data.Length, token).ConfigureAwait(false);
+                        Diagnostics?.Record(PerformanceMetric.AssetCacheHits, 1);
+                        Diagnostics?.Record(PerformanceMetric.AssetCacheSavedBytes, hit.Data.Length);
+                        Diagnostics?.Record(PerformanceMetric.AssetResponseBytes, hit.Data.Length);
+                        return;
+                    }
+                }
+                Diagnostics?.Record(PerformanceMetric.AssetCacheMisses, 1);
+            }
+            else if (assetCache != null) Diagnostics?.Record(PerformanceMetric.AssetCacheBypasses, 1);
+
+            HttpWebRequest proxy = requestFactory(upstream);
             proxy.Method = request.Method;
             proxy.AllowAutoRedirect = false;
             proxy.AutomaticDecompression = DecompressionMethods.None;
             proxy.Timeout = 30000;
             proxy.ReadWriteTimeout = 30000;
+            proxy.CachePolicy = new System.Net.Cache.HttpRequestCachePolicy(System.Net.Cache.HttpRequestCacheLevel.BypassCache);
             proxy.UserAgent = "Grimoire-Exodus-Ruffle/1.0";
-            proxy.CookieContainer = cookies;
+            // A candidate transfer never picks up another concurrent request's session cookies.
+            proxy.CookieContainer = candidate ? new CookieContainer() : cookies;
             if (request.Headers.TryGetValue("Content-Type", out string contentType))
                 proxy.ContentType = contentType;
             if (request.Headers.TryGetValue("Range", out string range))
-                proxy.Headers[HttpRequestHeader.Range] = range;
-            if (request.Body.Length > 0)
             {
-                proxy.ContentLength = request.Body.Length;
-                using (Stream body = await proxy.GetRequestStreamAsync().ConfigureAwait(false))
-                    await body.WriteAsync(request.Body, 0, request.Body.Length).ConfigureAwait(false);
-            }
-
-            HttpWebResponse response = null;
-            try
-            {
-                response = (HttpWebResponse)await proxy.GetResponseAsync().ConfigureAwait(false);
-            }
-            catch (WebException exception)
-            {
-                response = exception.Response as HttpWebResponse;
-                if (response == null)
+                if (!TryApplyRange(proxy, range))
                 {
-                    await WriteResponseAsync(clientStream, 502, "Bad Gateway", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
+                    await WriteResponseAsync(clientStream, 400, "Bad Request", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
                     return;
                 }
             }
-
-            using (response)
-            using (Stream responseStream = response.GetResponseStream())
-            using (MemoryStream buffer = new MemoryStream())
+            Stopwatch upstreamTime = Stopwatch.StartNew();
+            using (token.Register(proxy.Abort))
             {
+                if (request.Body.Length > 0)
+                {
+                    proxy.ContentLength = request.Body.Length;
+                    using (Stream body = await proxy.GetRequestStreamAsync().ConfigureAwait(false))
+                        await body.WriteAsync(request.Body, 0, request.Body.Length, token).ConfigureAwait(false);
+                }
+
+                HttpWebResponse response = null;
                 try
                 {
-                    await CopyToLimitedAsync(
-                        responseStream,
-                        buffer,
-                        MaximumUpstreamResponseBytes,
-                        cancellation.Token).ConfigureAwait(false);
+                    response = (HttpWebResponse)await proxy.GetResponseAsync().ConfigureAwait(false);
                 }
-                catch (InvalidDataException)
+                catch (WebException exception)
                 {
-                    await WriteResponseAsync(clientStream, 502, "Bad Gateway", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
-                    return;
-                }
-                Dictionary<string, string> headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (!string.IsNullOrWhiteSpace(response.Headers[HttpResponseHeader.Location]))
-                {
-                    Uri location = new Uri(upstream, response.Headers[HttpResponseHeader.Location]);
-                    if (string.Equals(location.Host, OfficialGameBase.Host, StringComparison.OrdinalIgnoreCase)
-                        && location.AbsolutePath.StartsWith(OfficialGameBase.AbsolutePath, StringComparison.Ordinal))
+                    response = exception.Response as HttpWebResponse;
+                    if (response == null)
                     {
-                        string local = BaseUrl + "game/" + location.PathAndQuery.Substring(OfficialGameBase.AbsolutePath.Length);
-                        headers["Location"] = local;
+                        token.ThrowIfCancellationRequested();
+                        Diagnostics?.Record(PerformanceMetric.AssetFailures, 1);
+                        await WriteResponseAsync(clientStream, 502, "Bad Gateway", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
+                        return;
                     }
                 }
-                CopyResponseHeader(response, headers, "Accept-Ranges");
-                CopyResponseHeader(response, headers, "Content-Range");
-                CopyResponseHeader(response, headers, "ETag");
-                CopyResponseHeader(response, headers, "Last-Modified");
-                await WriteResponseAsync(
-                    clientStream,
-                    (int)response.StatusCode,
-                    response.StatusDescription,
-                    response.ContentType,
-                    buffer.ToArray(),
-                    headers).ConfigureAwait(false);
+
+                using (response)
+                using (Stream responseStream = response.GetResponseStream())
+                {
+                    if ((int)response.StatusCode >= 400) Diagnostics?.Record(PerformanceMetric.AssetFailures, 1);
+                    if (candidate)
+                    {
+                        // Parse against the official origin, including expiry/deletion cookies.
+                        foreach (string value in response.Headers.GetValues("Set-Cookie") ?? Array.Empty<string>())
+                            try { cookies.SetCookies(upstream, value); } catch (CookieException) { }
+                    }
+                    bool noBody = response.StatusCode == HttpStatusCode.NoContent || response.StatusCode == HttpStatusCode.NotModified || (int)response.StatusCode == 205;
+                    long length = noBody ? 0 : response.ContentLength;
+                    if (length > RuffleAssetStreaming.MaximumResponseBytes)
+                    {
+                        Diagnostics?.Record(PerformanceMetric.AssetFailures, 1);
+                        await WriteResponseAsync(clientStream, 502, "Bad Gateway", "text/plain", Array.Empty<byte>(), null).ConfigureAwait(false);
+                        return;
+                    }
+                    Dictionary<string, string> headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    if (!string.IsNullOrWhiteSpace(response.Headers[HttpResponseHeader.Location]))
+                    {
+                        Uri location;
+                        if (Uri.TryCreate(upstream, response.Headers[HttpResponseHeader.Location], out location) && IsOfficialGameUri(location))
+                        {
+                            string local = BaseUrl + "game/" + location.PathAndQuery.Substring(OfficialGameBase.AbsolutePath.Length);
+                            headers["Location"] = local;
+                        }
+                    }
+                    CopyResponseHeader(response, headers, "Accept-Ranges");
+                    CopyResponseHeader(response, headers, "Content-Range");
+                    CopyResponseHeader(response, headers, "ETag");
+                    CopyResponseHeader(response, headers, "Last-Modified");
+                    CopyResponseHeader(response, headers, "Content-Encoding");
+                    int fresh = candidate && cookies.GetCookieHeader(upstream).Length == 0
+                        ? RuffleAssetCache.FreshSeconds(upstream, response, upstreamTime.Elapsed.TotalSeconds) : 0;
+                    if (candidate && fresh == 0) Diagnostics?.Record(PerformanceMetric.AssetCacheBypasses, 1);
+                    long expires = Stopwatch.GetTimestamp() + fresh * Stopwatch.Frequency;
+                    using (RuffleAssetCache.Entry capture = fresh > 0 ? assetCache.BeginCapture((int)length) : null)
+                    {
+                        await RuffleAssetStreaming.WriteHeadersAsync(clientStream, (int)response.StatusCode, response.StatusDescription,
+                            response.ContentType, length, headers, token).ConfigureAwait(false);
+                        int forwarded = 0;
+                        bool complete = false;
+                        try
+                        {
+                            if (!noBody)
+                            {
+                                Diagnostics?.Record(PerformanceMetric.AssetStreamBufferBytes, RuffleAssetStreaming.BufferBytes);
+                                await RuffleAssetStreaming.CopyAsync(responseStream, clientStream, length, capture?.Data, token, count => {
+                                    if (forwarded == 0) Diagnostics?.Record(PerformanceMetric.AssetFirstByteMs, upstreamTime.Elapsed.TotalMilliseconds);
+                                    forwarded += count;
+                                }).ConfigureAwait(false);
+                            }
+                            complete = true;
+                            Diagnostics?.Record(PerformanceMetric.AssetResponseBytes, forwarded);
+                            if (capture != null) assetCache.Store(upstream.AbsoluteUri, capture, response.ContentType, headers, expires);
+                        }
+                        finally { if (!complete) Diagnostics?.Record(PerformanceMetric.AssetPartialResponseBytes, forwarded); }
+                    }
+                }
             }
+        }
+
+        private static bool TryApplyRange(HttpWebRequest request, string value)
+        {
+            if (!value.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase) || value.IndexOf(',') >= 0) return false;
+            string[] ends = value.Substring(6).Split('-'); long start, end;
+            if (ends.Length != 2) return false;
+            if (ends[0].Length == 0)
+            {
+                if (!long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out end) || end < 1) return false;
+                request.AddRange(-end); return true;
+            }
+            if (!long.TryParse(ends[0], NumberStyles.None, CultureInfo.InvariantCulture, out start)) return false;
+            if (ends[1].Length == 0) { request.AddRange(start); return true; }
+            if (!long.TryParse(ends[1], NumberStyles.None, CultureInfo.InvariantCulture, out end) || end < start) return false;
+            request.AddRange(start, end); return true;
         }
 
         private async Task HandleWebSocketAsync(NetworkStream browser, HttpRequest request, string routePath)
@@ -388,7 +510,7 @@ namespace Grimoire.Clients
             }
         }
 
-        private static async Task RelayWebSocketToTcpAsync(
+        private async Task RelayWebSocketToTcpAsync(
             NetworkStream browser,
             NetworkStream game,
             SemaphoreSlim browserWrite,
@@ -436,13 +558,14 @@ namespace Grimoire.Clients
                     {
                         byte[] message = fragmented.ToArray();
                         await game.WriteAsync(message, 0, message.Length, cancellationToken).ConfigureAwait(false);
+                        Diagnostics?.Record(PerformanceMetric.SocketOutboundBytes, message.Length);
                         fragmented.SetLength(0);
                     }
                 }
             }
         }
 
-        private static async Task RelayTcpToWebSocketAsync(
+        private async Task RelayTcpToWebSocketAsync(
             NetworkStream game,
             NetworkStream browser,
             SemaphoreSlim browserWrite,
@@ -457,6 +580,7 @@ namespace Grimoire.Clients
                 byte[] payload = new byte[read];
                 Buffer.BlockCopy(buffer, 0, payload, 0, read);
                 await WriteWebSocketFrameAsync(browser, browserWrite, 2, payload, cancellationToken).ConfigureAwait(false);
+                Diagnostics?.Record(PerformanceMetric.SocketInboundBytes, read);
             }
         }
 
@@ -555,26 +679,6 @@ namespace Grimoire.Clients
                 && value.IndexOf('\n') < 0)
             {
                 headers[name] = value;
-            }
-        }
-
-        private static async Task CopyToLimitedAsync(
-            Stream source,
-            Stream destination,
-            int maximumBytes,
-            CancellationToken cancellationToken)
-        {
-            byte[] buffer = new byte[81920];
-            int total = 0;
-            while (true)
-            {
-                int read = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false);
-                if (read == 0)
-                    return;
-                if (read > maximumBytes - total)
-                    throw new InvalidDataException("The upstream response exceeded the safety limit.");
-                await destination.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
-                total += read;
             }
         }
 
@@ -716,21 +820,7 @@ namespace Grimoire.Clients
             byte[] body,
             IDictionary<string, string> extraHeaders)
         {
-            StringBuilder header = new StringBuilder()
-                .Append("HTTP/1.1 ").Append(status).Append(' ').Append(reason ?? string.Empty).Append("\r\n")
-                .Append("Connection: close\r\n")
-                .Append("Cache-Control: no-store\r\n")
-                .Append("X-Content-Type-Options: nosniff\r\n")
-                .Append("Content-Type: ").Append(string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType).Append("\r\n")
-                .Append("Content-Length: ").Append(body.Length.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
-            if (extraHeaders != null)
-            {
-                foreach (KeyValuePair<string, string> pair in extraHeaders)
-                    header.Append(pair.Key).Append(": ").Append(pair.Value).Append("\r\n");
-            }
-            header.Append("\r\n");
-            byte[] headerBytes = Encoding.ASCII.GetBytes(header.ToString());
-            await stream.WriteAsync(headerBytes, 0, headerBytes.Length).ConfigureAwait(false);
+            await RuffleAssetStreaming.WriteHeadersAsync(stream, status, reason, contentType, body.Length, extraHeaders, CancellationToken.None).ConfigureAwait(false);
             if (body.Length > 0)
                 await stream.WriteAsync(body, 0, body.Length).ConfigureAwait(false);
         }
@@ -749,6 +839,7 @@ namespace Grimoire.Clients
                 return;
             disposed = true;
             cancellation.Cancel();
+            assetCache?.Dispose();
             listener.Stop();
             lock (clientsSync)
             {

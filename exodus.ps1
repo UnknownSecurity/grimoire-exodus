@@ -37,7 +37,7 @@ $script:RuffleRuntimeFiles = [ordered]@{
     "LICENSE_MIT" = "4DE9338A7879C68E911742A7D691F0797FF1EF8D8A6FB978B0C711E258FE959C"
 }
 $script:DesktopSwfPath = Join-Path $script:RootDirectory "game-client\grimoire-exodus.swf"
-$script:DesktopSwfHash = "39E5689398AF0DB32854BB55F281683A8B0B0E085817D91102A54C0186762BE6"
+$script:DesktopSwfHash = "0DF38CF1F58D1E234BEA38D0648C63018101F845D10BBC115ABDDAD0823341DA"
 $script:WixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
 $script:WixArchiveHash = "6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31"
 

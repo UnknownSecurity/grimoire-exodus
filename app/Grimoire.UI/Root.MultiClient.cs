@@ -522,7 +522,8 @@ namespace Grimoire.UI
                     RuffleFlashBridge ruffleBridge = new RuffleFlashBridge(
                         modernShellActive ? modernShellHost : null,
                         displayName,
-                        GetRuffleStorageSlot(displayName));
+                        GetRuffleStorageSlot(displayName),
+                        RuffleDiagnosticOptions.FromPreferences(GetDesktopPreferences()));
                     bridge = ruffleBridge;
                     clientControl = bridge.HostControl;
                     if (!ruffleBridge.UsesSharedHost)
@@ -810,20 +811,30 @@ namespace Grimoire.UI
                 return;
             }
 
-            // A 100% download callback arrives just before the SWF registers
-            // its ExternalInterface methods. Retry once after that event has
-            // completed instead of treating an early SetFPS call as applied.
-            workspace.FrameRateReadyTimer = new System.Windows.Forms.Timer { Interval = 500 };
-            workspace.FrameRateReadyTimer.Tick += delegate
+            // Readiness is explicit. Retry transient script failures within a
+            // bounded window; never remember an unacknowledged frame-rate change.
+            int attempts = 0;
+            System.Windows.Forms.Timer policyTimer = new System.Windows.Forms.Timer { Interval = 500 };
+            workspace.FrameRateReadyTimer = policyTimer;
+            policyTimer.Tick += delegate
             {
-                workspace.FrameRateReadyTimer.Stop();
-                workspace.FrameRateReadyTimer.Dispose();
+                policyTimer.Stop();
+                attempts++;
+                bool finished = workspace.Session.IsDisposed || !workspace.Session.IsReady
+                    || ApplyClientFrameRatePolicy(workspace.Session) || attempts >= 4;
+                // Script calls pump messages; teardown can dispose this timer.
+                if (workspace.Session.IsDisposed || !ReferenceEquals(workspace.FrameRateReadyTimer, policyTimer))
+                    return;
+                if (!finished)
+                {
+                    policyTimer.Start();
+                    return;
+                }
+                policyTimer.Dispose();
                 workspace.FrameRateReadyTimer = null;
                 if (workspace.Session.IsDisposed || !workspace.Session.IsReady)
                     return;
 
-                workspace.Session.OptionState.LastAppliedFramesPerSecond = -1;
-                ApplyClientFrameRatePolicy(workspace.Session);
                 workspace.FrameRatePolicyInitialized = true;
             };
             workspace.FrameRateReadyTimer.Start();
@@ -1200,6 +1211,7 @@ namespace Grimoire.UI
 
         private void OnActiveClientSessionChanged(ClientSession previous, ClientSession current)
         {
+            locationRead?.Cancel();
             Game = current?.FlashBridge.Control;
             Flash.flash = Game;
             foreach (ClientWorkspaceState workspace in clientWorkspaces.Values)
@@ -1267,15 +1279,26 @@ namespace Grimoire.UI
                 ApplyClientFrameRatePolicy(session);
         }
 
-        private void ApplyClientFrameRatePolicy(ClientSession session)
+        internal Rectangle PerformanceGameBounds(ClientSession session)
+        {
+            ClientWorkspaceState workspace;
+            if (session == null || !clientWorkspaces.TryGetValue(session, out workspace)) return Rectangle.Empty;
+            RuffleFlashBridge bridge = session.FlashBridge as RuffleFlashBridge;
+            return bridge?.UsesSharedHost == true ? modernGameViewportBounds : workspace.ClientControl.ClientRectangle;
+        }
+
+        internal bool PerformanceGameVisible(ClientSession session) => !homeWorkspaceVisible
+            && ReferenceEquals(clientSessions?.ActiveSession, session) && Visible && ContainsFocus && WindowState != FormWindowState.Minimized;
+
+        private bool ApplyClientFrameRatePolicy(ClientSession session)
         {
             if (session == null || session.IsDisposed || !session.IsReady)
-                return;
+                return true;
 
             ClientOptionState options = session.OptionState;
             bool botRunning = session.BotEngine != null && session.BotEngine.IsRunning;
             if (botRunning && !options.FrameRateManagedByPerformancePolicy)
-                return;
+                return true;
 
             AppPreferenceSnapshot preferences = GetDesktopPreferences();
             bool isActive = ReferenceEquals(clientSessions.ActiveSession, session);
@@ -1291,7 +1314,7 @@ namespace Grimoire.UI
                 && !useActiveClientFrameRate
                 && !options.FrameRateManagedByPerformancePolicy)
             {
-                return;
+                return true;
             }
 
             int desiredFrameRate = hasExplicitFrameRate
@@ -1307,12 +1330,10 @@ namespace Grimoire.UI
             if (options.LastAppliedFramesPerSecond == effectiveFrameRate)
             {
                 options.FrameRateManagedByPerformancePolicy = managed;
-                return;
+                return true;
             }
 
-            session.FlashBridge.Call<object>("SetFPS", effectiveFrameRate);
-            options.LastAppliedFramesPerSecond = effectiveFrameRate;
-            options.FrameRateManagedByPerformancePolicy = managed;
+            return session.TrySetFrameRate(effectiveFrameRate, managed);
         }
 
         private static int ClampFrameRate(int value, int minimum, int maximum)

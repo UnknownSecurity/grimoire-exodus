@@ -42,6 +42,8 @@ namespace Grimoire.Utils
 
         public static string LogsDirectory => GetUserDirectory("Logs");
 
+        public static string PerformanceReportsDirectory => GetUserDirectory("Performance Reports");
+
         public static string CrashReportsDirectory => GetUserDirectory("Crash Reports");
 
         public static string RecoveryDirectory => GetUserDirectory("Recovery");

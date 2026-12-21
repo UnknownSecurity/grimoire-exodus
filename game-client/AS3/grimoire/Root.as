@@ -45,6 +45,7 @@ package grimoire
     import grimoire.game.TempInventory;
     import grimoire.game.World;
     import grimoire.tools.SFSEvent;
+    import grimoire.tools.PerformanceProbe;
 	  
     public class Root extends MovieClip 
     {
@@ -63,6 +64,8 @@ package grimoire
 		private var lastReportedProgress:int = -1;
 		private var isRuffleHost:Boolean;
 		private var useByteLoadedGame:Boolean;
+		private var callbacksReady:Boolean = false;
+        private var performanceProbe:PerformanceProbe;
         private var doSignup:Boolean;
         private var isEU:Boolean;
         private var isWeb:Boolean;
@@ -172,7 +175,12 @@ package grimoire
 			this.gameBytesLoader.removeEventListener(SecurityErrorEvent.SECURITY_ERROR, this.onLoaderError);
 
 			var context:LoaderContext = new LoaderContext(false, ApplicationDomain.currentDomain);
-			context.allowCodeImport = true;
+			// Code import is an AIR-only setting. Browser/ActiveX loadBytes
+			// uses the ordinary Flash Player LoaderContext contract.
+			if (!HostBridge.hasExternalHost)
+			{
+				Object(context)["allowCodeImport"] = true;
+			}
 			this.loader = new Loader();
 			this.loader.contentLoaderInfo.addEventListener(Event.COMPLETE, this.onComplete);
 			this.loader.contentLoaderInfo.addEventListener(IOErrorEvent.IO_ERROR, this.onLoaderError);
@@ -243,6 +251,8 @@ package grimoire
 			Game.sfc.debug = true;
 			this.external = new Externalizer();
 			this.external.init(this);
+			this.callbacksReady = true;
+			HostBridge.call("gameReady", Root.getBridgeStatus());
 			trace("[Grimoire] AQW client initialized");
         }
 		
@@ -665,8 +675,42 @@ package grimoire
 		// This function sets the game's FPS to a corresponding number.
         public static function setFPS(rate:int):void
         {
-			Game.addUpdate("Frames Per Second (FPS) cap has been changed from " + instance.stg.frameRate + " FPS to " + rate + " FPS.");
+            var previous:Number = instance.stg.frameRate;
             instance.stg.frameRate = rate;
+            // The login screen may not have an update feed yet. A cosmetic
+            // notification must not prevent applying a valid stage cap.
+            try
+            {
+                Game.addUpdate("Frames Per Second (FPS) cap has been changed from " + previous + " FPS to " + rate + " FPS.");
+            }
+            catch (error:Error) { }
+        }
+
+        // Additive callbacks; legacy SetFPS retains its name and void return.
+        public static function getBridgeStatus():String
+        {
+            var ready:Boolean = instance != null && instance.callbacksReady && Game != null && Game.stage != null;
+            return JSON.stringify({protocol:1, ready:ready,
+                hotStateProtocol:1,
+                ruffle:instance != null && instance.isRuffleHost,
+                byteLoaded:instance != null && instance.useByteLoadedGame,
+                frameRate:ready ? Game.stage.frameRate : 0,
+                assetBase:ready ? String(Game.sFilePath) : ""});
+        }
+
+        public static function setFrameRate(rate:int):String
+        {
+            if (instance == null || !instance.callbacksReady || rate < 1 || rate > 1000)
+                return null;
+            Root.setFPS(rate);
+            return Root.getBridgeStatus();
+        }
+
+        public static function setPerformanceCapture(enabled:Boolean, generation:int):String
+        {
+            if (instance == null || !instance.callbacksReady) return null;
+            if (instance.performanceProbe == null) instance.performanceProbe = new PerformanceProbe();
+            return instance.performanceProbe.setEnabled(Game, enabled, generation);
         }
 
 		// This function sets the login screen's title to a corresponding string.

@@ -1,4 +1,5 @@
 using Grimoire.Tools;
+using Grimoire.Clients;
 
 namespace Grimoire.Game.Data
 {
@@ -63,7 +64,9 @@ namespace Grimoire.Game.Data
 
         public void UseSafeSkill()
         {
-            double Percentage = SafeHp ? (Player.Health / (double)Player.HealthMax * 100.0) : (SafeMp ? (Player.Mana / (double)Player.ManaMax * 100.0) : SafePercentage);
+            double Percentage;
+            using (HotStateCoordinator.Begin())
+                Percentage = SafeHp ? (Player.Health / (double)Player.HealthMax * 100.0) : (SafeMp ? (Player.Mana / (double)Player.ManaMax * 100.0) : SafePercentage);
             bool Use = ComparisonType ? (Percentage >= SafePercentage) : (Percentage <= SafePercentage);
             if (Use)
             {

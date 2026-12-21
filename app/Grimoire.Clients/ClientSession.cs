@@ -18,6 +18,8 @@ namespace Grimoire.Clients
         private bool disposed;
         private int loadProgress;
         private int latestPingLatency = int.MinValue;
+        private int frameRateRequestGeneration;
+        private PerformanceCaptureController performanceController;
         private ClientSessionState state;
         private string displayName;
         private string assignedAccountId;
@@ -38,11 +40,16 @@ namespace Grimoire.Clients
             lifetimeCancellation = new CancellationTokenSource();
             GameState = new GameSessionState();
             OptionState = new ClientOptionState();
+            Performance = new Grimoire.Utils.PerformanceCapture();
+            HotState = new HotStateCoordinator(this);
             BotDocument = new BotDocumentState();
             LoginState = new ClientLoginState(lifetimeCancellation.Token);
             PacketSpammer = new Spammer(this);
             state = ClientSessionState.Created;
             FlashBridge.SwfLoadProgress += FlashBridge_SwfLoadProgress;
+            IGameReadyBridge readiness = FlashBridge as IGameReadyBridge;
+            if (readiness != null)
+                readiness.GameReady += FlashBridge_GameReady;
             GameState.IdentityChanged += GameState_IdentityChanged;
             GameState.LoginStateChanged += GameState_LoginStateChanged;
 
@@ -65,6 +72,7 @@ namespace Grimoire.Clients
         public string DisplayName => displayName;
 
         public IFlashBridge FlashBridge { get; }
+        internal HotStateCoordinator HotState { get; }
 
         public IBotEngine BotEngine { get; }
 
@@ -85,6 +93,10 @@ namespace Grimoire.Clients
         public CancellationToken LifetimeToken => lifetimeCancellation.Token;
 
         public int LoadProgress => loadProgress;
+
+        public GameBridgeStatus BootstrapStatus { get; private set; }
+
+        public Grimoire.Utils.PerformanceCapture Performance { get; }
 
         public int? LatestPingLatency
         {
@@ -176,6 +188,8 @@ namespace Grimoire.Clients
 
         private void GameState_LoginStateChanged(object sender, EventArgs e)
         {
+            HotState.Invalidate();
+            TryArmPerformanceCapture();
             if (GameState.IsLoggedIn || (assignedAccountId == null && assignedAccountUsername == null))
                 return;
 
@@ -191,6 +205,7 @@ namespace Grimoire.Clients
 
         private void BotEngine_ConfigurationChanged(Configuration configuration)
         {
+            HotState.Invalidate();
             if (configuration != null)
                 BotDocument.UpdateRuntimeConfiguration(configuration);
         }
@@ -228,6 +243,17 @@ namespace Grimoire.Clients
             SetState(ClientSessionState.Faulted);
         }
 
+        internal void MarkNotificationTransportFaulted()
+        {
+            if (disposed) return;
+            try { SetState(ClientSessionState.Faulted); }
+            finally
+            {
+                try { GameState.IsLoggedIn = false; }
+                finally { if (!lifetimeCancellation.IsCancellationRequested) lifetimeCancellation.Cancel(false); }
+            }
+        }
+
         private void FlashBridge_SwfLoadProgress(int progress)
         {
             int normalized = Math.Max(0, Math.Min(100, progress));
@@ -237,10 +263,62 @@ namespace Grimoire.Clients
                 LoadProgressChanged?.Invoke(this, EventArgs.Empty);
             }
 
-            if (normalized >= 100 && state != ClientSessionState.Running)
+            if (normalized >= 100 && !(FlashBridge is IGameReadyBridge)
+                && (state == ClientSessionState.Created || state == ClientSessionState.Initializing))
             {
                 SetState(ClientSessionState.Ready);
             }
+        }
+
+        private void FlashBridge_GameReady(GameBridgeStatus status)
+        {
+            if (disposed || status == null || state != ClientSessionState.Initializing)
+                return;
+            BootstrapStatus = status;
+            OptionState.EffectiveFramesPerSecond = status.FrameRate;
+            using (ClientSessionContext.Push(this))
+                SetState(ClientSessionState.Ready);
+            TryArmPerformanceCapture();
+        }
+
+        internal void TryArmPerformanceCapture()
+        {
+            if (!disposed && performanceController == null) performanceController = PerformanceCaptureController.TryArm(this);
+        }
+
+        internal bool TrySetFrameRate(int requested, bool managedByPolicy)
+        {
+            if (disposed || !IsReady || requested < 1 || requested > 1000)
+                return false;
+            int generation = Interlocked.Increment(ref frameRateRequestGeneration);
+            if (!(FlashBridge is IGameReadyBridge))
+            {
+                // Preserve legacy third-party bridge command behavior without
+                // claiming an effective rate that cannot be acknowledged.
+                FlashBridge.Call<object>("SetFPS", requested);
+                return false;
+            }
+            GameBridgeStatus status;
+            string response = FlashBridge.Call<string>("SetFrameRate", requested);
+            if (disposed || !IsReady || generation != Volatile.Read(ref frameRateRequestGeneration))
+                return false;
+            if (!GameBridgeStatus.TryParse(response, out status)
+                || status.IsRuffle != (FlashBridge.Engine == GameEngineKind.Ruffle)
+                || (status.IsRuffle && !status.ByteLoaded))
+            {
+                OptionState.LastAppliedFramesPerSecond = -1;
+                OptionState.EffectiveFramesPerSecond = null;
+                return false;
+            }
+            OptionState.EffectiveFramesPerSecond = status.FrameRate;
+            if (Math.Abs(status.FrameRate - requested) > 0.01)
+            {
+                OptionState.LastAppliedFramesPerSecond = -1;
+                return false;
+            }
+            OptionState.LastAppliedFramesPerSecond = requested;
+            OptionState.FrameRateManagedByPerformancePolicy = managedByPolicy;
+            return true;
         }
 
         private void SetState(ClientSessionState value)
@@ -250,6 +328,7 @@ namespace Grimoire.Clients
                 return;
 
             state = value;
+            HotState.Invalidate();
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -271,10 +350,15 @@ namespace Grimoire.Clients
             }
 
             disposed = true;
+            HotState.Invalidate();
+            performanceController?.Dispose();
             if (!lifetimeCancellation.IsCancellationRequested)
                 lifetimeCancellation.Cancel();
 
             FlashBridge.SwfLoadProgress -= FlashBridge_SwfLoadProgress;
+            IGameReadyBridge readiness = FlashBridge as IGameReadyBridge;
+            if (readiness != null)
+                readiness.GameReady -= FlashBridge_GameReady;
             GameState.IdentityChanged -= GameState_IdentityChanged;
             GameState.LoginStateChanged -= GameState_LoginStateChanged;
             if (BotEngine != null)

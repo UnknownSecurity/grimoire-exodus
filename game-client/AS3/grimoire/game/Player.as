@@ -419,6 +419,7 @@ package grimoire.game
 			{
 				return Root.falseString;
 			}
+			return Root.falseString;
 		}
 		
     }

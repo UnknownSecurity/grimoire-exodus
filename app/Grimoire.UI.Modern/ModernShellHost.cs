@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
@@ -18,9 +19,16 @@ namespace Grimoire.UI.Modern
         private const string VirtualHost = "grimoire.local";
         private const string ShellUri = "https://grimoire.local/Shell/index.html";
         private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(15);
+        internal const int MaximumOutstandingRequests = 64;
+        internal const int MaximumOutstandingCharacters = 2 * 1024 * 1024;
+        internal const int MaximumQueuedAgeMilliseconds = 9000;
+        private const int MaximumRequestsPerTurn = 4;
+        private const int RequestTurnMilliseconds = 4;
+        private const int StatePublicationIntervalMilliseconds = 100;
 
         private readonly IModernUiApplication application;
         private readonly WebView2 webView;
+        private readonly ModernTooltipPresenter tooltipPresenter;
         private readonly Timer stateTimer;
         private readonly TaskCompletionSource<bool> readyCompletion;
         private readonly Dictionary<string, PendingRuffleFrame> pendingRuffleFrames =
@@ -28,6 +36,10 @@ namespace Grimoire.UI.Modern
         private readonly Dictionary<string, ModernRuffleFrame> activeRuffleFrames =
             new Dictionary<string, ModernRuffleFrame>(StringComparer.Ordinal);
         private readonly Queue<ModernUiRequest> pendingRequests = new Queue<ModernUiRequest>();
+        private readonly HashSet<string> outstandingRequestIds = new HashSet<string>(StringComparer.Ordinal);
+        private int outstandingRequestCount, outstandingRequestCharacters, documentGeneration;
+        private bool requestPumpInProgress, requestAdmissionClosed;
+        private System.Threading.CancellationTokenSource documentLifetime = new System.Threading.CancellationTokenSource();
         private bool initialized;
         private bool uiReady;
         private bool disposed;
@@ -36,6 +48,7 @@ namespace Grimoire.UI.Modern
         private bool forceStatePublication;
         private long eventSequence;
         private string lastStateJson;
+        private long lastStatePublication;
 
         public ModernShellHost(IModernUiApplication application)
         {
@@ -55,6 +68,7 @@ namespace Grimoire.UI.Modern
                 TabIndex = 0
             };
             Controls.Add(webView);
+            tooltipPresenter = new ModernTooltipPresenter(webView);
 
             stateTimer = new Timer { Interval = 500 };
             stateTimer.Tick += StateTimer_Tick;
@@ -101,7 +115,7 @@ namespace Grimoire.UI.Modern
         {
             if (!uiReady || disposed)
                 return;
-            PublishState(false);
+            ScheduleStatePublication(false);
         }
 
         public void RefreshAfterWindowRestore()
@@ -332,7 +346,21 @@ namespace Grimoire.UI.Modern
         private void CoreWebView2_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
         {
             if (!IsTrustedDocument(e.Uri))
+            {
                 e.Cancel = true;
+                return;
+            }
+            documentLifetime.Cancel();
+            documentLifetime.Dispose();
+            documentLifetime = new System.Threading.CancellationTokenSource();
+            ClearPendingRequests();
+            documentGeneration++;
+            requestAdmissionClosed = false;
+            if (!requestPumpInProgress) requestDispatchScheduled = false;
+            statePublicationScheduled = forceStatePublication = false;
+            lastStatePublication = 0;
+            uiReady = false;
+            lastStateJson = null;
         }
 
         private void CoreWebView2_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -374,8 +402,64 @@ namespace Grimoire.UI.Modern
                 return;
             }
 
-            pendingRequests.Enqueue(request);
+            request.PerformanceOwner = PerformanceCapture.ActiveShellCapture;
+            request.PerformanceEnqueued = request.PerformanceOwner?.Stamp() ?? default(PerformanceStamp);
+            request.PerformanceOwner?.Record(PerformanceMetric.ShellRequestUtf16Chars, json.Length);
+            string rejection;
+            if (!TryAdmitRequest(request, json.Length, out rejection))
+            {
+                bool duplicate = rejection == "DUPLICATE_REQUEST";
+                request.PerformanceOwner?.Record(duplicate ? PerformanceMetric.ShellDuplicateRejected : PerformanceMetric.ShellAdmissionRejected, 1);
+                // A duplicate error must not settle the original request with the same ID.
+                Post(ModernUiProtocol.CreateError(duplicate ? null : request.Id, rejection,
+                    duplicate ? "That request identifier is already pending." : requestAdmissionClosed ? "The UI surface is unavailable." : "Grimoire is busy. Try again shortly.", !duplicate && !requestAdmissionClosed));
+                return;
+            }
             ScheduleRequestDispatch();
+        }
+
+        private static string AdmissionKey(ModernUiRequest request) => request.AdmissionGeneration.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + request.Id;
+
+        private bool TryAdmitRequest(ModernUiRequest request, int characters, out string rejection)
+        {
+            rejection = null;
+            if (disposed || requestAdmissionClosed) { rejection = "UI_UNAVAILABLE"; return false; }
+            request.AdmissionGeneration = documentGeneration;
+            if (outstandingRequestIds.Contains(AdmissionKey(request))) { rejection = "DUPLICATE_REQUEST"; return false; }
+            if (characters < 0 || characters > ModernUiProtocol.MaximumMessageCharacters
+                || outstandingRequestCount >= MaximumOutstandingRequests || characters > MaximumOutstandingCharacters - outstandingRequestCharacters)
+            { rejection = "UI_BUSY"; return false; }
+            request.AdmissionCharacters = characters;
+            request.AdmissionTimestamp = Stopwatch.GetTimestamp();
+            request.DocumentCancellation = documentLifetime.Token;
+            request.AdmissionAccounted = true;
+            outstandingRequestIds.Add(AdmissionKey(request));
+            outstandingRequestCount++; outstandingRequestCharacters += characters;
+            pendingRequests.Enqueue(request);
+            SampleAdmission();
+            return true;
+        }
+
+        private void ReleaseRequest(ModernUiRequest request)
+        {
+            if (!request.AdmissionAccounted) return;
+            request.AdmissionAccounted = false;
+            outstandingRequestIds.Remove(AdmissionKey(request));
+            outstandingRequestCount--; outstandingRequestCharacters -= request.AdmissionCharacters;
+            SampleAdmission();
+        }
+
+        private void SampleAdmission()
+        {
+            PerformanceCapture capture = PerformanceCapture.ActiveShellCapture;
+            capture?.ShellQueue(outstandingRequestCount);
+            capture?.Record(PerformanceMetric.ShellOutstandingUtf16Chars, outstandingRequestCharacters);
+        }
+
+        private void ClearPendingRequests()
+        {
+            PerformanceCapture.ActiveShellCapture?.Record(PerformanceMetric.ShellAbandonedRequests, pendingRequests.Count);
+            while (pendingRequests.Count != 0) ReleaseRequest(pendingRequests.Dequeue());
         }
 
         private void ScheduleRequestDispatch()
@@ -384,31 +468,81 @@ namespace Grimoire.UI.Modern
                 return;
 
             requestDispatchScheduled = true;
-            webView.BeginInvoke(new Action(DispatchNextRequest));
+            PostRequestTurn();
+        }
+
+        private void PostRequestTurn()
+        {
+            PerformanceCapture.ActiveShellCapture?.Record(PerformanceMetric.ShellSchedulingYields, 1);
+            PostDeferred(1, DispatchNextRequest);
+        }
+
+        private void PostDeferred(int delayMilliseconds, Action action)
+        {
+            var cancellation = documentLifetime.Token;
+            Task.Delay(delayMilliseconds, cancellation).ContinueWith(completed => {
+                if (disposed || cancellation.IsCancellationRequested) return;
+                try { webView.BeginInvoke(new Action(() => { if (!disposed && !cancellation.IsCancellationRequested) action(); })); }
+                catch (InvalidOperationException) { /* The owning surface is closing. */ }
+            }, System.Threading.CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
         }
 
         private void DispatchNextRequest()
         {
-            if (disposed || pendingRequests.Count == 0)
-            {
-                requestDispatchScheduled = false;
-                return;
-            }
-
-            ModernUiRequest request = pendingRequests.Dequeue();
-            ProcessRequest(request);
-
-            if (disposed || pendingRequests.Count == 0)
-            {
-                requestDispatchScheduled = false;
-                return;
-            }
-
-            webView.BeginInvoke(new Action(DispatchNextRequest));
+            DispatchNextRequestAsync().ContinueWith(failed => { var observed = failed.Exception; },
+                System.Threading.CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 
-        private void ProcessRequest(ModernUiRequest request)
+        private async Task DispatchNextRequestAsync()
         {
+            if (disposed || pendingRequests.Count == 0)
+            {
+                requestDispatchScheduled = false;
+                return;
+            }
+
+            requestPumpInProgress = true;
+            Stopwatch turn = Stopwatch.StartNew();
+            try
+            {
+                int processed = 0;
+                while (!disposed && pendingRequests.Count != 0)
+                {
+                    ModernUiRequest request = pendingRequests.Dequeue();
+                    request.PerformanceOwner?.Duration(PerformanceMetric.ShellWaitMs, request.PerformanceEnqueued);
+                    try
+                    {
+                        if ((Stopwatch.GetTimestamp() - request.AdmissionTimestamp) * 1000.0 / Stopwatch.Frequency > MaximumQueuedAgeMilliseconds)
+                        {
+                            request.PerformanceOwner?.Record(PerformanceMetric.ShellExpiredRequests, 1);
+                            if (!request.DocumentCancellation.IsCancellationRequested)
+                                Post(ModernUiProtocol.CreateError(request.Id, "REQUEST_EXPIRED", "The action waited too long. Try again.", true));
+                        }
+                        else await ProcessRequestAsync(request);
+                    }
+                    finally { ReleaseRequest(request); }
+                    if (++processed >= MaximumRequestsPerTurn || turn.ElapsedMilliseconds >= RequestTurnMilliseconds) break;
+                }
+            }
+            catch (Exception)
+            {
+                RaiseFailure(new InvalidOperationException("The shared-shell request dispatcher could not continue."));
+            }
+            finally { requestPumpInProgress = false; }
+
+            if (disposed || pendingRequests.Count == 0)
+            {
+                requestDispatchScheduled = false;
+                return;
+            }
+
+            PostRequestTurn();
+        }
+
+        private async Task ProcessRequestAsync(ModernUiRequest request)
+        {
+            var cancellation = request.DocumentCancellation;
+            PerformanceStamp handlerStamp = request.PerformanceOwner?.Stamp() ?? default(PerformanceStamp);
             try
             {
                 JToken result;
@@ -431,16 +565,38 @@ namespace Grimoire.UI.Modern
                         GameViewportChanged?.Invoke(viewport);
                         result = new JObject { ["accepted"] = true };
                         break;
+                    case "ui.tooltip.show":
+                        if (!ModernUiProtocol.TryParseTooltip(request.Parameters, out ModernTooltipRequest tooltip))
+                        {
+                            Post(ModernUiProtocol.CreateError(request.Id, "INVALID_TOOLTIP", "The tooltip content or bounds are invalid."));
+                            return;
+                        }
+                        result = new JObject { ["shown"] = tooltipPresenter.Show(tooltip) };
+                        break;
+                    case "ui.tooltip.hide":
+                        tooltipPresenter.Hide();
+                        result = new JObject { ["accepted"] = true };
+                        break;
                     default:
-                        result = application.Invoke(request.Method, request.Parameters);
+                        IAsyncModernUiApplication asynchronous = application as IAsyncModernUiApplication;
+                        result = asynchronous == null ? application.Invoke(request.Method, request.Parameters)
+                            : await asynchronous.InvokeAsync(request.Method, request.Parameters, cancellation);
                         break;
                 }
 
+                if (disposed || cancellation.IsCancellationRequested) return;
                 Post(ModernUiProtocol.CreateSuccess(request.Id, result));
-                ScheduleStatePublication(request.Method == "ui.ready");
+                if (!request.Method.StartsWith("ui.tooltip.", StringComparison.Ordinal))
+                    ScheduleStatePublication(request.Method == "ui.ready");
+            }
+            catch (OperationCanceledException)
+            {
+                if (!disposed && !cancellation.IsCancellationRequested)
+                    Post(ModernUiProtocol.CreateError(request.Id, "ACTION_CANCELLED", "The UI read was superseded.", true));
             }
             catch (ModernUiActionException exception)
             {
+                if (disposed || cancellation.IsCancellationRequested) return;
                 Post(ModernUiProtocol.CreateError(
                     request.Id,
                     exception.Code,
@@ -449,44 +605,55 @@ namespace Grimoire.UI.Modern
             }
             catch (Exception exception)
             {
+                if (disposed || cancellation.IsCancellationRequested) return;
                 StartupDiagnostics.RecordException("Modern UI action / " + request.Method, exception, false);
                 Post(ModernUiProtocol.CreateError(
                     request.Id,
                     "ACTION_FAILED",
                     "Grimoire could not complete that action."));
             }
+            finally { request.PerformanceOwner?.Duration(PerformanceMetric.ShellHandlerMs, handlerStamp); }
         }
 
         private void ScheduleStatePublication(bool force)
         {
             forceStatePublication |= force;
             if (statePublicationScheduled || disposed || !webView.IsHandleCreated)
+            {
+                if (statePublicationScheduled) PerformanceCapture.ActiveShellCapture?.Record(PerformanceMetric.ShellStateCoalesced, 1);
                 return;
+            }
 
             statePublicationScheduled = true;
-            webView.BeginInvoke(new Action(delegate
+            double elapsed = lastStatePublication == 0 ? StatePublicationIntervalMilliseconds
+                : (Stopwatch.GetTimestamp() - lastStatePublication) * 1000.0 / Stopwatch.Frequency;
+            PostDeferred(Math.Max(1, StatePublicationIntervalMilliseconds - (int)Math.Min(StatePublicationIntervalMilliseconds, elapsed)), delegate
             {
                 bool publishForce = forceStatePublication;
                 forceStatePublication = false;
                 statePublicationScheduled = false;
                 PublishState(publishForce);
-            }));
+            });
         }
 
         private void StateTimer_Tick(object sender, EventArgs e)
         {
-            PublishState(false);
+            ScheduleStatePublication(false);
         }
 
         private void PublishState(bool force)
         {
             if (!initialized || !uiReady || disposed || webView.CoreWebView2 == null)
                 return;
+            lastStatePublication = Stopwatch.GetTimestamp();
 
+            PerformanceCapture capture = PerformanceCapture.ActiveShellCapture;
+            PerformanceStamp buildStamp = capture?.Stamp() ?? default(PerformanceStamp);
             try
             {
                 JObject state = application.GetBootstrap();
                 string stateJson = state.ToString(Formatting.None);
+                capture?.Record(PerformanceMetric.ShellStateUtf16Chars, stateJson.Length);
                 if (!force && string.Equals(lastStateJson, stateJson, StringComparison.Ordinal))
                     return;
 
@@ -497,6 +664,7 @@ namespace Grimoire.UI.Modern
             {
                 StartupDiagnostics.RecordException("Modern UI state publication", exception, false);
             }
+            finally { capture?.Duration(PerformanceMetric.ShellStateBuildMs, buildStamp); }
         }
 
         private void Post(JObject message)
@@ -510,6 +678,9 @@ namespace Grimoire.UI.Modern
         {
             if (disposed)
                 return;
+            requestAdmissionClosed = true;
+            documentLifetime.Cancel();
+            ClearPendingRequests();
             stateTimer.Stop();
             if (!uiReady && readyCompletion.TrySetException(exception))
                 return;
@@ -526,6 +697,10 @@ namespace Grimoire.UI.Modern
                     pending.Completion.TrySetCanceled();
                 pendingRuffleFrames.Clear();
                 disposed = true;
+                documentLifetime.Cancel();
+                documentLifetime.Dispose();
+                ClearPendingRequests();
+                tooltipPresenter.Dispose();
                 readyCompletion.TrySetCanceled();
                 stateTimer.Stop();
                 stateTimer.Tick -= StateTimer_Tick;

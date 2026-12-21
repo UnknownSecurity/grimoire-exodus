@@ -57,9 +57,12 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { bridge, type BridgeEvent } from "./bridge";
 import { type AppSnapshot, useAppStore } from "./stores/app";
 import { resolveWorkspaceRoute } from "./workspaceNavigation";
+import { createNativeTooltipRenderer } from "./nativeTooltips";
 const PluginStudio = defineAsyncComponent(() => import("./components/PluginStudio.vue"));
 import PluginDocumentation from "./components/PluginDocumentation.vue";
 import ModernSettings from "./components/ModernSettings.vue";
+const BotRepository = defineAsyncComponent(() => import("./components/BotRepository.vue"));
+import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
 import HomeFeed from "./components/HomeFeed.vue";
 import NewsCarousel from "./components/NewsCarousel.vue";
 import "./homeContent.css";
@@ -150,7 +153,7 @@ const homePanel = ref("news");
 const settingsPanel = ref("general");
 const studioVisited = ref(false);
 const settingsVisited = ref(false);
-const isWorkbench = computed(() => route.value === "plugins" || route.value === "settings");
+const isWorkbench = computed(() => ["plugins", "settings", "repository"].includes(route.value));
 const gameSlot = ref<HTMLElement | null>(null);
 const ruffleFrames = ref<RuffleFrameSnapshot[]>([]);
 const gameViewportStyle = ref<Record<string, string>>({
@@ -212,6 +215,8 @@ const activeRuffleFrame = computed(() => ruffleFrames.value.find(
   (frame) => frame.sessionId === activeSession.value?.id
 ));
 const showRuffleFrame = computed(() => showGame.value && Boolean(activeRuffleFrame.value));
+const nativeTooltipRenderer = createNativeTooltipRenderer();
+const tooltipRenderer = computed(() => store.snapshot.nativeTooltips && showGame.value && !showRuffleFrame.value ? nativeTooltipRenderer : undefined);
 const isFlashActive = computed(() => activeSession.value?.engine === "FlashActiveX");
 const isRuffleActive = computed(() => activeSession.value?.engine === "Ruffle");
 const showStatusCards = computed(() => !store.snapshot.hideDeviceStats && statsVisible.value);
@@ -318,6 +323,7 @@ const settingsActions: ShellAction[] = [
 ];
 
 const botActions = computed<ShellAction[]>(() => [
+  { id: "bot-repository", label: "Bot Repository", description: "Sign in, register, and manage your repository account.", icon: Archive },
   { id: "bot-manager", label: "Bot Manager", description: "Edit commands, skills, quests, drops, and bot options.", icon: ListTree },
   { id: "load-bot", label: "Load Bot", description: "Choose a GBot through the native file picker.", icon: FolderOpen },
   { id: "start-bot", label: "Start Bot", description: "Start the loaded GBot for the active client.", icon: Play, kind: "bot-start", requiresSession: true },
@@ -338,10 +344,11 @@ const optionActions = computed<ShellAction[]>(() => [
   { id: "fast-walk", label: "Fast Walk Speed", description: "Use the legacy accelerated movement speed.", icon: Footprints, kind: "option", checked: store.snapshot.options.fastWalk, requiresSession: true }
 ]);
 
-const currentSection = computed(() => sections[route.value] ?? sections.home);
+const currentSection = computed(() => sections[route.value === "repository" ? "bots" : route.value] ?? sections.home);
 const routeActions = computed<ShellAction[]>(() => {
   switch (route.value) {
     case "bots": return botActions.value;
+    case "repository": return botActions.value;
     case "tools": return toolActions;
     case "packets": return packetActions;
     case "options": return optionActions.value;
@@ -382,8 +389,9 @@ function revealScrollbars() {
 }
 
 async function selectRoute(id: string) {
+  if (id === "bots" && !activeSession.value) id = "repository";
   route.value = id;
-  if (id === "plugins" || id === "settings") await invoke("workspace.open", { workspace: id });
+  if (["plugins", "settings", "repository"].includes(id)) await invoke("workspace.open", { workspace: id });
   else await invoke(id === "home" ? "navigation.home" : "navigation.client");
   if (id === "home") await refreshHomeState();
 }
@@ -444,6 +452,8 @@ function isActionDisabled(action: ShellAction) {
 async function runShellAction(action: ShellAction) {
   if (route.value === "home") { homePanel.value = action.id; return; }
   if (isActionDisabled(action)) return;
+  if (action.id === "bot-repository") { await selectRoute("repository"); return; }
+  if (route.value === "repository" && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
   if (route.value === "plugins" && action.id !== "plugin-manager") { pluginPanel.value = action.id; return; }
   if (route.value === "settings") { settingsPanel.value = action.id; return; }
   const session = activeSession.value;
@@ -850,7 +860,7 @@ watch(route, value => {
   void bridge.request("workspace.focus", { editing: false }).catch(() => undefined);
 });
 watch(() => store.snapshot.workspace, value => {
-  if (value === "plugins" || value === "settings") route.value = value;
+  if (value === "plugins" || value === "settings" || value === "repository") route.value = value;
 });
 watch(() => store.snapshot.hideDeviceStats, (hidden) => {
   if (hidden) statsVisible.value = false;
@@ -905,6 +915,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <WarmTooltipGroup :native-renderer="tooltipRenderer">
   <div class="app-shell">
     <header class="topbar" @mousedown="beginWindowDrag">
       <button class="brand" type="button" title="Grimoire Exodus home" @click="selectRoute('home')">
@@ -912,21 +923,27 @@ onBeforeUnmount(() => {
         <span class="brand-copy"><strong>Grimoire Exodus</strong><small>AQW Bot Manager</small></span>
       </button>
       <nav class="top-routes" aria-label="Main navigation">
-        <button
+        <WarmTooltip
           v-for="item in topRoutes"
           :key="item.id"
+          :content="item.label"
+          side="bottom"
+          v-slot="{ describedby }"
+        ><button
           type="button"
-          :class="{ active: route === item.id }"
-          :title="item.label"
+          :class="{ active: route === item.id || (item.id === 'bots' && route === 'repository') }"
+          :aria-label="item.label"
+          :aria-current="route === item.id || (item.id === 'bots' && route === 'repository') ? 'page' : undefined"
+          :aria-describedby="describedby"
           @click="selectRoute(item.id)"
         >
           <component :is="item.icon" :size="18" />
           <span>{{ item.label }}</span>
-        </button>
+        </button></WarmTooltip>
       </nav>
-      <button class="icon-button" type="button" title="Settings" aria-label="Open settings" @click="openTool('settings')">
+      <WarmTooltip content="Settings" side="bottom" v-slot="{ describedby }"><button class="icon-button" type="button" :aria-describedby="describedby" aria-label="Open settings" @click="openTool('settings')">
         <Settings :size="19" />
-      </button>
+      </button></WarmTooltip>
       <button
         v-if="store.snapshot.update.available"
         class="icon-button update-button"
@@ -988,19 +1005,27 @@ onBeforeUnmount(() => {
         <span>{{ currentSection.label }}</span>
       </div>
       <TransitionGroup name="side-action" tag="nav" class="side-tools" :aria-label="`${currentSection.label} actions`">
-        <button
+        <WarmTooltip
           v-for="item in routeActions"
           :key="item.id"
+          :content="item.label"
+          side="right"
+          v-slot="{ describedby }"
+        ><button
           type="button"
-          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) }"
+          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
+          :aria-current="route === 'repository' && item.id === 'bot-repository' ? 'page' : undefined"
           :disabled="isActionDisabled(item)"
-          :title="`${item.label} — ${item.description}`"
+          :aria-label="item.label"
+          :aria-description="item.description"
+          :aria-describedby="describedby"
+          :aria-pressed="item.kind === 'option' ? Boolean(item.checked) : undefined"
           @click="runShellAction(item)"
         >
           <component :is="item.icon" :size="19" />
           <span class="nav-label">{{ item.label }}</span>
           <span v-if="item.kind === 'option'" class="option-dot" :class="{ on: item.checked }"></span>
-        </button>
+        </button></WarmTooltip>
       </TransitionGroup>
 
       <section class="client-summary">
@@ -1191,6 +1216,7 @@ onBeforeUnmount(() => {
       </section>
 
       <div v-show="isWorkbench" class="workbench-host">
+        <BotRepository v-if="route === 'repository'" />
         <PluginStudio v-if="studioVisited" v-show="route === 'plugins' && pluginPanel === 'plugin-studio'" />
         <PluginDocumentation v-if="route === 'plugins' && pluginPanel === 'plugin-documentation'" />
         <ModernSettings v-if="settingsVisited" v-show="route === 'settings'" :tab="settingsPanel" />
@@ -1272,4 +1298,5 @@ onBeforeUnmount(() => {
       </div>
     </footer>
   </div>
+  </WarmTooltipGroup>
 </template>

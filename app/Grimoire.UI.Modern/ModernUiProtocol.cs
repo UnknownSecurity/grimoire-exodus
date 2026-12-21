@@ -13,6 +13,12 @@ namespace Grimoire.UI.Modern
         public string Method { get; internal set; }
 
         public JObject Parameters { get; internal set; }
+        internal Grimoire.Utils.PerformanceStamp PerformanceEnqueued { get; set; }
+        internal Grimoire.Utils.PerformanceCapture PerformanceOwner { get; set; }
+        internal int AdmissionCharacters, AdmissionGeneration;
+        internal bool AdmissionAccounted;
+        internal long AdmissionTimestamp;
+        internal System.Threading.CancellationToken DocumentCancellation;
     }
 
     public sealed class ModernGameViewport
@@ -30,6 +36,14 @@ namespace Grimoire.UI.Modern
         public double ViewportHeight { get; internal set; }
     }
 
+    public sealed class ModernTooltipRequest
+    {
+        public string Text { get; internal set; }
+        public string Shortcut { get; internal set; }
+        public double FontSize { get; internal set; }
+        public ModernGameViewport Bounds { get; internal set; }
+    }
+
     public static class ModernUiProtocol
     {
         public const string Version = "1.0";
@@ -41,6 +55,29 @@ namespace Grimoire.UI.Modern
             new[]
             {
                 "app.getBootstrap",
+                "repository.auth.state",
+                "repository.auth.login",
+                "repository.auth.register",
+                "repository.auth.logout",
+                "repository.catalog",
+                "repository.mine",
+                "repository.file.choose",
+                "repository.submission.create",
+                "repository.submission.edit",
+                "repository.submission.submit",
+                "repository.submission.withdraw",
+                "repository.submission.delete",
+                "repository.submission.preview",
+                "repository.submission.validate",
+                "repository.submission.publish",
+                "repository.review.queue",
+                "repository.review.decide",
+                "repository.bot.download",
+                "repository.bot.upvote",
+                "repository.bot.unvote",
+                "repository.contributor.profile",
+                "ui.tooltip.show",
+                "ui.tooltip.hide",
                 "workspace.open",
                 "workspace.focus",
                 "workspace.operation",
@@ -208,6 +245,31 @@ namespace Grimoire.UI.Modern
                 ViewportHeight = viewportHeight
             };
             return true;
+        }
+
+        public static bool TryParseTooltip(JObject parameters, out ModernTooltipRequest tooltip)
+        {
+            tooltip = null;
+            if (parameters == null || parameters["text"]?.Type != JTokenType.String
+                || (parameters["shortcut"] != null && parameters["shortcut"].Type != JTokenType.String)) return false;
+            string text = parameters.Value<string>("text");
+            string shortcut = parameters.Value<string>("shortcut") ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(text) || text.Length > 256 || shortcut.Length > 48
+                || ContainsControlCharacter(text) || ContainsControlCharacter(shortcut)
+                || !TryReadFinite(parameters, "fontSize", out double fontSize) || fontSize < 10 || fontSize > 16
+                || !TryParseViewport(parameters, out ModernGameViewport bounds)
+                || bounds.Width < 16 || bounds.Width > 512 || bounds.Height < 16 || bounds.Height > 128
+                || bounds.ViewportWidth < 64 || bounds.ViewportWidth > 32768
+                || bounds.ViewportHeight < 64 || bounds.ViewportHeight > 32768
+                || bounds.X + bounds.Width > bounds.ViewportWidth || bounds.Y + bounds.Height > bounds.ViewportHeight) return false;
+            tooltip = new ModernTooltipRequest { Text = text, Shortcut = shortcut, FontSize = fontSize, Bounds = bounds };
+            return true;
+        }
+
+        private static bool ContainsControlCharacter(string value)
+        {
+            foreach (char character in value) if (char.IsControl(character)) return true;
+            return false;
         }
 
         public static Rectangle MapViewport(ModernGameViewport viewport, Size hostSize)

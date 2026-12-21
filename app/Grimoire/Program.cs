@@ -86,6 +86,9 @@ namespace Grimoire
 
         private static void RunApplication(SingleInstanceBroker instanceBroker)
         {
+            Grimoire.Clients.PerformanceCaptureController.Configure(Environment.GetCommandLineArgs());
+            Grimoire.Clients.RuffleNotificationBatch.Configure(Environment.GetCommandLineArgs());
+            Grimoire.Clients.RuffleAssetOptions.Configure(Environment.GetCommandLineArgs());
             StartupDiagnostics.StartSession();
             StartupDiagnostics.SetStage("Runtime");
             flashVersion = FlashVersion();

@@ -18,26 +18,28 @@ else {
         Join-Path $rootDirectory $OutputDirectory
     }))
 }
-$compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe"
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$compiler = $null
+if (Test-Path -LiteralPath $vswhere) {
+    $installation = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath | Select-Object -First 1
+    if ($installation) { $compiler = Join-Path $installation 'MSBuild\Current\Bin\Roslyn\csc.exe' }
+}
+if (-not $compiler -or -not (Test-Path -LiteralPath $compiler)) { throw 'A Visual Studio Roslyn compiler is required for the preference source smoke test.' }
 $source = Join-Path $PSScriptRoot "AppPreferencesSmoke.cs"
 $client = Join-Path $outputDirectory "Grimoire Exodus.exe"
-$clientProbe = Join-Path $outputDirectory "Grimoire.dll"
 $smokeExecutable = Join-Path $outputDirectory "AppPreferencesSmoke-$PID.exe"
-$axInterop = Join-Path $outputDirectory "AxInterop.ShockwaveFlashObjects.dll"
-$interop = Join-Path $outputDirectory "Interop.ShockwaveFlashObjects.dll"
+$json = Join-Path $outputDirectory "Newtonsoft.Json.dll"
+$productionSources = @('Grimoire.Utils\AppPreferences.cs', 'Grimoire.Clients\RuffleDiagnosticOptions.cs',
+    'Grimoire.Clients\GameEngineKind.cs', 'Grimoire.Botting\Config.cs', 'Grimoire.Utils\AtomicFile.cs') |
+    ForEach-Object { Join-Path $rootDirectory ('app\' + $_) }
 
-foreach ($requiredPath in @($compiler, $source, $client, $axInterop, $interop)) {
+foreach ($requiredPath in (@($compiler, $source, $client, $json) + $productionSources)) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required app-preferences smoke-test input was not found: $requiredPath"
     }
 }
-if (Test-Path -LiteralPath $clientProbe) {
-    throw "The smoke test will not overwrite the existing assembly probe: $clientProbe"
-}
-
-Copy-Item -LiteralPath $client -Destination $clientProbe
 try {
-    & $compiler /nologo /target:exe /platform:x86 "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/out:$smokeExecutable" $source
+    & $compiler /nologo /langversion:7.3 /target:exe /platform:x86 /reference:System.Core.dll "/reference:$json" "/out:$smokeExecutable" $source $productionSources
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the app-preferences smoke test failed with exit code $LASTEXITCODE."
     }
@@ -48,7 +50,7 @@ try {
     }
 }
 finally {
-    foreach ($temporaryPath in @($smokeExecutable, $clientProbe)) {
+    foreach ($temporaryPath in @($smokeExecutable)) {
         if (Test-Path -LiteralPath $temporaryPath) {
             Remove-Item -LiteralPath $temporaryPath -Force
         }

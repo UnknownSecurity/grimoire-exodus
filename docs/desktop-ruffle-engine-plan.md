@@ -1,5 +1,19 @@
 # Desktop Ruffle engine implementation plan
 
+For the subsequent source review, P0.1 test repairs and validation results,
+and an animations-on optimization roadmap, see
+[Ruffle performance review](ruffle-performance-review.md). The passed checks below
+describe the original implementation milestone, not a fresh performance benchmark.
+For P0.3's opt-in counters and controlled comparison workflow, see the
+[benchmark capture guide](ruffle-benchmark-capture.md).
+Renderer and quality experiments use the [P1.1 diagnostic options](ruffle-renderer-diagnostics.md).
+P1.2 implements [scoped hot-state reads and scalar option transitions](ruffle-hot-state.md).
+P1.3 implements [bounded, ordered notification batching](ruffle-notification-batching.md),
+with a direct-mode control for benchmarking.
+P1.4 adds [internal async UI reads and a synchronous compatibility adapter](ruffle-async-ui.md).
+P1.5 adds [bounded shared-shell admission and cooperative scheduling](ruffle-shared-shell-scheduling.md).
+P2.1 adds [bounded asset streaming and an opt-in public memory-cache experiment](ruffle-asset-streaming.md).
+
 Status: implemented behind the experimental desktop engine selector. The
 synthetic bridge, isolation, transport-boundary, fallback, legacy-GBot, and
 packaging checks pass; the live AQW acceptance matrix remains a release gate

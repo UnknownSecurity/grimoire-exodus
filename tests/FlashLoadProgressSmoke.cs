@@ -1,14 +1,18 @@
 using AxShockwaveFlashObjects;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows.Forms;
+using System.Web.Script.Serialization;
 using System.Xml.Linq;
+using Grimoire.Clients;
+using Newtonsoft.Json.Linq;
 
 internal static class FlashLoadProgressSmoke
 {
-    private const int TimeoutMilliseconds = 30000;
+    private const int TimeoutMilliseconds = 60000;
 
     [STAThread]
     private static int Main(string[] args)
@@ -21,10 +25,12 @@ internal static class FlashLoadProgressSmoke
 
         Form host = null;
         AxShockwaveFlash flash = null;
+        ClientSession session = null;
         try
         {
             string loadError = null;
             int progress = 0;
+            bool callbacksReady = false;
             host = new Form
             {
                 FormBorderStyle = FormBorderStyle.FixedToolWindow,
@@ -40,6 +46,9 @@ internal static class FlashLoadProgressSmoke
             ((ISupportInitialize)flash).BeginInit();
             host.Controls.Add(flash);
             ((ISupportInitialize)flash).EndInit();
+            ActiveXFlashBridge bridge = new ActiveXFlashBridge(flash);
+            session = new ClientSession("Flash performance test", bridge);
+            session.MarkInitializing();
             flash.FlashCall += delegate(object sender, _IShockwaveFlashEvents_FlashCallEvent e)
             {
                 XElement request = XElement.Parse(e.request);
@@ -47,20 +56,27 @@ internal static class FlashLoadProgressSmoke
                 XElement argumentsElement = request.Element("arguments");
                 string function = nameAttribute == null ? string.Empty : nameAttribute.Value;
                 string argument = argumentsElement == null ? string.Empty : argumentsElement.Value;
-                Console.WriteLine(function + ": " + argument);
                 if (function == "progress")
                     int.TryParse(argument, out progress);
+                else if (function == "gameReady")
+                {
+                    var status = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(argument);
+                    callbacksReady = Convert.ToInt32(status["protocol"]) == 1
+                        && Convert.ToBoolean(status["ready"]) && !Convert.ToBoolean(status["ruffle"])
+                        && Convert.ToString(status["assetBase"]) == "https://game.aq.com/game/gamefiles/";
+                    if (!callbacksReady) loadError = "The Flash bootstrap acknowledgement was invalid.";
+                }
                 else if (function == "loadError")
                     loadError = argument;
             };
 
             host.Show();
             Application.DoEvents();
-            LoadSwf(flash, args[0]);
+            bridge.LoadMovie(File.ReadAllBytes(args[0]));
             Console.WriteLine("ActiveX ready state after load: " + flash.ReadyState + "; playing: " + flash.Playing);
 
             Stopwatch timeout = Stopwatch.StartNew();
-            while (timeout.ElapsedMilliseconds < TimeoutMilliseconds && progress <= 0 && loadError == null)
+            while (timeout.ElapsedMilliseconds < TimeoutMilliseconds && (!callbacksReady || !session.IsReady) && loadError == null)
             {
                 Application.DoEvents();
                 System.Threading.Thread.Sleep(15);
@@ -68,10 +84,31 @@ internal static class FlashLoadProgressSmoke
 
             if (loadError != null)
                 throw new InvalidOperationException("The embedded SWF reported a load failure: " + loadError);
-            if (progress <= 0)
-                throw new TimeoutException("The embedded SWF remained at 0% for 30 seconds.");
+            if (progress < 100 || !callbacksReady || !session.IsReady)
+                throw new TimeoutException("The embedded SWF did not acknowledge callback readiness within 60 seconds.");
 
-            Console.WriteLine("PASS: embedded SWF reported AQW download progress above 0%.");
+            foreach (int requested in new[] { 30, 60 })
+            {
+                string response = bridge.Call<string>("SetFrameRate", requested);
+                var status = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(response);
+                if (Math.Abs(Convert.ToDouble(status["frameRate"]) - requested) > .01)
+                    throw new InvalidOperationException("The Flash stage did not acknowledge its requested frame cap.");
+            }
+
+            if (session.Performance.Enabled) throw new InvalidOperationException("Performance capture must default off.");
+            session.Performance.Begin();
+            string probeAck = bridge.Call<string>("SetPerformanceCapture", true, session.Performance.Generation);
+            if (string.IsNullOrEmpty(probeAck) || !probeAck.Contains("\"enabled\":true")) throw new InvalidOperationException("The Flash probe did not start.");
+            Stopwatch probeTimer = Stopwatch.StartNew();
+            while (probeTimer.ElapsedMilliseconds < 2200) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+            session.Performance.AcceptProbe(bridge.Call<string>("SetPerformanceCapture", false, session.Performance.Generation));
+            session.Performance.End();
+            JObject report = session.Performance.Snapshot();
+            if (report["metrics"]["StageUpdateIntervalMs"].Value<long>("count") == 0
+                || report["metrics"]["BridgeRoundTripMs"].Value<long>("count") == 0)
+                throw new InvalidOperationException("The Flash probe did not produce cadence and native bridge counters.");
+
+            Console.WriteLine("PASS: Flash acknowledged readiness, asset base, 30/60 FPS caps and opt-in stage/native-bridge counters.");
             return 0;
         }
         catch (Exception exception)
@@ -81,25 +118,13 @@ internal static class FlashLoadProgressSmoke
         }
         finally
         {
-            if (flash != null)
+            if (session != null)
+                session.Dispose();
+            else if (flash != null)
                 flash.Dispose();
             if (host != null)
                 host.Dispose();
         }
     }
 
-    private static void LoadSwf(AxShockwaveFlash flash, string swfPath)
-    {
-        byte[] swf = File.ReadAllBytes(swfPath);
-        using (MemoryStream stream = new MemoryStream())
-        using (BinaryWriter writer = new BinaryWriter(stream))
-        {
-            writer.Write(8 + swf.Length);
-            writer.Write(1432769894);
-            writer.Write(swf.Length);
-            writer.Write(swf);
-            writer.Seek(0, SeekOrigin.Begin);
-            flash.OcxState = new AxHost.State(stream, 1, false, null);
-        }
-    }
 }

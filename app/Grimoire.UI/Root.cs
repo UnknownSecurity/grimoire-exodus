@@ -1776,20 +1776,23 @@ namespace Grimoire.UI
             }
         }
 
-        private void cbCells_Click(object sender, EventArgs e)
+        private async void cbCells_Click(object sender, EventArgs e)
         {
             ClientSession session = CaptureActiveSession();
             if (session == null)
                 return;
-            using (ClientSessionContext.Push(session))
+            if (!session.GameState.IsLoggedIn) return;
+            try
             {
-                if (Player.IsLoggedIn)
+                using (GameUiReadOperation read = BeginLocationRead(session, CancellationToken.None))
                 {
-                    if (cbCells.Items.Count > 0)
-                        cbCells.Items.Clear();
-                    cbCells.Items.AddRange(World.Cells);
+                    string[] cells = await read.ReadAsync<string[]>("GetCells") ?? new string[0];
+                    cbCells.Items.Clear();
+                    cbCells.Items.AddRange(cells);
                 }
             }
+            catch (OperationCanceledException) { }
+            catch (Exception) { /* Keep the last valid choices when the game is unavailable. */ }
         }
 
         private string[] presetPads = new string[]
@@ -1804,18 +1807,18 @@ namespace Grimoire.UI
             "Down"
         };
 
-        private void cbPads_Click(object sender, EventArgs e)
+        private async void cbPads_Click(object sender, EventArgs e)
         {
             ClientSession session = CaptureActiveSession();
             if (session == null)
                 return;
-            using (ClientSessionContext.Push(session))
+            if (!session.GameState.IsLoggedIn) return;
+            try
             {
-                if (Player.IsLoggedIn)
+                using (GameUiReadOperation read = BeginLocationRead(session, CancellationToken.None))
                 {
-                    if (cbPads.Items.Count > 0)
-                        cbPads.Items.Clear();
-                    List<string> pads = World.Pads ?? new List<string>();
+                    List<string> pads = await read.ReadAsync<List<string>>("GetPads") ?? new List<string>();
+                    cbPads.Items.Clear();
                     if (pads.Count > 0)
                         cbPads.Items.AddRange(pads.ToArray());
                     foreach (string pad in presetPads)
@@ -1825,6 +1828,8 @@ namespace Grimoire.UI
                     }
                 }
             }
+            catch (OperationCanceledException) { }
+            catch (Exception) { /* Keep the last valid choices when the game is unavailable. */ }
         }
 
         private void cbPads_DrawItem(object sender, DrawItemEventArgs e)
@@ -1961,6 +1966,7 @@ namespace Grimoire.UI
         {
             if (disposing)
             {
+                repositoryAuthentication.Dispose();
                 DisposeModernShell();
                 metricsTimer?.Stop();
                 metricsProcess?.Dispose();

@@ -6,6 +6,7 @@ using Grimoire.Botting.Commands.Quest;
 using Grimoire.Game;
 using Grimoire.UI;
 using Grimoire.Game.Data;
+using Grimoire.Clients;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -46,8 +47,12 @@ namespace Grimoire.Botting
         public static async Task WaitUntil(this IBotEngine instance, Func<bool> condition, Func<bool> prerequisite = null, int timeout = 15, int delay = 1000, int finalDelay = 0)
         {
             int iterations = 0;
-            while ((prerequisite ?? (() => instance.IsRunning && Player.IsLoggedIn && Player.IsAlive))() && !condition() && (iterations < timeout || timeout == -1))
+            while (true)
             {
+                bool wait;
+                using (HotStateCoordinator.Begin())
+                    wait = (prerequisite ?? (() => instance.IsRunning && Player.IsLoggedIn && Player.IsAlive))() && !condition() && (iterations < timeout || timeout == -1);
+                if (!wait) break;
                 await Task.Delay(delay);
                 iterations++;
             }

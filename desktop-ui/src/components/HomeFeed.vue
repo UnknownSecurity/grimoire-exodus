@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, RefreshCw } from "@lucide/vue"
 import { bridge } from "../bridge";
 import { contentOperation, dayKey, localDay, occursOn, type CalendarEvent } from "../homeContent";
 import { renderReleaseMarkdown } from "../releaseMarkdown";
+import StatusMark from "./vue-bits/StatusMark.vue";
 
 const props = defineProps<{ kind: "releases" | "calendar" }>();
 interface Release { id: string; tag: string; name: string; body: string; publishedAt: string; prerelease: boolean; url: string }
@@ -83,7 +84,7 @@ onBeforeUnmount(() => { ++generation; });
       <select v-model="filter" aria-label="Filter feed"><option v-for="option in kind === 'releases' ? ['All', 'Stable', 'Pre-release'] : ['All', 'Boost', 'Event', 'Release']" :key="option">{{ option }}</option></select>
       <button class="feed-source" @click="open(source)">{{ kind === 'releases' ? 'GitHub releases' : 'Official calendar' }}<ArrowUpRight :size="14" /></button>
     </div>
-    <p v-if="loading" role="status" class="feed-message">Loading the official feed…</p>
+    <p v-if="loading" role="status" class="feed-message"><StatusMark status="running" label="Loading the official feed…" :size="16" :font-size="12" color="var(--muted)" /></p>
     <p v-if="error" role="alert" class="feed-message feed-error">{{ error }} Use the source link or refresh to retry.</p>
     <small v-if="fetchedAt" class="feed-updated">Fetched {{ new Date(fetchedAt).toLocaleString() }} · cached briefly to respect the source.</small>
     <template v-if="kind === 'releases'">

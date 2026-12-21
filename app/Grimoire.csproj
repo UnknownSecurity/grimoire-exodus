@@ -344,9 +344,19 @@
     <Compile Include="Grimoire.Clients\GameEngineKind.cs" />
     <Compile Include="Grimoire.Clients\IFlashBridge.cs" />
     <Compile Include="Grimoire.Clients\IRuffleFrameHost.cs" />
+    <Compile Include="Grimoire.Clients\GameBridgeStatus.cs" />
+    <Compile Include="Grimoire.Clients\HotStateCoordinator.cs" />
+    <Compile Include="Grimoire.Clients\PerformanceCaptureController.cs" />
+    <Compile Include="Grimoire.Utils\PerformanceCapture.cs" />
     <Compile Include="Grimoire.Clients\RuffleEngineAvailability.cs" />
+    <Compile Include="Grimoire.Clients\RuffleDiagnosticOptions.cs" />
+    <Compile Include="Grimoire.Clients\RuffleNotificationBatch.cs" />
+    <Compile Include="Grimoire.Clients\RuffleInvocationQueue.cs" />
+    <Compile Include="Grimoire.Clients\GameUiOperations.cs" />
     <Compile Include="Grimoire.Clients\RuffleFlashBridge.cs" />
     <Compile Include="Grimoire.Clients\RuffleLocalHost.cs" />
+    <Compile Include="Grimoire.Clients\RuffleAssetCache.cs" />
+    <Compile Include="Grimoire.Clients\RuffleAssetStreaming.cs" />
     <Compile Include="Grimoire.Clients\RuffleServerMap.cs" />
     <Compile Include="Grimoire.Game.Data\ExtendedAvatar.cs" />
     <Compile Include="Grimoire.Game.Data\Bank.cs" />
@@ -430,6 +440,7 @@
     <Compile Include="Grimoire.Utils\InputBox.cs" />
     <Compile Include="Grimoire.Utils\AppPaths.cs" />
     <Compile Include="Grimoire.Utils\HomeContentService.cs" />
+    <Compile Include="Grimoire.Utils\RepositoryAuthenticationService.cs" />
     <Compile Include="Grimoire.Utils\AppPreferences.cs" />
     <Compile Include="Grimoire.Utils\AtomicFile.cs" />
     <Compile Include="Grimoire.Utils\BoundedTextBuffer.cs" />
@@ -538,6 +549,7 @@
     <Compile Include="Grimoire.UI.Modern\ModernShellFeature.cs" />
     <Compile Include="Grimoire.UI.Modern\ModernShellHost.cs" />
     <Compile Include="Grimoire.UI.Modern\ModernUiProtocol.cs" />
+    <Compile Include="Grimoire.UI.Modern\ModernTooltipPresenter.cs" />
     <Compile Include="Grimoire.UI.Modern\RootModernUiApplication.cs" />
     <Compile Include="Grimoire.UI\QuickBotSelectorForm.cs">
       <SubType>Form</SubType>
@@ -704,12 +716,17 @@
     </ProjectReference>
     <Compile Include="Grimoire.Tools.Plugins\PluginStudio.cs" />
     <Compile Include="Grimoire.UI\Root.Workbench.cs" />
+    <Compile Include="Grimoire.UI\Root.Repository.cs" />
     <Content Include="Resources\ThirdParty\Monaco.LICENSE.txt">
       <Link>ThirdParty\Monaco.LICENSE.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ThirdParty\MotionVue.LICENSE.txt">
       <Link>ThirdParty\MotionVue.LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ThirdParty\VueBits.LICENSE.txt">
+      <Link>ThirdParty\VueBits.LICENSE.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ThirdParty\Markdown.LICENSES.txt">

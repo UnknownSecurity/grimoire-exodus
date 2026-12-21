@@ -25,6 +25,7 @@ package grimoire
             {
                 return false;
             }
+            return false;
         }
 
         public static function addCallback(name:String, callback:Function):void

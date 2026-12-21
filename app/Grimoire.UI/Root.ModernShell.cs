@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -405,6 +406,7 @@ namespace Grimoire.UI
             return new JObject
             {
                 ["version"] = AppVersion,
+                ["nativeTooltips"] = true,
                 ["workspace"] = modernWorkspace,
                 ["homeVisible"] = homeWorkspaceVisible,
                 ["hideDeviceStats"] = GetDesktopPreferences().HideDeviceStats,
@@ -443,6 +445,7 @@ namespace Grimoire.UI
                 || method.StartsWith("home.content.", StringComparison.Ordinal)
                 || method.StartsWith("settings.", StringComparison.Ordinal))
                 return InvokeWorkbench(method, parameters);
+            if (method.StartsWith("repository.", StringComparison.Ordinal)) return InvokeRepository(method, parameters);
             switch (method)
             {
                 case "app.getBootstrap":
@@ -561,6 +564,76 @@ namespace Grimoire.UI
                     return Accepted();
                 default:
                     throw new ModernUiActionException("UNKNOWN_METHOD", "The requested UI action is not available.");
+            }
+        }
+
+        internal async Task<JToken> InvokeModernUiActionAsync(string method, JObject parameters, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (method == "location.refresh")
+            {
+                await RefreshModernLocationAsync(RequireActiveModernSession(parameters), cancellation);
+                return Accepted();
+            }
+            if (method == "location.pads")
+                return await GetModernPadsForCellAsync(RequireActiveModernSession(parameters), parameters.Value<string>("cell"), cancellation);
+            return InvokeModernUiAction(method, parameters);
+        }
+
+        private GameUiReadOperation locationRead;
+
+        private GameUiReadOperation BeginLocationRead(ClientSession session, CancellationToken cancellation)
+        {
+            if (!session.GameState.IsLoggedIn)
+                throw new ModernUiActionException("PLAYER_NOT_READY", "Log in before reading map locations.");
+            locationRead?.Cancel();
+            return locationRead = new GameUiReadOperation(session,
+                () => !IsDisposed && !Disposing && ReferenceEquals(CaptureActiveSession(), session), cancellation);
+        }
+
+        private async Task RefreshModernLocationAsync(ClientSession session, CancellationToken cancellation)
+        {
+            using (GameUiReadOperation read = BeginLocationRead(session, cancellation))
+            {
+                string[] cells = await read.ReadAsync<string[]>("GetCells") ?? new string[0];
+                List<string> pads = await read.ReadAsync<List<string>>("GetPads") ?? new List<string>();
+                string cell = await read.ReadAsync<string>("Cell");
+                string pad = await read.ReadAsync<string>("Pad");
+                read.Guard();
+                CacheModernPadChoices(session, cell, pads);
+                cbCells.Items.Clear(); cbCells.Items.AddRange(cells); cbCells.Text = cell ?? string.Empty;
+                cbPads.Items.Clear(); cbPads.Items.AddRange(pads.ToArray());
+                foreach (string preset in presetPads)
+                    if (!pads.Any(value => string.Equals(value, preset, StringComparison.OrdinalIgnoreCase))) cbPads.Items.Add(preset);
+                cbPads.Text = string.IsNullOrWhiteSpace(pad) ? "Spawn" : pad;
+            }
+            RequestModernUiStateRefresh();
+        }
+
+        private async Task<JObject> GetModernPadsForCellAsync(ClientSession session, string cell, CancellationToken cancellation)
+        {
+            string requestedCell = (cell ?? string.Empty).Trim();
+            if (requestedCell.Length < 1 || requestedCell.Length > 80)
+                throw new ModernUiActionException("INVALID_CELL", "Choose a valid cell.");
+            using (GameUiReadOperation read = BeginLocationRead(session, cancellation))
+            {
+                string[] cells = await read.ReadAsync<string[]>("GetCells") ?? new string[0];
+                if (!cells.Any(value => string.Equals(value, requestedCell, StringComparison.OrdinalIgnoreCase)))
+                    throw new ModernUiActionException("INVALID_CELL", "That cell is not available in the current map.");
+                string current = await read.ReadAsync<string>("Cell");
+                List<string> pads;
+                if (string.Equals(current, requestedCell, StringComparison.OrdinalIgnoreCase))
+                    pads = await read.ReadAsync<List<string>>("GetPads");
+                else
+                {
+                    Grimoire.Game.Data.Cell info = await read.ReadAsync<Grimoire.Game.Data.Cell>("GetCellInfo", requestedCell);
+                    pads = info?.Pads;
+                }
+                List<string> available = (pads ?? new List<string>()).Where(value => !string.IsNullOrWhiteSpace(value))
+                    .Select(value => value.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                read.Guard();
+                CacheModernPadChoices(session, requestedCell, available);
+                return new JObject { ["cell"] = requestedCell, ["pads"] = new JArray(available) };
             }
         }
 
@@ -1186,6 +1259,7 @@ namespace Grimoire.UI
 
         private void DisposeModernShell()
         {
+            locationRead?.Cancel();
             ModernShellHost host = modernShellHost;
             modernShellHost = null;
             modernShellActive = false;

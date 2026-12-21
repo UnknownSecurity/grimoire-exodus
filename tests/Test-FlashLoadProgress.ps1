@@ -34,19 +34,23 @@ else {
 $smokeExecutable = Join-Path $outputDirectory "FlashLoadProgressSmoke.exe"
 $axInterop = Join-Path $outputDirectory "AxInterop.ShockwaveFlashObjects.dll"
 $interop = Join-Path $outputDirectory "Interop.ShockwaveFlashObjects.dll"
+$client = Join-Path $outputDirectory "Grimoire Exodus.exe"
+$clientProbe = Join-Path $outputDirectory "Grimoire.dll"
 
-foreach ($requiredPath in @($compiler, $source, $manifest, $swf, $axInterop, $interop, (Join-Path $outputDirectory "Flash.ocx"))) {
+foreach ($requiredPath in @($compiler, $source, $manifest, $swf, $client, (Join-Path $outputDirectory 'Newtonsoft.Json.dll'), $axInterop, $interop, (Join-Path $outputDirectory "Flash.ocx"))) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required Flash load-progress input was not found: $requiredPath"
     }
 }
 
-& $compiler /nologo /target:exe /platform:x86 /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Xml.Linq.dll "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
-if ($LASTEXITCODE -ne 0) {
-    throw "Compiling the Flash load-progress smoke test failed with exit code $LASTEXITCODE."
-}
-
+if (Test-Path -LiteralPath $clientProbe) { throw 'The smoke test will not overwrite an existing assembly probe.' }
 try {
+    Copy-Item -LiteralPath $client -Destination $clientProbe
+    & $compiler /nologo /target:exe /platform:x86 /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Xml.Linq.dll /reference:System.Web.Extensions.dll "/reference:$(Join-Path $outputDirectory 'Newtonsoft.Json.dll')" "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compiling the Flash load-progress smoke test failed with exit code $LASTEXITCODE."
+    }
+
     if ($ShowFlash) {
         & $smokeExecutable $swf --visible
     }
@@ -58,6 +62,7 @@ try {
     }
 }
 finally {
+    if (Test-Path -LiteralPath $clientProbe) { Remove-Item -LiteralPath $clientProbe -Force }
     if (Test-Path -LiteralPath $smokeExecutable) {
         Remove-Item -LiteralPath $smokeExecutable -Force
     }

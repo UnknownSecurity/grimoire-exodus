@@ -109,6 +109,7 @@ package grimoire.game
 			{
 				return Root.falseString;
 			}
+			return Root.falseString;
 		}
 		
 		// This function returns a boolean for whether the connection screen is visible or not.

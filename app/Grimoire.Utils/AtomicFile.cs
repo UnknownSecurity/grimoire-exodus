@@ -9,6 +9,16 @@ namespace Grimoire.Utils
     {
         public static void WriteAllLines(string path, IEnumerable<string> lines)
         {
+            Write(path, writer => { foreach (string line in lines) writer.WriteLine(line); });
+        }
+
+        public static void WriteAllText(string path, string text)
+        {
+            Write(path, writer => writer.Write(text));
+        }
+
+        private static void Write(string path, Action<StreamWriter> write)
+        {
             if (string.IsNullOrWhiteSpace(path))
                 throw new ArgumentException("A destination path is required.", nameof(path));
 
@@ -30,10 +40,7 @@ namespace Grimoire.Utils
                     FileOptions.WriteThrough))
                 using (StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(false)))
                 {
-                    foreach (string line in lines)
-                    {
-                        writer.WriteLine(line);
-                    }
+                    write(writer);
                     writer.Flush();
                     stream.Flush(true);
                 }

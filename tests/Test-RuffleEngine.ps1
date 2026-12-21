@@ -71,3 +71,31 @@ finally {
 & (Join-Path $PSScriptRoot "Test-RuffleCombatApproach.ps1") `
     -Configuration $Configuration `
     -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-BootstrapReadiness.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-PerformanceCapture.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-AppPreferences.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-HotStatePolling.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-RuffleNotificationBatching.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-AsyncGameUi.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory
+
+& (Join-Path $PSScriptRoot "Test-RuffleAssets.ps1") `
+    -Configuration $Configuration `
+    -OutputDirectory $outputDirectory

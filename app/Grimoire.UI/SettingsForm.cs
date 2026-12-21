@@ -33,6 +33,8 @@ namespace Grimoire.UI
         private readonly DarkComboBox cmbGameEngine = new DarkComboBox();
         private readonly DarkComboBox cmbRenderingProfile = new DarkComboBox();
         private readonly DarkComboBox cmbRenderQuality = new DarkComboBox();
+        private readonly DarkComboBox cmbRuffleRenderer = new DarkComboBox();
+        private readonly DarkComboBox cmbRuffleQuality = new DarkComboBox();
         private readonly DarkCheckBox chkUseActiveClientFrameRate = new DarkCheckBox();
         private readonly DarkNumericUpDown numActiveClientFrameRate = new DarkNumericUpDown();
         private readonly DarkCheckBox chkThrottleInactiveClients = new DarkCheckBox();
@@ -211,9 +213,27 @@ namespace Grimoire.UI
 
             ConfigureDropDown(cmbRenderQuality, "Automatic", "High", "Medium", "Low");
             content.Controls.Add(CreatePreferenceRow(
-                "Render quality",
+                "Flash render quality",
                 "Lower quality can reduce vector-rendering work on slower systems. Automatic leaves the Flash default unchanged.",
                 cmbRenderQuality));
+
+            content.Controls.Add(CreateHeading("Ruffle diagnostics"));
+            ConfigureDropDown(cmbRuffleRenderer, "Automatic", "WGPU / WebGL", "WebGL", "Canvas", "WebGPU (experimental)");
+            cmbRuffleRenderer.AccessibleName = "Ruffle renderer";
+            content.Controls.Add(CreatePreferenceRow(
+                "Ruffle renderer",
+                "New Ruffle clients only. A preferred backend may fall back when unavailable; check the capture report.",
+                cmbRuffleRenderer));
+            ConfigureDropDown(cmbRuffleQuality, "Automatic", "High", "Medium", "Low", "Best");
+            cmbRuffleQuality.AccessibleName = "Ruffle quality";
+            content.Controls.Add(CreatePreferenceRow(
+                "Ruffle quality",
+                "Automatic leaves Ruffle's default unchanged. The game may change quality; compare captures at equal observed quality.",
+                cmbRuffleQuality));
+            cmbGameEngine.SelectedIndexChanged += delegate
+            {
+                cmbRuffleRenderer.Enabled = cmbRuffleQuality.Enabled = cmbGameEngine.SelectedIndex == (int)GameEngineKind.Ruffle;
+            };
 
             content.Controls.Add(CreateHeading("Frame rate"));
             ConfigurePreferenceCheckBox(
@@ -824,6 +844,9 @@ namespace Grimoire.UI
             cmbGameEngine.SelectedIndex = (int)preferences.GameEngine;
             cmbRenderingProfile.SelectedIndex = (int)preferences.RenderingProfile;
             cmbRenderQuality.SelectedIndex = (int)preferences.RenderQuality;
+            cmbRuffleRenderer.SelectedIndex = (int)preferences.RuffleRenderer;
+            cmbRuffleQuality.SelectedIndex = (int)preferences.RuffleQuality;
+            cmbRuffleRenderer.Enabled = cmbRuffleQuality.Enabled = preferences.GameEngine == GameEngineKind.Ruffle;
             chkUseActiveClientFrameRate.Checked = preferences.UseActiveClientFrameRate;
             numActiveClientFrameRate.Value = preferences.ActiveClientFramesPerSecond;
             numActiveClientFrameRate.Enabled = preferences.UseActiveClientFrameRate;
@@ -928,6 +951,8 @@ namespace Grimoire.UI
                     GameEngine = selectedEngine,
                     RenderingProfile = selectedRenderingProfile,
                     RenderQuality = (FlashRenderQuality)Math.Max(0, cmbRenderQuality.SelectedIndex),
+                    RuffleRenderer = (RuffleRendererPreference)Math.Max(0, cmbRuffleRenderer.SelectedIndex),
+                    RuffleQuality = (RuffleQualityPreference)Math.Max(0, cmbRuffleQuality.SelectedIndex),
                     UseActiveClientFrameRate = chkUseActiveClientFrameRate.Checked,
                     ActiveClientFramesPerSecond = Decimal.ToInt32(numActiveClientFrameRate.Value),
                     ThrottleInactiveClients = chkThrottleInactiveClients.Checked,
@@ -937,7 +962,9 @@ namespace Grimoire.UI
                 bool multiClientChanged = previousPreferences.EnableMultiClient != preferences.EnableMultiClient;
                 bool interfaceChanged = previousPreferences.InterfaceMode != preferences.InterfaceMode;
                 bool renderingChanged = previousPreferences.RenderingProfile != preferences.RenderingProfile
-                    || previousPreferences.RenderQuality != preferences.RenderQuality;
+                    || previousPreferences.RenderQuality != preferences.RenderQuality
+                    || previousPreferences.RuffleRenderer != preferences.RuffleRenderer
+                    || previousPreferences.RuffleQuality != preferences.RuffleQuality;
                 AppPreferences.Save(preferences);
                 root.ApplyPreferences();
                 bool updateChannelChanged = previousPreferences.UsePrereleaseUpdates != preferences.UsePrereleaseUpdates;

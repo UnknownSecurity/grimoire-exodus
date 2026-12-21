@@ -34,25 +34,37 @@ if ([string]::IsNullOrWhiteSpace($compiler)) {
 }
 $testSource = Join-Path $PSScriptRoot "ModernRuffleUiResponsivenessSmoke.cs"
 $hostSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernShellHost.cs"
+$tooltipSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernTooltipPresenter.cs"
+$performanceSource = Join-Path $rootDirectory "app\Grimoire.Utils\PerformanceCapture.cs"
+$notificationSource = Join-Path $rootDirectory 'app\Grimoire.Clients\RuffleNotificationBatch.cs'
 $protocolSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernUiProtocol.cs"
 $applicationSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\IModernUiApplication.cs"
 $frameSource = Join-Path $rootDirectory "app\Grimoire.Clients\IRuffleFrameHost.cs"
 $webViewCore = Join-Path $outputDirectory "Microsoft.Web.WebView2.Core.dll"
 $webViewWinForms = Join-Path $outputDirectory "Microsoft.Web.WebView2.WinForms.dll"
 $json = Join-Path $outputDirectory "Newtonsoft.Json.dll"
+$client = Join-Path $outputDirectory 'Grimoire Exodus.exe'
+$clientProbe = Join-Path $outputDirectory 'Grimoire.dll'
+$axInterop = Join-Path $outputDirectory 'AxInterop.ShockwaveFlashObjects.dll'
+$interop = Join-Path $outputDirectory 'Interop.ShockwaveFlashObjects.dll'
 $smokeExecutable = Join-Path $outputDirectory "ModernRuffleUiResponsivenessSmoke-$PID.exe"
 $profileDirectory = Join-Path ([IO.Path]::GetTempPath()) "ModernRuffleSmokeProfile-$PID"
 $previousProfile = $env:GRIMOIRE_MODERN_SMOKE_PROFILE
 
-foreach ($requiredPath in @($compiler, $testSource, $hostSource, $protocolSource, $applicationSource, $frameSource, $webViewCore, $webViewWinForms, $json)) {
+foreach ($requiredPath in @($compiler, $testSource, $hostSource, $tooltipSource, $performanceSource, $notificationSource, $protocolSource, $applicationSource, $frameSource, $webViewCore, $webViewWinForms, $json, $client, $axInterop, $interop, (Join-Path $outputDirectory 'Resources\Ruffle\index.html'))) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
         throw "Required Modern Ruffle responsiveness-test input was not found: $requiredPath"
     }
 }
+if (Test-Path -LiteralPath $clientProbe) { throw 'The shared-frame smoke will not overwrite an existing assembly probe.' }
+Copy-Item -LiteralPath $client -Destination $clientProbe
 
 try {
     $env:GRIMOIRE_MODERN_SMOKE_PROFILE = $profileDirectory
     & $compiler /nologo /target:exe /platform:x86 /langversion:7.3 `
+        "/reference:client=$client" `
+        "/reference:$axInterop" `
+        "/reference:$interop" `
         "/reference:$webViewCore" `
         "/reference:$webViewWinForms" `
         "/reference:$json" `
@@ -60,7 +72,7 @@ try {
         /reference:System.Drawing.dll `
         /reference:System.Windows.Forms.dll `
         "/out:$smokeExecutable" `
-        $testSource $hostSource $protocolSource $applicationSource $frameSource
+        $testSource $hostSource $tooltipSource $performanceSource $notificationSource $protocolSource $applicationSource $frameSource
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the Modern Ruffle responsiveness smoke test failed with exit code $LASTEXITCODE."
     }
@@ -77,6 +89,7 @@ try {
     }
 }
 finally {
+    if (Test-Path -LiteralPath $clientProbe) { Remove-Item -LiteralPath $clientProbe -Force }
     $env:GRIMOIRE_MODERN_SMOKE_PROFILE = $previousProfile
     if (Test-Path -LiteralPath $smokeExecutable) {
         Remove-Item -LiteralPath $smokeExecutable -Force

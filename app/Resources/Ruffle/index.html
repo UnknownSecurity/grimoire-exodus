@@ -11,15 +11,89 @@
   <script>
     "use strict";
     const grimoireBase = "__BASE_URL__";
+    const diagnosticOptions = __RUFFLE_DIAGNOSTICS__;
     const socketBase = grimoireBase.replace("http://", "ws://");
     const host = () => window.chrome.webview.hostObjects.sync.grimoire;
+    const notificationConfig = typeof __NOTIFICATION_CONFIG__ === "undefined" ? { protocol: 0 } : __NOTIFICATION_CONFIG__;
+    const notificationNames = new Set(["packetFromClient", "packetFromServer", "xtPacket", "packet",
+      "debug", "pext", "ping", "gameReady", "disconnect"]);
+    let notificationMode = null;
+    let notificationQueue = [], notificationChars = 0, notificationFirst = 1, notificationAt = 0;
+    let notificationScheduled = false, notificationFlushing = false, notificationClosed = false;
+    function closeNotifications() {
+      if (notificationClosed) return false;
+      notificationClosed = true; notificationQueue = []; notificationChars = 0;
+      return true;
+    }
+    window.grimoireCloseNotifications = closeNotifications;
+    function stopNotifications() {
+      if (!closeNotifications()) return;
+      try { host().ReportNotificationFailure(notificationConfig.token); } catch (_) { }
+    }
+    function canBatchNotifications() {
+      if (notificationMode !== null) return notificationMode;
+      notificationMode = false;
+      if (notificationConfig.protocol !== 1) return false;
+      try {
+        const capability = JSON.parse(host().GetNotificationProtocol(notificationConfig.token));
+        if (capability?.protocol !== 1 || capability.maxEntries !== 32 || capability.targetChars !== 65536
+          || capability.maxEntryChars !== 4194304) throw new Error("Unsupported notification protocol.");
+        notificationMode = true;
+      } catch (_) { stopNotifications(); throw new Error("Ruffle notification negotiation failed."); }
+      return true;
+    }
+    function flushNotifications() {
+      if (notificationClosed || notificationQueue.length === 0) return;
+      if (notificationFlushing) { stopNotifications(); throw new Error("Ruffle notification re-entry failed."); }
+      notificationFlushing = true;
+      try {
+        const last = notificationFirst + notificationQueue.length - 1;
+        const envelope = { protocol: 1, token: notificationConfig.token, first: notificationFirst,
+          delayMs: Math.min(86400000, Math.max(0, performance.now() - notificationAt)), entries: notificationQueue };
+        const reply = JSON.parse(host().DispatchNotifications(JSON.stringify(envelope)));
+        if (reply?.protocol !== 1 || reply.accepted !== true || reply.through !== last)
+          throw new Error("Ruffle notification admission failed.");
+        notificationFirst = last + 1; notificationQueue = []; notificationChars = 0;
+      } catch (_) {
+        stopNotifications();
+        throw new Error("Ruffle notification delivery stopped.");
+      } finally { notificationFlushing = false; }
+    }
+    function dispatchImmediate(name, args) {
+      if (notificationClosed) {
+        if (name === "modifyServers") throw new Error("Ruffle notification transport is closed.");
+        return null;
+      }
+      flushNotifications();
+      return host().Dispatch(name, JSON.stringify(args));
+    }
+    function dispatchNotification(name, args) {
+      if (notificationClosed) return null;
+      if (notificationFlushing) { stopNotifications(); throw new Error("Ruffle notification re-entry failed."); }
+      if (!canBatchNotifications()) return dispatchImmediate(name, args);
+      let json;
+      try { json = JSON.stringify(args); } catch (_) { stopNotifications(); throw new Error("Ruffle notification serialization failed."); }
+      if (json.length > 4194304 || !Number.isSafeInteger(notificationFirst + notificationQueue.length)) {
+        stopNotifications(); throw new Error("Ruffle notification limit exceeded.");
+      }
+      if (notificationQueue.length && (notificationQueue.length >= 32 || notificationChars + json.length > 65536)) flushNotifications();
+      if (notificationQueue.length === 0) notificationAt = performance.now();
+      notificationQueue.push({ name, args: json }); notificationChars += json.length;
+      if (notificationQueue.length >= 32 || notificationChars >= 65536) flushNotifications();
+      else if (!notificationScheduled) {
+        notificationScheduled = true;
+        queueMicrotask(() => { notificationScheduled = false; if (!notificationClosed) { try { flushNotifications(); } catch (_) { } } });
+      }
+      return null;
+    }
+    window.addEventListener("pagehide", closeNotifications);
     const outboundCalls = [
       "progress", "modifyServers", "disconnect", "openWebsite",
       "packetFromClient", "packetFromServer", "xtPacket", "packet",
-      "ping", "loadError", "chatCommand", "debug", "pext"
+      "ping", "loadError", "chatCommand", "debug", "pext", "gameReady", "performanceStats"
     ];
     for (const name of outboundCalls) {
-      window[name] = (...args) => host().Dispatch(name, JSON.stringify(args));
+      window[name] = (...args) => notificationNames.has(name) ? dispatchNotification(name, args) : dispatchImmediate(name, args);
     }
 
     window.RufflePlayer = window.RufflePlayer || {};
@@ -35,12 +109,63 @@
       preloader: false,
       splashScreen: false,
       maxExecutionDuration: 30,
-      backgroundExecutionMode: "mainThread"
+      backgroundExecutionMode: "mainThread",
+      ...diagnosticOptions
     };
 
+    // Version-specific observation of the pinned runtime's startup announcement.
+    // Never retain console contents, GPU identifiers or panic/debug reports.
+    const originalConsoleLog = console.log;
+    function observeRenderer(...args) {
+      try {
+        if (typeof args[0] === "string" && args[0].length <= 256) {
+          const match = /^%cNew Ruffle instance created \(Version: 0\.7\.1 \| WebAssembly extensions: (?:ON|OFF) \| Used renderer: (wgpu-webgl|webgpu|webgl|canvas)\)$/.exec(args[0]);
+          if (match) {
+            console.log = originalConsoleLog;
+            dispatchImmediate("rendererReady", [JSON.stringify({protocol:1,
+              renderer:match[1], source:"ruffle-0.7.1-startup"})]);
+          }
+        }
+      } catch (_) { /* Unknown observations must never prevent game startup. */ }
+      originalConsoleLog.apply(console, args);
+    }
+    console.log = observeRenderer;
+
     let grimoirePlayer = null;
+    let performanceProbe = null;
+    function setBrowserProbe(enabled, generation) {
+      if (performanceProbe) cancelAnimationFrame(performanceProbe.handle);
+      performanceProbe = null;
+      if (!enabled) return;
+      const bounds = [1,4,8,12,16.667,20,25,33.334,40,50,66.667,100,200,500,1000,Infinity];
+      const started = performance.now();
+      const probe = { generation, handle: 0, last: 0, flush: started, counts: Array(16).fill(0), sum: 0, min: Infinity, max: 0 };
+      performanceProbe = probe;
+      const tick = now => {
+        if (performanceProbe !== probe) return;
+        if (probe.last) {
+          const delta = Math.max(0, now - probe.last);
+          probe.counts[bounds.findIndex(bound => delta <= bound)]++;
+          probe.sum += delta;
+          probe.min = Math.min(probe.min, delta); probe.max = Math.max(probe.max, delta);
+        }
+        probe.last = now;
+        if (now - probe.flush >= 1000) {
+          const surface = grimoirePlayer.getBoundingClientRect();
+          dispatchImmediate("performanceStats", [JSON.stringify({kind:"browser", generation,
+            counts:probe.counts, sumMs:probe.sum, minMs:Number.isFinite(probe.min) ? probe.min : 0, maxMs:probe.max,
+            cssWidth:surface.width, cssHeight:surface.height, deviceScale:window.devicePixelRatio})]);
+          probe.flush = now; probe.counts.fill(0); probe.sum = 0; probe.min = Infinity; probe.max = 0;
+        }
+        if (now - started >= 600000) { performanceProbe = null; return; }
+        probe.handle = requestAnimationFrame(tick);
+      };
+      probe.handle = requestAnimationFrame(tick);
+    }
     window.grimoireInvoke = envelopeJson => {
       try {
+        if (notificationClosed) throw new Error("Notification transport is closed.");
+        flushNotifications();
         if (!grimoirePlayer) {
           return JSON.stringify({ ok: false, error: "Ruffle is not ready." });
         }
@@ -49,6 +174,7 @@
           envelope.name,
           ...(Array.isArray(envelope.args) ? envelope.args : [])
         );
+        if (envelope.name === "SetPerformanceCapture") setBrowserProbe(envelope.args[0] === true, envelope.args[1]);
         return JSON.stringify({ ok: true, value: value === undefined ? null : value });
       } catch (_) {
         return JSON.stringify({ ok: false, error: "The game callback failed." });
@@ -69,18 +195,22 @@
           });
         }
         await grimoirePlayer.ruffle().load({
+          ...diagnosticOptions,
           url: grimoireBase + "client.swf",
           base: "https://game.aq.com/game/",
           allowScriptAccess: true,
+          parameters: { grimoireRuffle: "1" },
           socketProxy,
           urlRewriteRules: [[
             /^https:\/\/game\.aq\.com\/game\/(.*)$/i,
             grimoireBase + "game/$1"
           ]]
         });
-        host().Dispatch("bridgeReady", "[]");
+        dispatchImmediate("bridgeReady", []);
       } catch (_) {
-        host().Dispatch("loadError", JSON.stringify(["Ruffle could not initialize the AQW client."]));
+        if (!notificationClosed) dispatchImmediate("loadError", ["Ruffle could not initialize the AQW client."]);
+      } finally {
+        if (console.log === observeRenderer) console.log = originalConsoleLog;
       }
     });
   </script>

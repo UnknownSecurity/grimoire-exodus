@@ -91,6 +91,8 @@ namespace Grimoire.Tools
             try
             {
                 IFlashBridge bridge = ResolveBridge();
+                T snapshot;
+                if (HotStateCoordinator.TryRead(HotStateCoordinator.PathField(path), out snapshot)) return snapshot;
                 return bridge == null ? def : bridge.GetGameObject(path, def);
             }
             catch
@@ -117,6 +119,8 @@ namespace Grimoire.Tools
 
         public static T Call<T>(string function, params object[] args)
         {
+            T snapshot;
+            if ((args == null || args.Length == 0) && HotStateCoordinator.TryRead(HotStateCoordinator.FunctionField(function), out snapshot)) return snapshot;
             IFlashBridge bridge = ResolveBridge();
             return bridge == null ? default(T) : bridge.Call<T>(function, args);
         }
@@ -128,6 +132,8 @@ namespace Grimoire.Tools
 
         public static T Call<T>(string function, params string[] args)
         {
+            T snapshot;
+            if ((args == null || args.Length == 0) && HotStateCoordinator.TryRead(HotStateCoordinator.FunctionField(function), out snapshot)) return snapshot;
             IFlashBridge bridge = ResolveBridge();
             return bridge == null ? default(T) : bridge.CallWithStringArguments<T>(function, args);
         }

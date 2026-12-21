@@ -1,5 +1,6 @@
 <script lang="ts">
 import { animate, motionValue, useReducedMotion, useSpring, useVelocity } from 'motion-v';
+import type { NativeTooltipRenderer } from '../../nativeTooltips';
 import {
   computed,
   defineComponent,
@@ -15,7 +16,8 @@ import {
   useId,
   watch,
   type CSSProperties,
-  type InjectionKey
+  type InjectionKey,
+  type PropType
 } from 'vue';
 
 export type WarmTooltipSide = 'top' | 'bottom' | 'left' | 'right';
@@ -62,7 +64,8 @@ export const WarmTooltipGroup = defineComponent({
     delay: { type: Number, default: 400 },
     warmWindow: { type: Number, default: 300 },
     travel: { type: Number, default: 320 },
-    lean: { type: Number, default: 0 }
+    lean: { type: Number, default: 0 },
+    nativeRenderer: { type: Object as PropType<NativeTooltipRenderer>, default: undefined }
   },
   emits: ['warmChange'],
   setup(props, { slots, emit, expose }) {
@@ -110,12 +113,12 @@ export const WarmTooltipGroup = defineComponent({
       return [rect.right + gap, rect.top + rect.height / 2];
     };
     const layoutOf = (x: number, y: number, width: number, height: number, side: WarmTooltipSide) => {
-      if (horizontal(side)) {
-        const X = clamp(x - width / 2, MARGIN, Math.max(MARGIN, window.innerWidth - MARGIN - width));
-        return { X, Y: side === 'top' ? y - height : y };
-      }
-      const Y = clamp(y - height / 2, MARGIN, Math.max(MARGIN, window.innerHeight - MARGIN - height));
-      return { X: side === 'left' ? x - width : x, Y };
+      const X = horizontal(side) ? x - width / 2 : side === 'left' ? x - width : x;
+      const Y = horizontal(side) ? side === 'top' ? y - height : y : y - height / 2;
+      return {
+        X: clamp(X, MARGIN, Math.max(MARGIN, window.innerWidth - MARGIN - width)),
+        Y: clamp(Y, MARGIN, Math.max(MARGIN, window.innerHeight - MARGIN - height))
+      };
     };
 
     const reduce = useReducedMotion();
@@ -141,6 +144,31 @@ export const WarmTooltipGroup = defineComponent({
     const arrowRef = ref<HTMLSpanElement | null>(null);
     const setText = (el: unknown) => {
       if (el) textEl = el as HTMLElement;
+    };
+    const nativeFailed = ref(false);
+    let nativeEpoch = 0;
+    let nativeSignature = '';
+    let nativeOwner: NativeTooltipRenderer | undefined;
+    const hideNative = () => {
+      ++nativeEpoch;
+      nativeOwner?.hide(); nativeOwner = undefined; nativeSignature = '';
+    };
+    const publishNative = () => {
+      const renderer = props.nativeRenderer, c = st.current, text = textEl;
+      if (!renderer || nativeFailed.value || !c || !text || st.state !== 'open') return;
+      const [x, y] = anchorOf(c.trigger.getBoundingClientRect(), c.side, c.gap);
+      const width = Math.ceil(text.offsetWidth + c.px * 2), height = Math.ceil(text.offsetHeight + c.py * 2);
+      const { X, Y } = layoutOf(x, y, width, height, c.side);
+      const payload = { text: c.content.slice(0, 256), shortcut: (c.shortcut ?? '').slice(0, 48), fontSize: c.font,
+        x: Math.round(X), y: Math.round(Y), width, height, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+      const signature = JSON.stringify(payload);
+      if (nativeOwner === renderer && signature === nativeSignature) return;
+      if (nativeOwner && nativeOwner !== renderer) hideNative();
+      nativeOwner = renderer; nativeSignature = signature;
+      const epoch = ++nativeEpoch;
+      void renderer.show(payload).then(shown => {
+        if (epoch === nativeEpoch && !shown) { nativeFailed.value = true; hideNative(); }
+      }).catch(() => { if (epoch === nativeEpoch) { nativeFailed.value = true; hideNative(); } });
     };
 
     const ax = motionValue(0);
@@ -223,6 +251,7 @@ export const WarmTooltipGroup = defineComponent({
       emit('warmChange', next);
     };
     const finishClose = () => {
+      hideNative();
       st.state = 'closed';
       st.current = null;
       state.value = 'closed';
@@ -230,6 +259,7 @@ export const WarmTooltipGroup = defineComponent({
       notify();
     };
     const show = (payload: WarmTooltipPayload, mode: WarmTooltipMode) => {
+      nativeFailed.value = false;
       clearTimeout(st.closeTimer);
       clearTimeout(st.leaveTimer);
       const prev = st.current;
@@ -254,12 +284,13 @@ export const WarmTooltipGroup = defineComponent({
     const beginClose = (instant: boolean) => {
       const c = st.current;
       if (!c || st.state !== 'open') return;
+      hideNative();
       st.state = 'closing';
       state.value = 'closing';
       st.warmUntil = now() + c.warmWindow;
       clearTimeout(st.warmTimer);
       st.warmTimer = setTimeout(notify, c.warmWindow + 1);
-      if (instant) {
+      if (instant || reduce.value) {
         presence.jump(0);
         finishClose();
         return;
@@ -324,7 +355,7 @@ export const WarmTooltipGroup = defineComponent({
             ay.jump(ty);
             w.jump(tw);
             ht.jump(th);
-            if (st.mode === 'cold') {
+            if (st.mode === 'cold' && !reduce.value) {
               presence.jump(0);
               animate(presence, 1, { duration: c.popDuration / 1000, ease: EASE_OUT });
             } else {
@@ -334,9 +365,11 @@ export const WarmTooltipGroup = defineComponent({
         }
         paintPlace();
         paintPop();
+        if (state.value === 'open') publishNative();
       },
       { flush: 'post' }
     );
+    watch(() => props.nativeRenderer, () => { hideNative(); nativeFailed.value = false; publishNative(); }, { flush: 'post' });
 
     watch(state, (s, _o, onCleanup) => {
       if (s === 'closed') return;
@@ -349,6 +382,7 @@ export const WarmTooltipGroup = defineComponent({
           const [tx, ty] = anchorOf(c.trigger.getBoundingClientRect(), c.side, c.gap);
           ax.jump(tx);
           ay.jump(ty);
+          publishNative();
         });
       };
       const onHidden = () => {
@@ -356,16 +390,19 @@ export const WarmTooltipGroup = defineComponent({
       };
       window.addEventListener('scroll', follow, { capture: true, passive: true });
       window.addEventListener('resize', follow);
+      window.addEventListener('blur', reset);
       document.addEventListener('visibilitychange', onHidden);
       onCleanup(() => {
         cancelAnimationFrame(raf);
         window.removeEventListener('scroll', follow, { capture: true });
         window.removeEventListener('resize', follow);
+        window.removeEventListener('blur', reset);
         document.removeEventListener('visibilitychange', onHidden);
       });
     });
 
     onBeforeUnmount(() => {
+      hideNative();
       clearTimeout(st.closeTimer);
       clearTimeout(st.leaveTimer);
       clearTimeout(st.warmTimer);
@@ -423,6 +460,7 @@ export const WarmTooltipGroup = defineComponent({
                 ref: outerRef,
                 role: 'tooltip',
                 class: 'wt-layer',
+                'data-native': props.nativeRenderer && !nativeFailed.value ? '' : undefined,
                 'data-side': side.value,
                 style: {
                   '--wt-surface': c.surfaceColor,
@@ -520,8 +558,8 @@ const props = withDefaults(defineProps<WarmTooltipProps>(), {
   side: 'top',
   delay: undefined,
   warmWindow: undefined,
-  surfaceColor: '#f5f5f5',
-  inkColor: '#18181b',
+  surfaceColor: 'var(--surface-2, #181b20)',
+  inkColor: 'var(--text, #f4f1fb)',
   size: 'md',
   radius: 8,
   gap: 8,
@@ -729,7 +767,8 @@ const rootStyle = computed(
 .wt-trigger { display: inline-flex; position: relative; vertical-align: middle; touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .wt-trigger[data-pressing] { user-select: none; }
 .wt-layer { pointer-events: none; position: fixed; top: 0; left: 0; z-index: 9999; display: block; font-family: inherit; }
-.wt-pop { position: absolute; inset: 0; border-radius: var(--wt-radius); background: var(--wt-surface); color: var(--wt-ink); box-shadow: 0 1px 2px #0002, 0 8px 24px -8px #0007; transform-origin: var(--wt-origin); }
+.wt-layer[data-native] { opacity: 0; }
+.wt-pop { position: absolute; inset: 0; border: 1px solid var(--border, #30343b); border-radius: var(--wt-radius); background: var(--wt-surface); color: var(--wt-ink); box-shadow: 0 1px 2px #0002, 0 8px 24px -8px #0007; transform-origin: var(--wt-origin); }
 .wt-layer-content { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .wt-text { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-weight: 500; line-height: 1.2; letter-spacing: -.01em; font-size: var(--wt-font); }
 .wt-shortcut { display: inline-flex; height: 1.55em; align-items: center; border-radius: .4em; padding: 0 .45em; font-size: .86em; font-weight: 500; letter-spacing: .02em; font-variant-numeric: tabular-nums; font-family: inherit; background: color-mix(in srgb, var(--wt-ink) 9%, transparent); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--wt-ink) 12%, transparent); color: color-mix(in srgb, var(--wt-ink) 72%, transparent); }

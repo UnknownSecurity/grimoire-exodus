@@ -1,0 +1,84 @@
+using Grimoire.Clients;
+using Grimoire.Game;
+using Grimoire.Tools;
+using Newtonsoft.Json.Linq;
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+
+internal static class HotStateBridgeSmoke
+{
+    private static void Assert(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        try
+        {
+            Application.EnableVisualStyles();
+            foreach (bool ruffle in new[] {args[1] == "Ruffle"})
+                using (Form host = new Form { ShowInTaskbar=false, Left=-32000, Top=-32000, Width=960, Height=620, StartPosition=FormStartPosition.Manual })
+                {
+                    IFlashBridge bridge;
+                    if (ruffle) bridge = new RuffleFlashBridge();
+                    else
+                    {
+                        var control = new AxShockwaveFlashObjects.AxShockwaveFlash { Dock=DockStyle.Fill };
+                        ((System.ComponentModel.ISupportInitialize)control).BeginInit(); host.Controls.Add(control); ((System.ComponentModel.ISupportInitialize)control).EndInit();
+                        bridge = new ActiveXFlashBridge(control);
+                    }
+                    if (ruffle) host.Controls.Add(bridge.HostControl);
+                    using (ClientSession session = new ClientSession("Synthetic scalar fixture",bridge))
+                    using (ClientSessionContext.Push(session))
+                    {
+                        session.MarkInitializing();
+                        Exception failure = null;
+                        host.Shown += delegate { host.BeginInvoke(new Action(delegate {
+                        try {
+                        bridge.LoadMovie(File.ReadAllBytes(args[0]));
+                        Stopwatch wait = Stopwatch.StartNew();
+                        while (!session.IsReady && wait.ElapsedMilliseconds < 15000) { Application.DoEvents(); System.Threading.Thread.Sleep(1); }
+                        Assert(session.IsReady && session.BootstrapStatus.HotStateProtocol == 1,"The scalar fixture did not acknowledge capability/readiness.");
+                        session.GameState.IsLoggedIn=true;
+                        var snapshot = JObject.Parse(bridge.Call<string>("GetHotState"));
+                        Assert(snapshot.Value<bool>("ready") && snapshot.Value<int>("health")==70 && snapshot.Value<int>("walkSpeed")==8,"The compiled snapshot returned incorrect scalar values.");
+                        var coordinator = typeof(ClientSession).Assembly.GetType("Grimoire.Clients.HotStateCoordinator");
+                        session.Performance.Begin();
+                        using ((IDisposable)coordinator.GetMethod("Begin",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,null))
+                            Assert(Player.Health==70 && Player.HealthMax==100,"The compiled snapshot did not preserve facade reads.");
+                        long fetches=session.Performance.Snapshot()["metrics"]["HotStateFetches"].Value<long>("count");
+                        Assert(fetches==(ruffle?1:0),"The fixture did not batch only the Ruffle scalar reads.");
+                        long calls=session.Performance.Snapshot()["metrics"]["BridgeRoundTripMs"].Value<long>("count");
+                        Assert(calls==(ruffle?1:2),"The two-field decision did not reduce Ruffle transport calls while preserving Flash.");
+                        bridge.Call<object>("FixtureHealth",5);
+                        Assert(Player.Health==5,"An unscoped read was stale after mutation.");
+                        var applied=JObject.Parse(bridge.Call<string>("ApplyHotOption","animations",true));
+                        var duplicate=JObject.Parse(bridge.Call<string>("ApplyHotOption","animations",true));
+                        Assert(applied.Value<bool>("changed") && !duplicate.Value<bool>("changed"),"Animation writes did not follow actual transitions.");
+                        bridge.Call<string>("ApplyHotOption","walkSpeed",12); bridge.Call<string>("ApplyHotOption","walkSpeed",12);
+                        var stats=JObject.Parse(bridge.Call<string>("FixtureStats"));
+                        Assert(stats.Value<int>("animations")==1 && stats.Value<int>("speed")==1,"A duplicate option mutated the compiled game twice.");
+                        bridge.Call<object>("FixtureHideWorld");
+                        applied=JObject.Parse(bridge.Call<string>("ApplyHotOption","worldVisible",true));
+                        duplicate=JObject.Parse(bridge.Call<string>("ApplyHotOption","worldVisible",true));
+                        Assert(applied.Value<bool>("changed") && !duplicate.Value<bool>("changed"),"World visibility did not reconcile only on a transition.");
+                        Assert(string.IsNullOrEmpty(bridge.Call<string>("ApplyHotOption","unlisted",true)),"The scalar option allowlist accepted an unknown field.");
+                        bridge.Call<object>("FixtureLoading",true);
+                        Assert(!JObject.Parse(bridge.Call<string>("GetHotState")).Value<bool>("ready"),"Map loading admitted a snapshot.");
+                        bridge.Call<object>("FixtureLoading",false); bridge.Call<object>("FixtureConnected",false);
+                        Assert(!JObject.Parse(bridge.Call<string>("GetHotState")).Value<bool>("ready"),"Disconnection admitted a snapshot.");
+                        session.Performance.End();
+                        Console.WriteLine("PASS: compiled scalar snapshot and transition-only writes on "+(ruffle?"Ruffle":"Flash")+".");
+                        } catch (Exception exception) { failure = exception; }
+                        finally { host.Close(); }
+                        })); };
+                        Application.Run(host);
+                        if (failure != null) throw failure;
+                    }
+                }
+            return 0;
+        }
+        catch(Exception exception) { Console.Error.WriteLine(exception); return 1; }
+    }
+}

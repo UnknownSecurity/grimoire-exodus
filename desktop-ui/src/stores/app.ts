@@ -54,6 +54,7 @@ export interface UpdateSnapshot {
 }
 
 export interface AppSnapshot {
+  nativeTooltips?: boolean;
   workspace?: string | null;
   version: string;
   homeVisible: boolean;

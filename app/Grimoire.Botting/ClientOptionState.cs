@@ -87,6 +87,8 @@ namespace Grimoire.Botting
 
         internal int LastAppliedFramesPerSecond { get; set; }
 
+        public double? EffectiveFramesPerSecond { get; internal set; }
+
         internal bool FrameRateManagedByPerformancePolicy { get; set; }
 
         public int Timer { get; set; }

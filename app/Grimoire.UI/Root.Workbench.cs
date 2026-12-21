@@ -42,7 +42,7 @@ namespace Grimoire.UI
                     return BeginWorkbenchOperation(async () => new JObject { ["diagnostics"] = JArray.FromObject(await Studio.CheckAsync(parameters.Value<string>("name"), parameters.Value<string>("source"))) });
                 case "workspace.open":
                     string workspace = parameters.Value<string>("workspace");
-                    if (workspace != "plugins" && workspace != "settings") throw new ArgumentException("Unknown workspace.");
+                    if (workspace != "plugins" && workspace != "settings" && workspace != "repository") throw new ArgumentException("Unknown workspace.");
                     modernWorkspace = workspace;
                     // Hide native/windowed game surfaces without disposing or disconnecting them.
                     ShowHome();
@@ -209,6 +209,8 @@ namespace Grimoire.UI
                 || !Enum.IsDefined(typeof(GameEngineKind), value.GameEngine)
                 || !Enum.IsDefined(typeof(FlashRenderingProfile), value.RenderingProfile)
                 || !Enum.IsDefined(typeof(FlashRenderQuality), value.RenderQuality)
+                || !Enum.IsDefined(typeof(RuffleRendererPreference), value.RuffleRenderer)
+                || !Enum.IsDefined(typeof(RuffleQualityPreference), value.RuffleQuality)
                 || value.ActiveClientFramesPerSecond < 1 || value.ActiveClientFramesPerSecond > 240
                 || value.InactiveClientFramesPerSecond < 1 || value.InactiveClientFramesPerSecond > 60
                 || (value.AllowUnlimitedClients && !value.EnableMultiClient))

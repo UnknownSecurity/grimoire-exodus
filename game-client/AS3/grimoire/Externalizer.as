@@ -16,6 +16,7 @@
     import grimoire.game.TempInventory;
     import grimoire.game.World;
     import grimoire.tools.SFSEvent;
+    import grimoire.tools.HotState;
 	
 	public class Externalizer 
 	{        
@@ -23,6 +24,8 @@
 		// This function executes by initiating the callbacks for the External Interface.
 		public function init(root:Root):void
         {
+            this.addCallback("GetHotState", HotState.snapshot);
+            this.addCallback("ApplyHotOption", HotState.applyOption);
 			///
 			/// Root
 			///
@@ -240,6 +243,9 @@
 			/// Test
 			///
 			this.addCallback("GetCellPlayers", World.GetCellPlayers);
+			this.addCallback("SetFrameRate", Root.setFrameRate);
+			this.addCallback("GetBridgeStatus", Root.getBridgeStatus);
+            this.addCallback("SetPerformanceCapture", Root.setPerformanceCapture);
         }
 		
 		// This function executes by adding the corresponding callback to the External Interface.

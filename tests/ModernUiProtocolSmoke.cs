@@ -11,8 +11,10 @@ internal static class ModernUiProtocolSmoke
         try
         {
             TestFeatureFlag();
+            TestRufflePreferences();
             TestRequestValidation();
             TestViewportMapping();
+            TestTooltips();
             TestViewportUpdateGate();
             TestEnvelopes();
             Console.WriteLine("PASS: modern UI feature flags, protocol allowlist, envelopes, and viewport bounds are validated.");
@@ -23,6 +25,23 @@ internal static class ModernUiProtocolSmoke
             Console.Error.WriteLine(exception);
             return 1;
         }
+    }
+
+    private static void TestRufflePreferences()
+    {
+        var validate = typeof(AppPreferenceSnapshot).Assembly.GetType("Grimoire.UI.Root").GetMethod(
+            "ValidateModernPreferences", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        var preferences = new AppPreferenceSnapshot { ActiveClientFramesPerSecond = 60, InactiveClientFramesPerSecond = 15,
+            RuffleRenderer = Grimoire.Clients.RuffleRendererPreference.Canvas, RuffleQuality = Grimoire.Clients.RuffleQualityPreference.High };
+        validate.Invoke(null, new object[] { preferences });
+        preferences.RuffleQuality = (Grimoire.Clients.RuffleQualityPreference)999;
+        try { validate.Invoke(null, new object[] { preferences }); }
+        catch (System.Reflection.TargetInvocationException exception)
+        {
+            if (exception.InnerException is ArgumentException) return;
+            throw;
+        }
+        throw new InvalidOperationException("Modern settings accepted an unsupported Ruffle quality.");
     }
 
     private static void TestFeatureFlag()
@@ -65,6 +84,20 @@ internal static class ModernUiProtocolSmoke
         AssertRejected(valid.Replace("sessions.activate", "runtime.invokeAnything"), "UNKNOWN_METHOD");
         AssertRejected(valid.Replace(id.ToString("D"), "not-a-guid"), "INVALID_SESSION");
         AssertRejected(new string('x', ModernUiProtocol.MaximumMessageCharacters + 1), "REQUEST_TOO_LARGE");
+
+        JObject repository = JObject.Parse(valid);
+        repository["params"] = new JObject();
+        foreach (string method in new[] { "repository.auth.state", "repository.auth.login", "repository.auth.register", "repository.auth.logout",
+            "repository.catalog", "repository.mine", "repository.file.choose", "repository.submission.create", "repository.submission.edit",
+            "repository.submission.submit", "repository.submission.withdraw", "repository.submission.delete", "repository.submission.preview", "repository.review.queue",
+            "repository.review.decide", "repository.bot.download", "repository.submission.validate", "repository.submission.publish",
+            "repository.bot.upvote", "repository.bot.unvote", "repository.contributor.profile" })
+        {
+            repository["method"] = method;
+            AssertEqual(true, ModernUiProtocol.TryParseRequest(repository.ToString(), out request, out error), "repository action allowlist");
+        }
+        repository["method"] = "repository.auth.arbitrary";
+        AssertRejected(repository.ToString(), "UNKNOWN_METHOD");
 
         envelope["method"] = "options.toggle";
         parameters["option"] = "lag-killer";
@@ -162,6 +195,29 @@ internal static class ModernUiProtocolSmoke
             true,
             ModernUiProtocol.ShouldApplyViewport(Rectangle.Empty, current),
             "initial viewport update");
+    }
+
+    private static void TestTooltips()
+    {
+        JObject valid = JObject.Parse("{ 'text':'Plugin Studio', 'shortcut':'F5', 'fontSize':12.5, 'x':220, 'y':60, 'width':160, 'height':32, 'viewportWidth':960, 'viewportHeight':620 }");
+        ModernTooltipRequest tooltip;
+        AssertEqual(true, ModernUiProtocol.TryParseTooltip(valid, out tooltip), "valid tooltip");
+        AssertEqual("Plugin Studio", tooltip.Text, "tooltip text");
+        AssertEqual(new Rectangle(440, 120, 320, 64), ModernUiProtocol.MapViewport(tooltip.Bounds, new Size(1920, 1240)), "DPI tooltip bounds");
+        foreach (Action<JObject> invalidate in new Action<JObject>[] {
+            item => item["text"] = new string('x', 257),
+            item => item["text"] = "first\nsecond",
+            item => item["shortcut"] = new string('x', 49),
+            item => item["fontSize"] = 300,
+            item => item["width"] = 513,
+            item => item["viewportWidth"] = 0,
+            item => item["x"] = 900,
+            item => item["height"] = -1
+        })
+        {
+            var invalid = (JObject)valid.DeepClone(); invalidate(invalid);
+            AssertEqual(false, ModernUiProtocol.TryParseTooltip(invalid, out tooltip), "invalid tooltip");
+        }
     }
 
     private static void TestEnvelopes()

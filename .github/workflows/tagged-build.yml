@@ -76,6 +76,15 @@ jobs:
           .\tests\Test-IssueReportService.ps1 -Configuration Release
           .\tests\Test-UpdaterMerge.ps1 -Configuration Release
           .\tests\Test-FlashActivation.ps1 -Configuration Release
+          .\tests\Test-AppPreferences.ps1 -Configuration Release
+          .\tests\Test-BootstrapReadiness.ps1 -Configuration Release
+          .\tests\Test-HotStatePolling.ps1 -Configuration Release
+          .\tests\Test-AsyncGameUi.ps1 -Configuration Release
+          .\tests\Test-PerformanceCapture.ps1 -Configuration Release
+          .\tests\Test-PerformanceCaptureComparison.ps1
+          .\tests\Test-RuffleNotificationBatching.ps1 -Configuration Release
+          .\tests\Test-RuffleAssets.ps1 -Configuration Release
+          .\tests\Test-RepositoryAuthentication.ps1 -Configuration Release
       - name: Package portable payload
         shell: pwsh
         run: |

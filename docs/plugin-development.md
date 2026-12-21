@@ -17,7 +17,7 @@ Keyboard shortcuts: Ctrl+Enter compiles, Ctrl+S saves, F5 runs, Shift+F5 stops. 
 
 The editor does not include a full Visual Studio debugger, NuGet package manager, or semantic completion for all .NET libraries.
 
-Live checking runs after a short typing pause and can be disabled with **Live check**. **Check code** performs the same analysis manually. Roslyn checks syntax, types and compiler warnings without emitting or loading a DLL. Additional `GP001` and `GP002` warnings flag `async void` methods and blocking task/thread waits. Diagnostics are advisory and bounded; checking cannot prove cancellation, runtime correctness or security. Select **Problems / Output** to expand details and jump to a source location. The compact toolbar uses Vue Bits WarmTooltip; file import, draft opening and DLL/SDK exports are under **Project files and exports**.
+Live checking runs after a short typing pause and can be disabled with **Live check**. **Check code** performs the same analysis manually. Roslyn checks syntax, types and compiler warnings without emitting or loading a DLL. Additional `GP001` and `GP002` warnings flag `async void` methods and blocking task/thread waits. Diagnostics are advisory and bounded; checking cannot prove cancellation, runtime correctness or security. Select **Problems / Output** to expand details and jump to a source location. Toolbar controls show contextual keyboard hints; file import, draft opening and DLL/SDK exports are under **Project files and exports**.
 
 ## Standalone library
 

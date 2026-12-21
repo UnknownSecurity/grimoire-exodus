@@ -5,6 +5,17 @@ param(
 
     [string]$SwfPath,
 
+    [ValidateSet('Automatic','WgpuWebgl','Webgl','Canvas','WebGpu')]
+    [string]$Renderer = 'Automatic',
+
+    [ValidateSet('Automatic','High','Medium','Low','Best')]
+    [string]$Quality = 'Automatic',
+
+    [switch]$ForceWebGpuUnavailable,
+
+    [switch]$DirectNotifications,
+    [switch]$PublicAssetCache,
+
     [string]$OutputDirectory
 )
 
@@ -36,6 +47,7 @@ $references = @(
     "System.dll",
     "System.Drawing.dll",
     "System.Windows.Forms.dll",
+    (Join-Path $outputDirectory "Newtonsoft.Json.dll"),
     $client,
     (Join-Path $outputDirectory "AxInterop.ShockwaveFlashObjects.dll"),
     (Join-Path $outputDirectory "Microsoft.Web.WebView2.Core.dll"),
@@ -67,7 +79,11 @@ try {
 
     Push-Location $outputDirectory
     try {
-        & $smokeExecutable $swf
+        $smokeArguments = @($swf, $Renderer, $Quality)
+        if ($ForceWebGpuUnavailable) { $smokeArguments += '--without-webgpu' }
+        if ($DirectNotifications) { $smokeArguments += '--ruffle-direct-notifications' }
+        if ($PublicAssetCache) { $smokeArguments += '--ruffle-public-asset-cache' }
+        & $smokeExecutable @smokeArguments
         if ($LASTEXITCODE -ne 0) {
             throw "Ruffle load-progress smoke test failed with exit code $LASTEXITCODE."
         }

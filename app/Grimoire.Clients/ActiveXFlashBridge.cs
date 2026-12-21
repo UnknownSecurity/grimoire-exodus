@@ -1,6 +1,7 @@
 using AxShockwaveFlashObjects;
 using Grimoire.Networking;
 using Grimoire.Tools;
+using Grimoire.Utils;
 using Newtonsoft.Json;
 using System;
 using System.Linq;
@@ -16,7 +17,7 @@ namespace Grimoire.Clients
     /// <summary>
     /// Session-bound adapter for one ActiveX Flash control.
     /// </summary>
-    public sealed class ActiveXFlashBridge : IFlashBridge
+    public sealed class ActiveXFlashBridge : IFlashBridge, IGameReadyBridge
     {
         private readonly AxShockwaveFlash control;
         private readonly int ownerThreadId;
@@ -37,6 +38,10 @@ namespace Grimoire.Clients
         public GameEngineKind Engine => GameEngineKind.FlashActiveX;
 
         public event Action<int> SwfLoadProgress;
+
+        public bool IsGameReady { get; private set; }
+
+        public event Action<GameBridgeStatus> GameReady;
 
         public event FlashBridgeCallHandler FlashCall;
 
@@ -71,6 +76,9 @@ namespace Grimoire.Clients
 
         internal void ProcessFlashCall(object sender, _IShockwaveFlashEvents_FlashCallEvent e)
         {
+            PerformanceCapture capture = session?.Performance;
+            PerformanceStamp dispatchStamp = capture?.Stamp() ?? default(PerformanceStamp);
+            capture?.Record(PerformanceMetric.HostMessageUtf16Chars, e.request?.Length ?? 0);
             AxShockwaveFlash callbackControl = sender as AxShockwaveFlash ?? control;
             IDisposable scope = session == null ? null : ClientSessionContext.Push(session);
             try
@@ -97,6 +105,36 @@ namespace Grimoire.Clients
                     callbackControl.SetReturnValue("<string>" + serverList + "</string>");
                 }
 
+                if (function == "performanceStats")
+                {
+                    capture?.AcceptProbe(argument);
+                    return;
+                }
+
+                if (function == "gameReady")
+                {
+                    GameBridgeStatus status;
+                    if (!GameBridgeStatus.TryParse(argument, out status) || status.IsRuffle)
+                        throw new InvalidOperationException("The Flash bootstrap readiness response was invalid.");
+                    control.BeginInvoke(new Action(delegate
+                    {
+                        if (!disposed && !IsGameReady && (session == null || session.State == ClientSessionState.Initializing))
+                        {
+                            IsGameReady = true;
+                            GameReady?.Invoke(status);
+                        }
+                    }));
+                    return;
+                }
+
+                if (function == "loadError" && !IsGameReady)
+                {
+                    if (session != null && !session.IsDisposed)
+                        session.MarkFaulted();
+                    RaiseError(callbackControl, new InvalidOperationException("The Flash bootstrap could not initialize."), function);
+                    return;
+                }
+
                 Proxy.Instance?.LogPackets(function, argument);
             }
             catch (Exception exception)
@@ -105,6 +143,7 @@ namespace Grimoire.Clients
             }
             finally
             {
+                capture?.Duration(PerformanceMetric.HostDispatchMs, dispatchStamp);
                 scope?.Dispose();
             }
         }
@@ -127,9 +166,10 @@ namespace Grimoire.Clients
             if (resultType == null)
                 throw new ArgumentNullException(nameof(resultType));
 
+            PerformanceStamp total = session?.Performance.CallStamp(function) ?? default(PerformanceStamp);
             try
             {
-                string result = CallFunction(BuildObjectRequest(function, args));
+                string result = CallFunction(BuildObjectRequest(function, args), function);
                 XElement element = XElement.Parse(result);
                 return element.FirstNode == null
                     ? null
@@ -140,14 +180,16 @@ namespace Grimoire.Clients
                 RaiseError(control, exception, function, args);
                 return null;
             }
+            finally { session?.Performance.Duration(PerformanceMetric.BridgeRoundTripMs, total); }
         }
 
         public T CallWithStringArguments<T>(string function, params string[] args)
         {
+            PerformanceStamp total = session?.Performance.CallStamp(function) ?? default(PerformanceStamp);
             try
             {
                 string response = HttpUtility.HtmlDecode(
-                    XElement.Parse(CallFunction(BuildStringRequest(function, args))).FirstNode?.ToString()
+                    XElement.Parse(CallFunction(BuildStringRequest(function, args), function)).FirstNode?.ToString()
                         ?? string.Empty);
                 return JsonConvert.DeserializeObject<T>(response);
             }
@@ -156,6 +198,7 @@ namespace Grimoire.Clients
                 RaiseError(control, exception, function, args?.Cast<object>().ToArray() ?? Array.Empty<object>());
                 return default(T);
             }
+            finally { session?.Performance.Duration(PerformanceMetric.BridgeRoundTripMs, total); }
         }
 
         public string CallString(string function, params object[] args)
@@ -201,8 +244,22 @@ namespace Grimoire.Clients
             Call<object>("setGameObject", path, value);
         }
 
-        private string CallFunction(string request)
+        private string CallFunction(string request, string function)
         {
+            if (session?.Performance.Enabled != true)
+            {
+                ThrowIfDisposed();
+                if (!control.IsHandleCreated && Thread.CurrentThread.ManagedThreadId != ownerThreadId)
+                    throw new InvalidOperationException("The Flash control must create its handle on the owning UI thread before background calls begin.");
+                return control.InvokeRequired ? (string)control.Invoke(new Func<string>(() => control.CallFunction(request))) : control.CallFunction(request);
+            }
+            return CallFunctionMeasured(request, function);
+        }
+
+        private string CallFunctionMeasured(string request, string function)
+        {
+            PerformanceCapture capture = session?.Performance;
+            capture?.Record(PerformanceMetric.BridgeRequestUtf16Chars, request.Length);
             ThrowIfDisposed();
             if (!control.IsHandleCreated && Thread.CurrentThread.ManagedThreadId != ownerThreadId)
             {
@@ -210,9 +267,17 @@ namespace Grimoire.Clients
                     "The Flash control must create its handle on the owning UI thread before background calls begin.");
             }
 
-            if (control.InvokeRequired)
-                return (string)control.Invoke(new Func<string>(() => control.CallFunction(request)));
-            return control.CallFunction(request);
+            PerformanceStamp queued = capture?.Stamp() ?? default(PerformanceStamp);
+            Func<string> execute = () =>
+            {
+                capture?.Duration(PerformanceMetric.BridgeUiWaitMs, queued);
+                PerformanceStamp execution = capture?.Stamp() ?? default(PerformanceStamp);
+                try { return control.CallFunction(request); }
+                finally { capture?.Duration(PerformanceMetric.BridgeExecuteMs, execution); }
+            };
+            string result = control.InvokeRequired ? (string)control.Invoke(execute) : execute();
+            capture?.Record(PerformanceMetric.BridgeResponseUtf16Chars, result?.Length ?? 0);
+            return result;
         }
 
         private static string BuildObjectRequest(string function, object[] args)
@@ -275,6 +340,7 @@ namespace Grimoire.Clients
 
         private void RaiseError(AxShockwaveFlash source, Exception exception, string function, params object[] args)
         {
+            session?.Performance.Record(PerformanceMetric.BridgeFailures, 1);
             FlashError?.Invoke(source, exception, function, args);
             Flash.NotifyFlashError(source, exception, function, args);
         }
@@ -294,6 +360,8 @@ namespace Grimoire.Clients
                 throw new InvalidOperationException("Flash controls must be disposed on their owning UI thread.");
 
             disposed = true;
+            IsGameReady = false;
+            GameReady = null;
             control.FlashCall -= ProcessFlashCall;
             control.Dispose();
         }
