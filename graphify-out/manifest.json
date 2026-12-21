@@ -1650,9 +1650,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Updater/Properties/AssemblyInfo.cs": {
-    "mtime": 1797828405.732686,
-    "seen": 1797828893.9470274,
-    "ast_hash": "5139ff9913a1385689e32bd6d757971c",
+    "mtime": 1797831697.3930736,
+    "seen": 1797831860.1608307,
+    "ast_hash": "38e615a856471dfde61d82ad39ff0b28",
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/AppPaths.cs": {
@@ -1716,9 +1716,9 @@
     "semantic_hash": "b0df1b17a533ff47e38b69c7ce5a82bb"
   },
   "app/Grimoire.Utils/UpdateService.cs": {
-    "mtime": 1797828405.7356896,
-    "seen": 1797828893.9470274,
-    "ast_hash": "edf48f110a75ab7daafb94179f7a7678",
+    "mtime": 1797831732.228761,
+    "seen": 1797831860.1608307,
+    "ast_hash": "6b5dd315a494e31f0a6b16dc47067dbb",
     "semantic_hash": ""
   },
   "app/Grimoire.csproj": {
@@ -1734,9 +1734,9 @@
     "semantic_hash": ""
   },
   "app/Properties/AssemblyInfo.cs": {
-    "mtime": 1797828405.7296846,
-    "seen": 1797828893.9470274,
-    "ast_hash": "f6e90ad3766171809686695fd97da69c",
+    "mtime": 1797831697.3920703,
+    "seen": 1797831860.1608307,
+    "ast_hash": "20fbbb3b014333719583d5c048288de5",
     "semantic_hash": ""
   },
   "app/Properties/Resources.Designer.cs": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "exodus.ps1": {
-    "mtime": 1797828461.1262882,
-    "seen": 1797828893.9470274,
-    "ast_hash": "a8f691a1ff301687d2bda3d9b017134f",
+    "mtime": 1797831934.162464,
+    "seen": 1797831939.970688,
+    "ast_hash": "92d03ab556a7d4a763e280122e9e8aa2",
     "semantic_hash": ""
   },
   "package.json": {
@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1797830250.972222,
-    "seen": 1797830468.752232,
-    "ast_hash": "2a8272a64617e274e521290e57d31885",
+    "mtime": 1797831697.398088,
+    "seen": 1797831860.159829,
+    "ast_hash": "7f6067329de2207d15b01bf53d6f6f4b",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797829015.3616989,
-    "seen": 1797829151.7639778,
-    "ast_hash": "b438cd19b888d8b0449452884d8b6d7a",
+    "mtime": 1797831698.5604196,
+    "seen": 1797831860.1618106,
+    "ast_hash": "fe970db5bb3c101ea400c9f9fd1eef46",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
-    "mtime": 1797830120.7785625,
-    "seen": 1797830468.7532365,
-    "ast_hash": "ca287ebbdee537bd2c500809338aad73",
+    "mtime": 1797831749.2875452,
+    "seen": 1797831860.1618106,
+    "ast_hash": "2ab87977e7032cc966638113cf264f55",
     "semantic_hash": ""
   },
   "desktop-ui/README.md": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/components/NewsCarousel.vue": {
-    "mtime": 1797828461.12228,
-    "seen": 1797828893.9470274,
-    "ast_hash": "cdc3bc88af3b4aeff9d5ded62d9af5a6",
+    "mtime": 1797831697.3960855,
+    "seen": 1797831860.1608307,
+    "ast_hash": "f1a563f099a38a6306e3c09b00055d0b",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/vue-bits/WarmTooltip.vue": {
@@ -2904,9 +2904,9 @@
     "semantic_hash": ""
   },
   "tests/HomeContentSmoke.cs": {
-    "mtime": 1797830072.6672218,
-    "seen": 1797830468.752232,
-    "ast_hash": "78078465be3dde20f0e902d52cbc7a8f",
+    "mtime": 1797831697.4010894,
+    "seen": 1797831860.1608307,
+    "ast_hash": "743ca7a9ed25b6b79b0f588d6c510ba7",
     "semantic_hash": ""
   },
   "tests/Test-HomeContent.ps1": {
@@ -2916,15 +2916,15 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.9.0.md": {
-    "mtime": 1797830106.8875537,
-    "seen": 1797830468.7532365,
-    "ast_hash": "9cbc236c1ea3b114d294e05820c79dce",
+    "mtime": 1797831698.5604196,
+    "seen": 1797831860.1618106,
+    "ast_hash": "6aaaacbf994e6b4e09bafa69c1ffca3f",
     "semantic_hash": ""
   },
   "docs/validation/v1.9.0-prerelease.md": {
-    "mtime": 1797830455.1468594,
-    "seen": 1797830468.7532365,
-    "ast_hash": "191dbc6a7d77117544f9f93d407b8a5a",
+    "mtime": 1797831837.5504086,
+    "seen": 1797831860.1618106,
+    "ast_hash": "680b7d16723567fe0f3ea6edd351120e",
     "semantic_hash": ""
   },
   "desktop-ui/playwright.config.ts": {
@@ -2946,9 +2946,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/home.spec.ts": {
-    "mtime": 1797830395.244332,
-    "seen": 1797830468.752232,
-    "ast_hash": "224ebd6d4f748e04356e0617da9eafa2",
+    "mtime": 1797831698.5594137,
+    "seen": 1797831860.1608307,
+    "ast_hash": "4b99e6c853ce100a49946f95df1f04b2",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {

@@ -12,6 +12,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # GitHub release status is independent of the numeric application version.
+  PUBLISH_PRERELEASE: "true"
+
 jobs:
   build:
     name: Build and test Windows packages
@@ -152,10 +156,11 @@ jobs:
           tag="$GITHUB_REF_NAME"
           notes="docs/releases/$tag.md"
           test -f "$notes"
-          release_flags=(--prerelease=false --latest)
-          if grep -q 'AssemblyInformationalVersion(".*-prerelease' app/Properties/AssemblyInfo.cs; then
-            release_flags=(--prerelease=true --latest=false)
-          fi
+          case "$PUBLISH_PRERELEASE" in
+            true) release_flags=(--prerelease=true --latest=false) ;;
+            false) release_flags=(--prerelease=false --latest) ;;
+            *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
+          esac
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"

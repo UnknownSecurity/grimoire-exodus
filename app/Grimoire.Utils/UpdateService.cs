@@ -23,11 +23,12 @@ namespace Grimoire.Utils
         private static readonly HttpClient Client = CreateClient();
 
         public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version;
-        public static string CurrentDisplayVersion => Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? CurrentVersion.ToString(3);
-        public static bool CurrentIsPrerelease => CurrentDisplayVersion.IndexOf("-", StringComparison.Ordinal) >= 0;
+        public static string CurrentDisplayVersion => CurrentVersion.ToString(CurrentVersion.Revision > 0 ? 4 : 3);
+        // Retained for plugin API compatibility. Numeric app versions have no channel;
+        // GitHub release status is available on UpdateRelease.IsPrerelease.
+        public static bool CurrentIsPrerelease => false;
         public static bool IsInstalledRelease(UpdateRelease release) => release != null
-            && release.Version == CurrentVersion && release.IsPrerelease == CurrentIsPrerelease;
+            && release.Version == CurrentVersion;
 
         public static async Task<UpdateRelease> CheckForUpdateAsync(CancellationToken cancellationToken)
         {
@@ -43,8 +44,7 @@ namespace Grimoire.Utils
             IList<UpdateRelease> releases = await GetAvailableReleasesAsync(
                 includePrereleases,
                 cancellationToken);
-            return releases.FirstOrDefault(release => release.Version > CurrentVersion
-                || (release.Version == CurrentVersion && CurrentIsPrerelease && !release.IsPrerelease));
+            return releases.FirstOrDefault(release => release.Version > CurrentVersion);
         }
 
         public static async Task<IList<UpdateRelease>> GetAvailableReleasesAsync(

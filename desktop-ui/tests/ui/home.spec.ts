@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   // Synthetic host data only; these tests never attach to a native client.
   await page.addInitScript(() => {
     const listeners: ((event: { data: unknown }) => void)[] = [];
-    const snapshot = { version: "1.9.0-prerelease.1", homeVisible: true, hideDeviceStats: true,
+    const snapshot = { version: "1.9.0", homeVisible: true, hideDeviceStats: true,
       windowState: "Normal", activeSessionId: null, multiClientEnabled: false, canCreateClient: false, sessions: [],
       activeBot: { running: false, name: "Untitled Bot", index: 0, commandCount: 0, activeAction: null, runtime: "00:00:00" },
       update: { available: false, version: "", isPrerelease: false, installing: false },
@@ -36,8 +36,8 @@ for (const width of [960, 1130]) {
   test(`carousel controls stay below every action at ${width}×620`, async ({ page }) => {
     await page.setViewportSize({ width, height: 620 });
     await page.goto("/");
-    await expect(page.getByText("v1.9.0-prerelease.1", { exact: true })).toBeVisible();
-    for (const label of ["Show 1.9.0 · Pre-release", "Show Plugin SDK 1.0", "Show Official Artix calendar"]) {
+    await expect(page.getByText("v1.9.0", { exact: true })).toBeVisible();
+    for (const label of ["Show 1.9.0", "Show Plugin SDK 1.0", "Show Official Artix calendar"]) {
       await page.getByRole("button", { name: label, exact: true }).click();
       const action = await page.locator(".news-carousel .hero-actions").boundingBox();
       const controls = await page.locator(".carousel-controls").boundingBox();
@@ -52,7 +52,7 @@ for (const width of [960, 1130]) {
   test(`release Markdown is readable at ${width}×620`, async ({ page }) => {
     await page.setViewportSize({ width, height: 620 });
     await page.goto("/");
-    await expect(page.getByText("v1.9.0-prerelease.1", { exact: true })).toBeVisible();
+    await expect(page.getByText("v1.9.0", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: /^Releases(?: |$)/ }).click();
     const description = page.locator(".release-description");
     await expect(description.getByRole("heading", { name: "Release highlights", level: 1 })).toBeVisible();

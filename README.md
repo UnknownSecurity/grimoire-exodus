@@ -4,7 +4,7 @@
 
 Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It is developed and maintained by **dsenin**.
 
-Version **1.9.0-prerelease.1** adds News, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics and Vue Bits WarmTooltip controls; the reusable Plugin SDK 1.0; and modern sidebar Settings. This is a pre-release development build. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
+Version **1.9.0** adds News, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics and Vue Bits WarmTooltip controls; the reusable Plugin SDK 1.0; and modern sidebar Settings. The GitHub release is marked as a prerelease; the application version stays numeric. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.

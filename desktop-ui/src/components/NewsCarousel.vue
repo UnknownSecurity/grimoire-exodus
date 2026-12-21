@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "@lucide/vue";
 const emit = defineEmits<{ navigate: [section: string] }>();
 const slides = [
-  { label: '1.9.0 · Pre-release', title: 'Your next workspace is taking shape.', text: 'A new Home for news, release history and the official Artix calendar, alongside a more focused Plugin Studio.', action: 'Explore releases', section: 'releases' },
+  { label: '1.9.0', title: 'Your next workspace is taking shape.', text: 'A new Home for news, release history and the official Artix calendar, alongside a more focused Plugin Studio.', action: 'Explore releases', section: 'releases' },
   { label: 'Plugin SDK 1.0', title: 'Build your own Grimoire plugins.', text: 'Write C#, check code as you type, test with a simulated bot, and compile a DLL you can reuse.', action: 'Open Plugin Studio', section: 'plugins' },
   { label: 'Official Artix calendar', title: 'Keep an eye on what’s coming.', text: 'Browse upcoming boosts, events and releases from the official calendar, with links back to every announcement.', action: 'View calendar', section: 'calendar' }
 ];

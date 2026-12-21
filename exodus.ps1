@@ -730,13 +730,13 @@ function Update-ExodusVersion([string]$VersionPart) {
 
     $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyVersion(`"$newVersion`")")
     $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyFileVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyFileVersion(`"$newVersion`")")
-    $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?(?<channel>[^"\d.][^"]*)?"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + $match.Groups['channel'].Value + '")' })
+    $assemblyInfo = [regex]::Replace($assemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?[^"]*"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + '")' })
     Set-Content -LiteralPath $script:AssemblyInfoPath -Value $assemblyInfo -Encoding UTF8 -NoNewline
 
     $updaterAssemblyInfo = Get-Content -LiteralPath $script:UpdaterAssemblyInfoPath -Raw
     $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyVersion(`"$newVersion`")")
     $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyFileVersion\("\d+\.\d+\.\d+\.\d+"\)', "AssemblyFileVersion(`"$newVersion`")")
-    $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?(?<channel>[^"\d.][^"]*)?"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + $match.Groups['channel'].Value + '")' })
+    $updaterAssemblyInfo = [regex]::Replace($updaterAssemblyInfo, 'AssemblyInformationalVersion\("\d+\.\d+\.\d+(?:\.\d+)?[^"]*"\)', { param($match) 'AssemblyInformationalVersion("' + $displayVersion + '")' })
     Set-Content -LiteralPath $script:UpdaterAssemblyInfoPath -Value $updaterAssemblyInfo -Encoding UTF8 -NoNewline
 
     $project = Get-Content -LiteralPath $script:ProjectPath -Raw
