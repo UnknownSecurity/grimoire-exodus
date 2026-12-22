@@ -12,6 +12,7 @@
     "use strict";
     const grimoireBase = "__BASE_URL__";
     const diagnosticOptions = __RUFFLE_DIAGNOSTICS__;
+    const runtimeVersion = __RUFFLE_VERSION__;
     const socketBase = grimoireBase.replace("http://", "ws://");
     const host = () => window.chrome.webview.hostObjects.sync.grimoire;
     const notificationConfig = typeof __NOTIFICATION_CONFIG__ === "undefined" ? { protocol: 0 } : __NOTIFICATION_CONFIG__;
@@ -119,11 +120,11 @@
     function observeRenderer(...args) {
       try {
         if (typeof args[0] === "string" && args[0].length <= 256) {
-          const match = /^%cNew Ruffle instance created \(Version: 0\.7\.1 \| WebAssembly extensions: (?:ON|OFF) \| Used renderer: (wgpu-webgl|webgpu|webgl|canvas)\)$/.exec(args[0]);
-          if (match) {
+          const match = /^%cNew Ruffle instance created \(Version: (\d+\.\d+\.\d+) \| WebAssembly extensions: (?:ON|OFF) \| Used renderer: (wgpu-webgl|webgpu|webgl|canvas)\)$/.exec(args[0]);
+          if (match && match[1] === runtimeVersion) {
             console.log = originalConsoleLog;
             dispatchImmediate("rendererReady", [JSON.stringify({protocol:1,
-              renderer:match[1], source:"ruffle-0.7.1-startup"})]);
+              renderer:match[2], source:"ruffle-" + runtimeVersion + "-startup"})]);
           }
         }
       } catch (_) { /* Unknown observations must never prevent game startup. */ }

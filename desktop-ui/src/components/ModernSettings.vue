@@ -17,7 +17,6 @@ const preferences = ref<Preferences>();
 const bindings = ref<Binding[]>([]);
 const currentVersion = ref("");
 const releases = ref<Release[]>([]);
-const selectedRelease = ref("");
 const report = ref("");
 const busy = ref(false);
 const dirty = ref(false);
@@ -70,7 +69,6 @@ async function refreshLogs() { notice.value = "Creating a privacy-filtered suppo
 async function refreshReleases() {
   notice.value = "Loading verified official releases…";
   releases.value = (await operation<{ releases: Release[] }>("settings.releases")).releases;
-  selectedRelease.value = releases.value.find(item => item.current)?.tag ?? releases.value[0]?.tag ?? "";
   notice.value = releases.value.length ? "Choose an official release to update or downgrade." : "No verified releases are available.";
 }
 async function advanced(method: string) {
@@ -129,11 +127,27 @@ onMounted(() => void perform(async () => { await load(); if (props.tab === "logs
         </template>
         <template v-else-if="tab === 'version'">
           <p>Installed version: <strong>{{ currentVersion }}</strong>. Select a verified official release to update or downgrade. Existing client-close confirmations and payload checks remain active.</p>
-          <label class="setting-row"><span><strong>Official release</strong></span><select v-model="selectedRelease"><option v-for="release in releases" :key="release.tag" :value="release.tag">{{ release.version }}{{ release.prerelease ? ' · experimental' : ' · stable' }}{{ release.current ? ' · installed' : '' }}</option></select></label>
-          <div class="workbench-actions"><button type="button" @click="perform(refreshReleases)">Refresh releases</button><button type="button" :disabled="!releases.find(item => item.tag === selectedRelease)?.canInstall" @click="perform(async () => { notice = 'Downloading and verifying the selected release…'; const result = await operation<{installed: boolean}>('settings.install', { tag: selectedRelease }); notice = result.installed ? 'Release prepared.' : 'Installation cancelled.'; })">Use selected version</button></div>
+          <div class="workbench-actions"><button type="button" @click="perform(refreshReleases)">Refresh releases</button></div>
+          <div class="version-table-wrap"><table class="version-table" aria-label="Available versions"><thead><tr><th>Version</th><th>Channel</th><th>Status</th><th>Action</th></tr></thead><tbody><tr v-for="release in releases" :key="release.tag"><th scope="row">{{ release.version }}</th><td>{{ release.prerelease ? 'Experimental' : 'Stable' }}</td><td>{{ release.current ? 'Installed' : release.canInstall ? 'Available' : 'Unavailable' }}</td><td><button type="button" :aria-label="'Use version ' + release.version" :disabled="busy || release.current || !release.canInstall" @click="perform(async () => { notice = 'Downloading and verifying the selected release…'; const result = await operation<{installed: boolean}>('settings.install', { tag: release.tag }); notice = result.installed ? 'Release prepared.' : 'Installation cancelled.'; })">{{ release.current ? 'Installed' : 'Use selected version' }}</button></td></tr></tbody></table></div>
+          <p v-if="!busy && !releases.length">No verified versions are available. Refresh releases to retry.</p>
         </template>
       </fieldset>
       <footer v-if="!['logs', 'version'].includes(tab)" class="settings-save"><span>{{ dirty ? 'You have unsaved changes.' : 'Settings are up to date.' }}</span><button class="primary" type="submit" :disabled="busy">Save settings</button></footer>
     </form>
   </section>
 </template>
+
+<style scoped>
+.modern-settings { --settings-control-width:230px; }
+.modern-settings .setting-row > :is(select, input:not([type=checkbox]), button),
+.modern-settings .workbench-actions > button, .modern-settings .settings-save > button,
+.modern-settings fieldset > button, .version-table button { width:var(--settings-control-width); min-width:var(--settings-control-width); max-width:var(--settings-control-width); height:34px; box-sizing:border-box; flex:0 0 var(--settings-control-width); }
+.modern-settings .setting-row > span:first-child { min-width:0; flex:1; }
+.modern-settings .setting-row > .settings-toggle { flex:0 0 auto; margin-left:auto; }
+.modern-settings .workbench-actions { flex-wrap:wrap; }
+.version-table-wrap { width:100%; overflow:auto; margin-top:14px; }
+.version-table { width:100%; border-collapse:collapse; text-align:left; font-size:12px; }
+.version-table :is(th,td) { padding:10px; border-bottom:1px solid var(--border); }
+.version-table thead { color:var(--muted); font-size:10px; text-transform:uppercase; }
+.version-table td:last-child, .version-table th:last-child { text-align:right; }
+</style>

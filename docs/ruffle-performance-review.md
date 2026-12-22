@@ -46,7 +46,7 @@ serialization and synchronous bridge contracts remain in place.
 | F4: Ruffle configuration / renderer evidence | P1.1 adds validated options and a sanitized startup-backend observation; GPU/presentation and authenticated effect-fidelity evidence remain open |
 | F5: packet observation / polling | Source behavior unchanged; no measured bottleneck or verified duplicate packet route |
 | F6: asset buffering / no-store | P2.1 streams bounded bodies/runtime files and adds a default-off, per-client public memory-cache experiment; loading/frame-time impact remains unmeasured |
-| F7: background / shared-shell contention | Still requires measurement; new tooltip work adds an interaction case, not a proven Ruffle slowdown |
+| F7: background / shared-shell contention | P2.2 fixes hidden shared-frame continuity and adds shorter background callback turns plus reversible idle caps; real multi-client performance remains unmeasured |
 | F8: upstream AVM2 / rendering / GC | Still profiling candidates, not established runtime defects |
 | F9–F11 | P0.2 implemented: matching rebuilt bootstrap, explicit callback readiness, and acknowledged stage caps; live loading checks pass on both engines |
 | Added F12 | P1.5 bounds shell admission, yields request turns and coalesces state publication; synthetic fairness passes, live crowded-room impact remains unmeasured |
@@ -330,6 +330,12 @@ Ruffle background mode is explicitly mainThread. CSS hiding is not evidence of
 zero CPU work or independent scheduling. Existing frame-rate policies preserve
 running-bot behavior and throttle eligible inactive clients.
 
+P2.2's two-real-client fixture reproduced stalled frames/timers/socket echoes
+under the former display/visibility hiding. Opacity-based hiding now preserves
+those contexts, with inert input and retained iframe identity. Native background
+callback turns are shorter, and opt-in Ruffle caps restore the acknowledged
+pre-policy rate on tab/bot transitions. See the [P2.2 contract](ruffle-background-policy.md).
+
 **Action:** compare classic standalone WebViews with modern shared frames at one
 and multiple sessions. Measure foreground p99 frame time, memory of the entire
 browser process tree, background CPU, packet delay, and return-to-tab response.
@@ -346,6 +352,17 @@ list traversal; vector tessellation; masks, filters, and blend-mode intermediate
 surfaces; texture upload/cache churn; transparent overdraw; and garbage collection.
 These are profiling candidates, not defects established in this audit. GPU-backed
 rendering cannot by itself remove CPU game-script cost.
+
+P2.3 adds a pinned 0.7.1/0.8.0 comparison and a synthetic avatar/skill vector
+fixture. The candidate's repeated offscreen cadence did not establish a win, so
+the production pin and updater payload remain 0.7.1. Frozen previews match for
+the captured phase. See [results and limits](ruffle-runtime-comparison.md);
+this does not attribute a specific AVM2/render/GC bottleneck in actual AQW.
+
+P3 now adds test-only sampled Rust/Wasm stacks, bounded browser trace aggregates,
+handler timing and diagnostic scene variants. The repeated fixture matrix points
+to rendering/filter work as the first investigation; it does not establish the
+same bottleneck in actual AQW. See the [profile, reproduction and limits](ruffle-bottleneck-profile.md).
 
 If traces identify Ruffle internals, use a local upstream checkout/build as a
 separate experiment. Inspect the matching revision's `core/src/avm2`, display
@@ -609,14 +626,15 @@ testable guarantee; define a supported population and hardware envelope.
 | P1.4 — implemented for location reads | Internal async UI operations, bounded invocation FIFO and synchronous compatibility adapter | Async/native UI yielding, mixed-caller FIFO, run cancellation, frozen args, deadlines, stale/disposed results and shared-frame request tests | Other UI operations retain compatibility paths; [scope and contract](ruffle-async-ui.md) |
 | P1.5 — implemented | Browser/native request budgets, FIFO expiry/overload handling, deferred bounded dispatch turns and coalesced state publication | Production shared-frame/native-callback burst fairness, request/response order, duplicate protection, UI ticks, bounds/cleanup and frontend checks pass | Live workload tuning remains acceptance work; [contract](ruffle-shared-shell-scheduling.md) |
 | P2.1 — implemented as an experiment | Bounded streaming plus default-off, per-client public memory cache with process quotas | Earlier delivery before EOF, size/framing, origin containment, cookie/client isolation, quota/expiry, cancellation and real-loader mode checks pass | Live loading benefit and soak remain acceptance work; [contract](ruffle-asset-streaming.md) |
-| P2.2 | Foreground/background policy verification and fairness | Foreground smoother with multiple clients; bot/network behavior intact | Medium; reliable shared-host test required |
-| P2.3 | Pinned upstream candidate comparison and animation fixture | Same tests and scene show improvement; hashes/licenses/staging/updater payload synchronized | Medium; never replace pinned files ad hoc |
-| P3 | Targeted upstream AVM2/render/GC contribution, or native-helper prototype | Reduced bottleneck in fixture and full integration; documented maintenance cost | Large/open-ended; needs runtime-level evidence |
+| P2.2 — implemented with a real shared-host fixture | Live hidden iframe contexts, input isolation, shorter background callback turns and reversible acknowledged idle caps | Two real Ruffle instances retain timers/socket echoes, callback FIFO/fairness and tab return; legacy ownership checks pass | Live foreground improvement, minimize/reconnect and soak remain acceptance work; [contract](ruffle-background-policy.md) |
+| P2.3 — comparison tooling implemented; candidate not promoted | Catalog-pinned 0.8.0 experiment, identical native integration, bounded vector/skill fixture and gated repeated comparisons | Frozen previews match; repeated offscreen cadence does not establish a gain over 0.7.1 | Retain default/production update payload; real crowded-room/fidelity/soak promotion gates remain; [results](ruffle-runtime-comparison.md) |
+| P3 — fixture profiling implemented | Pinned Wasm stack sampling, separate collector domains, controlled scene ablations and profiler controls | Repeated fixture evidence prioritizes render/filter investigation; no production performance patch claimed | [Profile and next investigations](ruffle-bottleneck-profile.md); real crowded-room and on-screen GPU evidence remain required before upstream changes |
 
 Effort sizes are relative planning estimates, not delivery promises. P0.1 and
 P0.2 are complete; P0.3 instrumentation, P1.1 diagnostic choices, P1.2 scoped
 reads/scalar transitions, P1.3 notification batching, P1.4 async location reads and
-P1.5 shell admission/scheduling and P2.1 bounded streaming/cache experiment are implemented. Follow the
+P1.5 shell admission/scheduling, P2.1 bounded streaming/cache experiment and P2.2
+background continuity/fairness are implemented. Follow the
 [benchmark capture guide](ruffle-benchmark-capture.md) to collect repeated
 Flash/Ruffle parity runs and direct/batched Ruffle controls before selecting another later
 change. Avoid a
@@ -638,6 +656,43 @@ Source edits alone do not ship; see `game-client/README.md`. P0.1 changes tests 
 documentation only and does not rebuild that artifact or change bot serialization.
 
 ## 5. Checks performed for this review
+
+### P2.3 implementation and validation
+
+The default and candidate share a checked-in archive/member/license catalog and
+version-matched renderer evidence. Isolated candidate outputs retain the exact
+native integration binary. A bounded synthetic avatar/skill fixture and strict
+comparison utility record repeated update cadence/CPU observations; the tested
+candidate remains experimental because those measurements do not establish a
+performance improvement. Production build/staging/update requirements retain
+the default package, with a consistency check guarding that boundary.
+
+Debug/Release engine, real loading, socket, session/bot isolation, protocol,
+hot-state, activation and repository-controlled legacy GBot loading/round trips
+pass for both packages. Release Flash/update/recovery/merge and installer
+packaging pass; ICE validation used the existing fallback. Browser unit tests
+pass. A synthetic post-disposal fixture was corrected to select its survivor as
+production does, retaining its original timing/assertions. The
+[P2.3 guide](ruffle-runtime-comparison.md) records results, exact checks and live
+gameplay/presentation/soak limits. No shipped SWF or default-engine change was
+made.
+
+### P2.2 implementation and validation
+
+Opacity-based shared-frame hiding preserves real Ruffle frame, timer and ordered
+socket-echo progress while inactive and on Home. Background native callback turns
+use smaller cooperative budgets, while per-client FIFO and UI ticks continue.
+Opt-in idle caps restore acknowledged rates and protect running work and legacy
+FPS commands, including re-entrant tab changes. No shipped SWF change was needed.
+The [P2.2 guide](ruffle-background-policy.md) records scope, test commands and
+remaining authenticated/minimized/reconnect/soak performance acceptance work.
+Debug/Release engine, loading, socket, isolation, protocol, hot-state, activation
+and repository-controlled legacy GBot loading/round-trip checks pass. Release
+update/recovery/merge checks and packaging pass; installer ICE validation used
+the existing fallback. Frontend typecheck/build, 25 unit tests and 19 focused
+production-bundle UI tests pass. Dark/light 960×620 fixture screenshots were
+inspected. The shared-host smoke warned that its isolated profile remained busy
+during bounded cleanup; no running process was forcibly stopped.
 
 ### P2.1 implementation and validation
 

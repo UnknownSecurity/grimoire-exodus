@@ -29,6 +29,7 @@ function Summary($Report, [string]$Engine) {
     $bridgeCalls = Value $Report BridgeRoundTripMs count
     [pscustomobject]@{
         Engine = $Engine
+        RufflePackage = $(if ($Report.metadata.rufflePackage -cin @('0.7.1','0.8.0')) { $Report.metadata.rufflePackage } else { $null })
         PublicAssetCache = $(if ($Report.metadata.publicAssetCache -cin @('disabled','client-memory-experiment')) { $Report.metadata.publicAssetCache } else { $null })
         AssetCacheHits = Value $Report AssetCacheHits sum
         AssetCacheSavedMiB = (Value $Report AssetCacheSavedBytes sum) / 1MB
@@ -64,8 +65,9 @@ function Conditions($Report) {
         $Report.metadata.bootstrapSha256 -notmatch '^[A-Fa-f0-9]{64}$' -or
         $Report.metadata.nativeDpiAtStart -le 0) { return $false }
     if ($Report.metadata.engine -eq 'Ruffle' -and
-        ($Report.metadata.selectedRenderer -cnotin @('wgpu-webgl','webgpu','webgl','canvas') -or
-        $Report.metadata.rendererVerification -cne 'ruffle-0.7.1-startup-announcement')) { return $false }
+        ($Report.metadata.rufflePackage -cnotin @('0.7.1','0.8.0') -or
+        $Report.metadata.selectedRenderer -cnotin @('wgpu-webgl','webgpu','webgl','canvas') -or
+        $Report.metadata.rendererVerification -cne ('ruffle-' + $Report.metadata.rufflePackage + '-startup-announcement'))) { return $false }
     foreach ($metric in @('SceneUnknownBatches','AnimationsOffBatches','HiddenWorldBatches','HiddenAvatarBatches','ForegroundNotVisibleSamples','InvalidProbeBatches')) {
         if ($null -eq $Report.metrics.$metric) { return $false }
         if ((Value $Report $metric sum) -ne 0) { return $false }

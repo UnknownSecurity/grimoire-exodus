@@ -10,24 +10,30 @@ const email = ref("");
 const username = ref("");
 const password = ref("");
 const confirmPassword = ref("");
+const remember = ref(false);
+const savedEmail = ref("");
 const busy = ref(true);
 const notice = ref("");
 const failed = ref(false);
 const account = ref<RepositoryAccountState | null>(null);
 const lifetime = new AbortController();
-const canSubmit = computed(() => !busy.value && email.value.trim().length > 0 && password.value.length > 0
+const savedMatches = computed(() => Boolean(account.value?.remembered && email.value.trim().toLowerCase() === savedEmail.value.toLowerCase()));
+const canSubmit = computed(() => !busy.value && email.value.trim().length > 0 && (password.value.length > 0 || mode.value === "login" && savedMatches.value)
   && (mode.value === "login" || (password.value.length >= 12 && password.value === confirmPassword.value && /^[A-Za-z0-9_]{3,32}$/.test(username.value.trim()))));
 watch(mode, () => { password.value = confirmPassword.value = ""; notice.value = ""; failed.value = false; });
 
-async function perform(action: "state" | "login" | "register" | "logout") {
+async function perform(action: "state" | "login" | "register" | "logout" | "forget") {
   busy.value = true; notice.value = ""; failed.value = false;
   try {
     const task = repositoryAccount(action, action === "login" || action === "register"
-      ? { email: email.value.trim(), username: username.value.trim(), password: password.value } : {}, lifetime.signal);
-    password.value = confirmPassword.value = "";
+      ? { email: email.value.trim(), username: username.value.trim(), password: password.value, remember: remember.value,
+        useRemembered: action === "login" && !password.value && savedMatches.value } : {}, lifetime.signal);
+    if (action === "login" || action === "register") password.value = confirmPassword.value = "";
     const result = await task;
     if (lifetime.signal.aborted) return;
     account.value = result;
+    remember.value = Boolean(result.remembered); savedEmail.value = result.rememberedEmail || "";
+    if (action === "state" || action === "logout") email.value = savedEmail.value;
     notice.value = result.message;
     failed.value = !result.success;
   } catch (error) {
@@ -78,8 +84,10 @@ onBeforeUnmount(() => { lifetime.abort(); password.value = confirmPassword.value
             <label for="repository-password">Password</label>
             <div class="repository-input">
               <LockKeyhole :size="16" aria-hidden="true" />
-              <input id="repository-password" v-model="password" type="password" placeholder="Your password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" :minlength="mode === 'register' ? 12 : 1" maxlength="128" required />
+              <input id="repository-password" v-model="password" type="password" :placeholder="mode === 'login' && savedMatches ? 'Saved password — enter to replace' : 'Your password'" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" :minlength="mode === 'register' ? 12 : 1" maxlength="128" :required="mode === 'register' || !savedMatches" />
             </div>
+            <label v-if="mode === 'login'" class="repository-remember"><input v-model="remember" type="checkbox" @change="!remember && account?.remembered && perform('forget')" />Remember me</label>
+            <p v-if="mode === 'login' && savedMatches" class="repository-username-note">Your saved password is available on this Windows account.</p>
             <template v-if="mode === 'register'">
               <label for="repository-confirm-password">Confirm password</label>
               <div class="repository-input">
@@ -152,4 +160,9 @@ onBeforeUnmount(() => { lifetime.abort(); password.value = confirmPassword.value
   .repository-heading { text-align: center; }
   .repository-heading h1 { margin-top: 6px; font-size: 23px; }
 }
+</style>
+
+<style scoped>
+.repository-auth label.repository-remember { display:flex; align-items:center; gap:8px; margin:12px 0 4px; font-size:12px; cursor:pointer; }
+.repository-remember input { width:15px; height:15px; margin:0; accent-color:var(--accent); }
 </style>

@@ -6,5 +6,5 @@ function change(value: boolean) { emit("update:modelValue", value); emit("change
 </script>
 
 <template>
-  <SquishSwitch :checked="modelValue" :aria-label="label" :disabled="disabled" @change="change" />
+  <SquishSwitch class="settings-toggle" :checked="modelValue" :aria-label="label" :disabled="disabled" @change="change" />
 </template>

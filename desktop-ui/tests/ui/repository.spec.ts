@@ -6,7 +6,8 @@ test.beforeEach(async ({ page }) => {
     const listeners: ((event: { data: unknown }) => void)[] = [];
     const signedOut = { success: true, authenticated: false, displayName: "", role: "", canSelfPublish: false, message: "", code: "" };
     const fixture = { id: 'draft-1', bot_id: 'bot-1', version: 1, title: 'Synthetic utility bot', description: 'A synthetic description for layout verification.', category: 'utility', license: 'CC-BY-4.0', author_name: 'FixtureAuthor', status: 'draft', review_note: '', sha256: 'a'.repeat(64), command_count: 1, warnings: [] as string[],own:false,vote_count:3,upvoted:false,contributor_id:'3036f739-b15d-47fd-bd30-8d88661a03ad',contributor_points:8 };
-    const host = { state: { ...signedOut }, hold: false, holdVote:false, holdValidation:false, invalidBot:false, paginate:false, failNext: false, failRepository: false, requests: [] as string[], calls: [] as any[], passwordReceived: false, drafts: [] as any[], queue: [{ ...fixture, id: 'pending-1', status: 'pending', own: false }], published: [{ ...fixture, id: 'approved-1', status: 'approved' }] };
+    const rememberedEmail=localStorage.getItem("test-repo-email")||"";
+    const host = { rememberedEmail, usedRemembered:false, state: { ...signedOut }, hold: false, holdVote:false, holdReport:false, holdValidation:false, invalidBot:false, paginate:false, paginateReports:false, reports:[] as any[], failNext: false, failRepository: false, requests: [] as string[], calls: [] as any[], passwordReceived: false, drafts: [] as any[], queue: [{ ...fixture, id: 'pending-1', status: 'pending', own: false }], published: [{ ...fixture, id: 'approved-1', status: 'approved' }] };
     (window as any).repositoryHost = host;
     const operations = new Map<string, unknown>();
     const snapshot = { version: "1.9.0", workspace: null as string | null, homeVisible: true, hideDeviceStats: true,
@@ -33,11 +34,18 @@ test.beforeEach(async ({ page }) => {
             reply = { ...signedOut, success: false, code: "UNAVAILABLE", message: "Could not connect to the repository. Check your connection and try again." };
             host.failNext = false;
           } else if (action === "login" || action === "register") {
-            host.passwordReceived = Boolean(request.params.password);
+            host.usedRemembered=Boolean(request.params.useRemembered&&host.rememberedEmail===request.params.email&&!request.params.password);
+            host.passwordReceived = Boolean(request.params.password)||host.usedRemembered;
+            if(action==="login") {
+              host.rememberedEmail=request.params.remember?request.params.email:"";
+              if(host.rememberedEmail)localStorage.setItem("test-repo-email",host.rememberedEmail);else localStorage.removeItem("test-repo-email");
+            }
             delete request.params.password;
             host.state = { ...signedOut, authenticated: true, displayName: "PreviewContributor", role: "contributor" };
             reply = { ...host.state };
-          } else if (action === "logout") { host.state = { ...signedOut }; reply = { ...signedOut }; }
+          } else if(action==="forget") { host.rememberedEmail=""; localStorage.removeItem("test-repo-email"); }
+          else if (action === "logout") { host.state = { ...signedOut }; reply = { ...signedOut }; }
+          Object.assign(reply,{remembered:Boolean(host.rememberedEmail),rememberedEmail:host.rememberedEmail});
           operations.set(id, reply); result = { operationId: id };
         }
         else if(request.method.startsWith('repository.')) {
@@ -45,6 +53,20 @@ test.beforeEach(async ({ page }) => {
           switch(request.method){
             case 'repository.catalog': result={success:true,data:{bots:request.params.cursor?[{...fixture,id:'page-2',title:'Second page bot',status:'approved'}]:host.published,page:0,hasMore:host.paginate&&!request.params.cursor,nextCursor:host.paginate&&!request.params.cursor?'cursor-2':null}};break;
             case 'repository.mine': result={success:true,data:{submissions:host.drafts,page:0,hasMore:false}};break;
+            case 'repository.bot.report':{
+              if(host.failRepository)break;
+              const item=host.published.find(row=>row.bot_id===request.params.id)!;
+              host.reports.push({id:'report-'+(++sequence),bot_id:item.bot_id,submission_id:request.params.submissionId,title:item.title,author_name:item.author_name,version:item.version,reporter_name:host.state.displayName,reason:request.params.reason,details:request.params.details,status:'open',resolution_note:'',resolver_name:null,resolved_at:null,created_at:new Date().toISOString(),content_available:true});
+              const id='report-op-'+(++sequence);operations.set(id,{success:true,data:{id:host.reports[host.reports.length-1].id,status:'open'}});result={operationId:id};break;
+            }
+            case 'repository.report.queue':{
+              const rows=host.reports.filter(row=>(!request.params.status||row.status===request.params.status)&&(!request.params.reason||row.reason===request.params.reason));
+              result={success:true,data:{reports:host.paginateReports?(request.params.cursor?rows.slice(1):rows.slice(0,1)):rows,hasMore:host.paginateReports&&!request.params.cursor&&rows.length>1,nextCursor:host.paginateReports&&!request.params.cursor&&rows.length>1?'report-cursor-2':null}};break;
+            }
+            case 'repository.report.resolve':{
+              if(host.failRepository)break;
+              Object.assign(host.reports.find(row=>row.id===request.params.id),{status:request.params.status,resolution_note:request.params.note,resolver_name:host.state.displayName,resolved_at:new Date().toISOString()});break;
+            }
             case 'repository.review.queue': result={success:true,data:{submissions:host.queue,page:0,hasMore:false}};break;
             case 'repository.file.choose':result={success:true,name:'synthetic.gbot',commands:1};break;
             case 'repository.submission.create':host.drafts=[{...fixture,...request.params,id:'draft-1',status:'draft'}];break;
@@ -70,7 +92,7 @@ test.beforeEach(async ({ page }) => {
         }
         if (request.method === "workspace.operation") result = request.params.operationId === "feed"
           ? { complete: true, result: { releases: [] } }
-          : { complete: !host.hold&&!(host.holdValidation&&request.params.operationId.startsWith('validate-'))&&!(host.holdVote&&request.params.operationId.startsWith('vote-')), result: host.hold ? undefined : operations.get(request.params.operationId) };
+          : { complete: !host.hold&&!(host.holdReport&&request.params.operationId.startsWith('report-op-'))&&!(host.holdValidation&&request.params.operationId.startsWith('validate-'))&&!(host.holdVote&&request.params.operationId.startsWith('vote-')), result: host.hold ? undefined : operations.get(request.params.operationId) };
         queueMicrotask(() => {
           listeners.forEach(listener => listener({ data: { protocol: "1.0", id: request.id, ok: true, result:structuredClone(result) } }));
           if (request.method.startsWith("navigation.") || request.method === "workspace.open")
@@ -155,7 +177,7 @@ for(const colorScheme of ['dark','light'] as const) {
     await page.getByLabel('Search bots',{exact:true}).fill('utility');await page.getByRole('button',{name:'Search',exact:true}).click();
     await page.getByLabel('Filter by category').selectOption('utility');
     expect(await page.evaluate(()=>(window as any).repositoryHost.calls.some((c:any)=>c.method==='repository.catalog'&&c.params.query==='utility'&&c.params.category==='utility'))).toBe(true);
-    await page.getByRole('button',{name:'Download',exact:true}).click();await expect(page.locator('.repo-notice')).toContainText('GBot saved');
+    await page.getByRole('button',{name:'Download',exact:true}).click();await expect(page.locator('.repo-notice')).toContainText('Saved to your local Bot folder');
     await page.screenshot({path:`../.tools/ui-validation-artifacts/repository-catalog-${colorScheme}.png`});
     expect(await page.locator('.repository-workspace').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
     await page.evaluate(()=>(window as any).repositoryHost.failRepository=true);
@@ -342,4 +364,91 @@ test('delete is restricted to drafts and withdrawn submissions and requires conf
   await withdrawn.getByRole('button',{name:'Delete',exact:true}).click();
   await expect(withdrawn).toHaveCount(0);
   await expect(page.locator('.repo-item')).toHaveCount(3);
+});
+
+for(const colorScheme of ['dark','light'] as const){
+  test(`published bot reporting preserves the catalog at 960×620 (${colorScheme})`,async({page})=>{
+    await page.emulateMedia({colorScheme});await openRepository(page);
+    await expect(page.getByRole('button',{name:'Reports',exact:true})).toHaveCount(0);
+    await page.getByRole('button',{name:'Report Synthetic utility bot',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Report a bot',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Send report',exact:true})).toBeDisabled();
+    await page.getByLabel('Report reason',{exact:true}).selectOption('unsafe');
+    await page.getByLabel('Report details',{exact:true}).fill('Synthetic description of unsafe behavior and reproduction steps.');
+    await page.screenshot({path:`../.tools/repository-reports-ui/repository-report-${colorScheme}.png`});
+    await page.evaluate(()=>(window as any).repositoryHost.failRepository=true);
+    await page.getByRole('button',{name:'Send report',exact:true}).click();
+    await expect(page.getByRole('alert')).toContainText('Repository unavailable');
+    await expect(page.getByLabel('Report details',{exact:true})).toHaveValue('Synthetic description of unsafe behavior and reproduction steps.');
+    await page.evaluate(()=>(window as any).repositoryHost.holdReport=true);
+    await page.getByRole('button',{name:'Send report',exact:true}).click();
+    await expect(page.getByRole('button',{name:'Sending report…',exact:true})).toBeDisabled();
+    await page.evaluate(()=>(window as any).repositoryHost.holdReport=false);
+    await expect(page.locator('.repo-notice')).toContainText('Report sent to the moderators');
+    await expect(page.getByRole('heading',{name:'Synthetic utility bot',exact:true})).toBeVisible();
+    expect(await page.evaluate(()=>{const h=(window as any).repositoryHost;return {published:h.published.length,votes:h.published[0].vote_count,reports:h.reports.length,request:h.calls.filter((c:any)=>c.method==='repository.bot.report').at(-1).params};})).toEqual({published:1,votes:3,reports:1,request:{id:'bot-1',submissionId:'approved-1',reason:'unsafe',details:'Synthetic description of unsafe behavior and reproduction steps.'}});
+  });
+}
+
+test('moderators inspect exact reported versions, resolve with notes and browse outcome history',async({page})=>{
+  await openRepository(page,'moderator');
+  await page.evaluate(()=>{const h=(window as any).repositoryHost;h.reports=['broken','unsafe'].map((reason,index)=>({id:'report-'+index,bot_id:'bot-1',submission_id:'approved-1',title:'Synthetic report '+index,author_name:'Synthetic author',version:1,reporter_name:'Synthetic reporter',reason,details:'Synthetic report details with steps to reproduce.',status:'open',resolution_note:'',resolver_name:null,resolved_at:null,created_at:new Date().toISOString(),content_available:true}));h.paginateReports=true;});
+  await page.getByRole('button',{name:'Reports',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Bot reports',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Next reports',exact:true}).click();
+  await expect(page.getByRole('heading',{name:/^Synthetic report 1/})).toBeVisible();
+  await page.getByRole('button',{name:'Previous reports',exact:true}).click();
+  await page.getByRole('button',{name:'Review report',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Resolve report',exact:true})).toBeDisabled();
+  await page.getByRole('button',{name:'Inspect reported GBot',exact:true}).click();
+  await page.getByRole('button',{name:'Commands 1',exact:true}).click();
+  await expect(page.locator('.command-sequence')).toContainText('Delay');
+  await page.getByLabel('Resolution note',{exact:true}).fill('Synthetic findings: fixed behavior confirmed.');
+  await page.screenshot({path:'../.tools/repository-reports-ui/repository-report-review.png'});
+  await page.evaluate(()=>(window as any).repositoryHost.failRepository=true);
+  await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('Repository unavailable');
+  await expect(page.getByLabel('Resolution note',{exact:true})).toHaveValue('Synthetic findings: fixed behavior confirmed.');
+  await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('Report resolved');
+  await page.getByLabel('Report status',{exact:true}).selectOption('resolved');
+  await page.getByRole('button',{name:'View report',exact:true}).click();
+  await expect(page.getByText('Synthetic findings: fixed behavior confirmed.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Resolve report',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Back to reports',exact:true}).click();
+  await page.getByLabel('Report status',{exact:true}).selectOption('open');
+  await page.getByLabel('Filter reports by reason',{exact:true}).selectOption('unsafe');
+  await page.getByRole('button',{name:'Review report',exact:true}).click();
+  await page.getByLabel('Resolution note',{exact:true}).fill('Synthetic inspection did not reproduce the reported issue.');
+  await page.getByRole('button',{name:'Dismiss report',exact:true}).click();
+  await expect(page.getByRole('status')).toContainText('Report dismissed');
+  expect(await page.evaluate(()=>(window as any).repositoryHost.published.length)).toBe(1);
+  expect(await page.evaluate(()=>(window as any).repositoryHost.calls.filter((c:any)=>c.method==='repository.submission.delete'||c.method==='repository.submission.withdraw').length)).toBe(0);
+});
+
+test("Remember me restores email and uses a native saved password until forgotten",async({page})=>{
+  await page.goto("/"); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.getByLabel("Email",{exact:true}).fill("synthetic@example.test");
+  await page.getByLabel("Password",{exact:true}).fill("Synthetic-pass-123");
+  await page.getByLabel("Remember me",{exact:true}).check();
+  const alignment=await page.locator(".repository-remember").evaluate(label=>{
+    const checkbox=label.querySelector("input")!.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(label.lastChild!);const text=range.getBoundingClientRect();
+    return Math.abs(checkbox.y+checkbox.height/2-text.y-text.height/2);
+  });
+  expect(alignment).toBeLessThanOrEqual(2);
+  await page.getByRole("button",{name:"Log in",exact:true}).last().click();
+  await expect(page.locator(".repository-account")).toBeVisible();
+  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await expect(page.getByLabel("Email",{exact:true})).toHaveValue("synthetic@example.test");
+  await expect(page.getByLabel("Password",{exact:true})).toHaveValue("");
+  await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder",/Saved password/);
+  await page.getByRole("button",{name:"Log in",exact:true}).last().click();
+  await expect(page.locator(".repository-account")).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).repositoryHost.usedRemembered)).toBe(true);
+  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.getByLabel("Remember me",{exact:true}).uncheck();
+  await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder","Your password");
+  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await expect(page.getByLabel("Email",{exact:true})).toHaveValue("");
 });

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 const html = fs.readFileSync(new URL('../../app/Resources/Ruffle/index.html', import.meta.url), 'utf8');
-function page(options, announcement) {
+function page(options, announcement, version = '0.7.1') {
   const dispatched = [], logged = [];
   let start, loaded;
   const api = { load: async config => { loaded = config; context.console.log(announcement); } };
@@ -21,7 +21,8 @@ function page(options, announcement) {
   vm.createContext(context);
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1]
     .replaceAll('__BASE_URL__', 'http://127.0.0.1/fixture/')
-    .replace('__RUFFLE_DIAGNOSTICS__', JSON.stringify(options)), context);
+    .replace('__RUFFLE_DIAGNOSTICS__', JSON.stringify(options))
+    .replace('__RUFFLE_VERSION__', JSON.stringify(version)), context);
   return { start, dispatched, logged, originalLog, context, get loaded() { return loaded; } };
 }
 
@@ -46,4 +47,15 @@ test('Automatic omits overrides and unrecognized console contents are never expo
   assert.equal(fixture.dispatched.some(event => event.name === 'rendererReady'), false);
   assert.equal(JSON.stringify(fixture.dispatched).includes('private-console-marker'), false);
   assert.equal(fixture.context.console.log, fixture.originalLog);
+});
+
+test('candidate observations require the exact selected pinned runtime version', async () => {
+  const announcement = '%cNew Ruffle instance created (Version: 0.8.0 | WebAssembly extensions: ON | Used renderer: wgpu-webgl)';
+  const candidate = page({}, announcement, '0.8.0');
+  await candidate.start();
+  const observation = candidate.dispatched.find(event => event.name === 'rendererReady');
+  assert.equal(JSON.parse(JSON.parse(observation.data)[0]).source, 'ruffle-0.8.0-startup');
+  const mismatch = page({}, announcement, '0.7.1');
+  await mismatch.start();
+  assert.equal(mismatch.dispatched.some(event => event.name === 'rendererReady'), false);
 });

@@ -15,7 +15,8 @@ using System.Threading.Tasks;
 namespace Grimoire.Utils
 {
     // Isolated native cookies: never share this session with Flash, Ruffle, or the WebView.
-    // Repository passwords/cookies/tokens are neither persisted nor included in UI results.
+    // This transport does not persist credentials, cookies or tokens. Opt-in login
+    // storage is handled separately by RepositoryLoginStore; secrets never enter UI results.
     public sealed class RepositoryAuthenticationService : IDisposable
     {
         public const string BackendUrl = "https://br-long-math-bik52dqu-api.compute.c-5.ap-southeast-1.aws.neon.tech/";
@@ -115,7 +116,7 @@ namespace Grimoire.Utils
             string route; JObject body = null; HttpMethod method = HttpMethod.Get;
             string identifier = parameters.Value<string>("id");
             Guid parsed;
-            if (action != "catalog" && action != "mine" && action != "reviews" && action != "create" && !(action == "profile" && string.IsNullOrEmpty(identifier))
+            if (action != "catalog" && action != "mine" && action != "reviews" && action != "reports" && action != "create" && !(action == "profile" && string.IsNullOrEmpty(identifier))
                 && !Guid.TryParse(identifier, out parsed)) return Failure("INVALID_INPUT", "Choose a valid repository item.");
             switch (action)
             {
@@ -157,6 +158,21 @@ namespace Grimoire.Utils
                 case "review":
                     route = "reviews/" + identifier; method = HttpMethod.Post;
                     body = new JObject { ["decision"] = parameters.Value<string>("decision"), ["note"] = parameters.Value<string>("note"), ["sha256"] = parameters.Value<string>("sha256") }; break;
+                case "report":
+                    string submission = parameters.Value<string>("submissionId"), reason = parameters.Value<string>("reason"), details = parameters.Value<string>("details") ?? "";
+                    if (!Guid.TryParse(submission, out parsed) || (reason != "broken" && reason != "unsafe" && reason != "other") || details.Trim().Length < 10 || details.Length > 2000) return Failure("INVALID_INPUT", "Choose a reason and describe the issue in 10 to 2000 characters.");
+                    route = "bots/" + identifier + "/reports"; method = HttpMethod.Post;
+                    body = new JObject { ["submissionId"] = submission, ["reason"] = reason, ["details"] = details.Trim() }; break;
+                case "reports":
+                    string reportCursor = parameters.Value<string>("cursor") ?? "", reportStatus = parameters.Value<string>("status") ?? "open", reportReason = parameters.Value<string>("reason") ?? "", reportQuery = parameters.Value<string>("query") ?? "";
+                    int reportLimit = parameters.Value<int?>("limit") ?? 24;
+                    if (reportCursor.Length > 256 || reportQuery.Length > 100 || reportLimit < 1 || reportLimit > 48 || (reportStatus != "" && reportStatus != "open" && reportStatus != "resolved" && reportStatus != "dismissed") || (reportReason != "" && reportReason != "broken" && reportReason != "unsafe" && reportReason != "other")) return Failure("INVALID_INPUT", "Invalid report filters.");
+                    route = "reports?cursor=" + Uri.EscapeDataString(reportCursor) + "&status=" + reportStatus + "&reason=" + reportReason + "&q=" + Uri.EscapeDataString(reportQuery) + "&limit=" + reportLimit; break;
+                case "resolveReport":
+                    string resolution = parameters.Value<string>("status"), resolutionNote = parameters.Value<string>("note") ?? "";
+                    if ((resolution != "resolved" && resolution != "dismissed") || resolutionNote.Trim().Length < 3 || resolutionNote.Length > 1000) return Failure("INVALID_INPUT", "Choose an outcome and provide a resolution note.");
+                    route = "reports/" + identifier + "/resolve"; method = HttpMethod.Post;
+                    body = new JObject { ["status"] = resolution, ["note"] = resolutionNote.Trim() }; break;
                 default: return Failure("INVALID_INPUT", "Unknown repository action.");
             }
             var response = await SendAsync(new Uri(new Uri(BackendUrl), "v1/repository/" + route), body, apiJwt, token, method).ConfigureAwait(false);

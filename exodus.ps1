@@ -24,18 +24,23 @@ $script:FlashRuntimeUrl = "https://github.com/darktohka/clean-flash-builds/relea
 $script:FlashArchiveHash = "19A8D1036110AF024DC877CA96A9184835C3E944FB14CA8D509662F00BF1BD31"
 $script:FlashOcxHash = "4E1CAA0B6805E5D4E4F737C4389B8E94E92CA49E7D7AEF17C3773A9D744DCC42"
 $script:FlashRuntimePath = Join-Path $script:RootDirectory "app\Runtime\Flash\Flash.ocx"
-$script:RuffleRuntimeUrl = "https://registry.npmjs.org/@ruffle-rs/ruffle/-/ruffle-0.7.1.tgz"
-$script:RuffleArchiveHash = "DC9E7407549A91ACCC41A14932B0B9D9A9D51A3742CE6F020888C8A76682B157"
+$script:RuffleCatalog = Get-Content -LiteralPath (Join-Path $script:RootDirectory 'app\Runtime\RufflePackages.json') -Raw | ConvertFrom-Json
+$ruffleMatches = @($script:RuffleCatalog.packages | Where-Object { $_.version -ceq $script:RuffleCatalog.defaultVersion })
+if ($script:RuffleCatalog.schemaVersion -ne 1 -or $ruffleMatches.Count -ne 1) { throw 'Invalid pinned Ruffle catalog selection.' }
+$script:RufflePackage = $ruffleMatches[0]
+if ($script:RufflePackage.version -cnotmatch '^\d+\.\d+\.\d+$' -or
+    $script:RufflePackage.url -cne "https://registry.npmjs.org/@ruffle-rs/ruffle/-/ruffle-$($script:RufflePackage.version).tgz" -or
+    $script:RufflePackage.archiveSha256 -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid pinned Ruffle archive identity.' }
+$script:RuffleRuntimeUrl = $script:RufflePackage.url
+$script:RuffleArchiveHash = $script:RufflePackage.archiveSha256
 $script:RuffleRuntimePath = Join-Path $script:RootDirectory "app\Runtime\Ruffle"
-$script:RuffleRuntimeFiles = [ordered]@{
-    "ruffle.js" = "26036A94567088DFB3DE88A759E8ED10A4CEA07B29500AF36F345EEF42420098"
-    "core.ruffle.16d61072ac7fdc4d5013.js" = "D27C6BDCE2A34AFB32E8DFA40970BC7E86CBCB912F92DB7EB3E1AC70E943BD82"
-    "core.ruffle.994eeef0a471a88cd0e3.js" = "D89E507EE60D550629E9229AA1E4DD4F9E75EC7DB271E0135CBC87DAB042EA51"
-    "172de42e6619eac8f371.wasm" = "1ED33B9B71A6B01B9AAFAFED660BE343FFEB2D246C5D79E6425A32BF93E38207"
-    "878d548199cddef07035.wasm" = "AF9B6A13A8F5E8D305BC3CE28A4EDF3F6242DF1183E8576AD4CA086E9F21EAEA"
-    "LICENSE_APACHE" = "62C7A1E35F56406896D7AA7CA52D0CC0D272AC022B5D2796E7D6905DB8A3636A"
-    "LICENSE_MIT" = "4DE9338A7879C68E911742A7D691F0797FF1EF8D8A6FB978B0C711E258FE959C"
+$script:RuffleRuntimeFiles = [ordered]@{}
+foreach ($file in $script:RufflePackage.files.PSObject.Properties) {
+    if ($file.Name -cnotmatch '^[A-Za-z0-9_.-]+$' -or $file.Name.Contains('..') -or $file.Value -cnotmatch '^[A-F0-9]{64}$') { throw 'Invalid pinned Ruffle member.' }
+    $script:RuffleRuntimeFiles[$file.Name] = $file.Value
 }
+if ($script:RuffleRuntimeFiles.Count -lt 4 -or -not $script:RuffleRuntimeFiles.Contains('ruffle.js') -or
+    -not $script:RuffleRuntimeFiles.Contains('LICENSE_MIT') -or -not $script:RuffleRuntimeFiles.Contains('LICENSE_APACHE')) { throw 'Incomplete pinned Ruffle package.' }
 $script:DesktopSwfPath = Join-Path $script:RootDirectory "game-client\grimoire-exodus.swf"
 $script:DesktopSwfHash = "0DF38CF1F58D1E234BEA38D0648C63018101F845D10BBC115ABDDAD0823341DA"
 $script:WixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
@@ -242,12 +247,12 @@ function Get-BundledRuffleRuntime {
         }
     }
     if ($runtimeReady) {
-        Write-Host "Ruffle runtime: verified official 0.7.1 package" -ForegroundColor DarkGray
+        Write-Host "Ruffle runtime: verified official $($script:RufflePackage.version) package" -ForegroundColor DarkGray
         return $script:RuffleRuntimePath
     }
 
     $cacheDirectory = Join-Path $script:RootDirectory ".tools\cache"
-    $archive = Join-Path $cacheDirectory "ruffle-0.7.1.tgz"
+    $archive = Join-Path $cacheDirectory "ruffle-$($script:RufflePackage.version).tgz"
     if (Test-Path -LiteralPath $archive) {
         try {
             Assert-FileHash $archive $script:RuffleArchiveHash "Ruffle runtime archive"
@@ -291,7 +296,7 @@ function Get-BundledRuffleRuntime {
         }
     }
 
-    Write-Host "Ruffle runtime ready: official 0.7.1 package" -ForegroundColor Green
+    Write-Host "Ruffle runtime ready: official $($script:RufflePackage.version) package" -ForegroundColor Green
     return $script:RuffleRuntimePath
 }
 

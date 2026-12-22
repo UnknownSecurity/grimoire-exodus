@@ -349,6 +349,7 @@
     <Compile Include="Grimoire.Clients\PerformanceCaptureController.cs" />
     <Compile Include="Grimoire.Utils\PerformanceCapture.cs" />
     <Compile Include="Grimoire.Clients\RuffleEngineAvailability.cs" />
+    <Compile Include="Grimoire.Clients\RuffleRuntimeCatalog.cs" />
     <Compile Include="Grimoire.Clients\RuffleDiagnosticOptions.cs" />
     <Compile Include="Grimoire.Clients\RuffleNotificationBatch.cs" />
     <Compile Include="Grimoire.Clients\RuffleInvocationQueue.cs" />
@@ -357,6 +358,7 @@
     <Compile Include="Grimoire.Clients\RuffleLocalHost.cs" />
     <Compile Include="Grimoire.Clients\RuffleAssetCache.cs" />
     <Compile Include="Grimoire.Clients\RuffleAssetStreaming.cs" />
+    <Compile Include="Grimoire.Clients\RuffleBackgroundPolicy.cs" />
     <Compile Include="Grimoire.Clients\RuffleServerMap.cs" />
     <Compile Include="Grimoire.Game.Data\ExtendedAvatar.cs" />
     <Compile Include="Grimoire.Game.Data\Bank.cs" />
@@ -441,6 +443,7 @@
     <Compile Include="Grimoire.Utils\AppPaths.cs" />
     <Compile Include="Grimoire.Utils\HomeContentService.cs" />
     <Compile Include="Grimoire.Utils\RepositoryAuthenticationService.cs" />
+    <Compile Include="Grimoire.Utils\RepositoryLoginStore.cs" />
     <Compile Include="Grimoire.Utils\AppPreferences.cs" />
     <Compile Include="Grimoire.Utils\AtomicFile.cs" />
     <Compile Include="Grimoire.Utils\BoundedTextBuffer.cs" />
@@ -539,6 +542,10 @@
     <Compile Include="Grimoire.UI\Root.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Grimoire.Utils\LegionnaireSettings.cs" />
+    <Compile Include="Grimoire.UI\LegionnaireCharacterPreview.cs" />
+    <Compile Include="Grimoire.UI\Root.Accounts.cs" />
+    <Compile Include="Grimoire.UI\Root.Legionnaire.cs" />
     <Compile Include="Grimoire.UI\Root.MultiClient.cs">
       <DependentUpon>Root.cs</DependentUpon>
     </Compile>
@@ -584,6 +591,9 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Runtime\RufflePackages.json">
+      <LogicalName>Grimoire.RufflePackages.json</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="Grimoire.UI\CommandNode.resx">
       <DependentUpon>CommandNode.cs</DependentUpon>
     </EmbeddedResource>
@@ -715,6 +725,11 @@
       <Name>Grimoire.PluginRuntime</Name>
     </ProjectReference>
     <Compile Include="Grimoire.Tools.Plugins\PluginStudio.cs" />
+    <Compile Include="Grimoire.Tools.Plugins\PluginStorage.cs" />
+    <Compile Include="Grimoire.Tools.Plugins\PluginExamples.cs" />
+    <EmbeddedResource Include="..\examples\plugins\BotRunMonitor.cs">
+      <LogicalName>Grimoire.PluginExamples.BotRunMonitor.cs</LogicalName>
+    </EmbeddedResource>
     <Compile Include="Grimoire.UI\Root.Workbench.cs" />
     <Compile Include="Grimoire.UI\Root.Repository.cs" />
     <Content Include="Resources\ThirdParty\Monaco.LICENSE.txt">

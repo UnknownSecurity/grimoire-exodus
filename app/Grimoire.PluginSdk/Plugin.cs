@@ -58,6 +58,8 @@ namespace Grimoire.PluginSdk
 
     public sealed class BotSnapshot
     {
+        public DateTimeOffset ObservedAtUtc { get; set; }
+        public bool IsReady { get; set; }
         public Guid? SessionId { get; set; }
         public string Name { get; set; }
         public bool IsRunning { get; set; }

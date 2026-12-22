@@ -29,7 +29,8 @@ namespace Grimoire.Utils
         ShellOutstandingUtf16Chars, ShellSchedulingYields, ShellStateCoalesced,
         AssetStreamBufferBytes, AssetFirstByteMs, AssetPartialResponseBytes,
         AssetCacheHits, AssetCacheMisses, AssetCacheBypasses, AssetCacheSavedBytes, AssetCacheStores,
-        AssetCacheExpired, AssetCacheEvictions, AssetCacheAdmissionRejected, AssetCacheRetainedBytes, Count
+        AssetCacheExpired, AssetCacheEvictions, AssetCacheAdmissionRejected, AssetCacheRetainedBytes,
+        ForegroundCallbackTurns, BackgroundCallbackTurns, CallbackSchedulingYields, Count
     }
 
     public struct PerformanceStamp

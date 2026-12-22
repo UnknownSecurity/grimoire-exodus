@@ -33,6 +33,9 @@ if ([string]::IsNullOrWhiteSpace($compiler)) {
     throw "A Visual Studio Roslyn compiler is required for the Modern Ruffle responsiveness test."
 }
 $testSource = Join-Path $PSScriptRoot "ModernRuffleUiResponsivenessSmoke.cs"
+$backgroundSource = Join-Path $PSScriptRoot "RuffleBackgroundSmoke.cs"
+& (Join-Path $rootDirectory 'game-client\Build-DesktopSwf.ps1') -EntryPoint tests/fixtures/RuffleBackgroundFixture.as -OutputPath (Join-Path $outputDirectory 'ruffle-background-fixture.swf')
+Copy-Item -LiteralPath (Join-Path $rootDirectory 'desktop-ui\src\styles.css') -Destination (Join-Path $outputDirectory 'ruffle-background-fixture.css')
 $hostSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernShellHost.cs"
 $tooltipSource = Join-Path $rootDirectory "app\Grimoire.UI.Modern\ModernTooltipPresenter.cs"
 $performanceSource = Join-Path $rootDirectory "app\Grimoire.Utils\PerformanceCapture.cs"
@@ -72,7 +75,7 @@ try {
         /reference:System.Drawing.dll `
         /reference:System.Windows.Forms.dll `
         "/out:$smokeExecutable" `
-        $testSource $hostSource $tooltipSource $performanceSource $notificationSource $protocolSource $applicationSource $frameSource
+        $testSource $backgroundSource $hostSource $tooltipSource $performanceSource $notificationSource $protocolSource $applicationSource $frameSource
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the Modern Ruffle responsiveness smoke test failed with exit code $LASTEXITCODE."
     }

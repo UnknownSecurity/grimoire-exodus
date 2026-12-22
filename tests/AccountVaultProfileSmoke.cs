@@ -58,6 +58,22 @@ internal static class AccountVaultProfileSmoke
             Require(!vaultJson.Contains("not-a-real-password"), "The clear-text password leaked into the vault.");
             Require(!vaultJson.Contains(root), "A machine-specific visual path leaked into the vault.");
 
+            var edited = AccountVault.UpdateAccount(saved.Id, "Corrected", saved.Username, "");
+            Require(edited.Id == saved.Id && edited.Label == "Corrected" && edited.HasPortrait, "Editing lost the account reference or visual.");
+            Require(AccountVault.GetCredentials(saved.Id).Password == "not-a-real-password", "Blank edit replaced the password.");
+            AccountVault.UpdateAccount(saved.Id, "Corrected", saved.Username, "replacement-test-password");
+            Require(AccountVault.GetCredentials(saved.Id).Password == "replacement-test-password", "Corrected password was not saved.");
+            var other = AccountVault.SaveAccount("Other", "OtherSyntheticCharacter", "synthetic-password");
+            bool duplicateRejected = false;
+            try { AccountVault.UpdateAccount(saved.Id, "Corrected", other.Username.ToUpperInvariant(), ""); }
+            catch (ArgumentException) { duplicateRejected = true; }
+            Require(duplicateRejected, "Edit accepted another saved account's username.");
+            edited = AccountVault.UpdateAccount(saved.Id, "Corrected", "CorrectedSyntheticCharacter", "");
+            Require(edited.Id == saved.Id && edited.CharacterName == null && !edited.HasPortrait, "Username correction retained the wrong character preview.");
+            Require(!File.ReadAllText(Path.Combine(root, "account-vault.json")).Contains("replacement-test-password"), "Edited password was stored as plaintext.");
+            Require(!Newtonsoft.Json.JsonConvert.SerializeObject(AccountVault.GetAccounts()).Contains("password"), "Account summaries exposed a password field.");
+            AccountVault.RemoveAccount(other.Id);
+
             bool invalidRejected = false;
             try
             {

@@ -11,6 +11,12 @@ export interface ContributorProfile {
   publicationPoints:number;upvotePoints:number;
 }
 export interface UpvoteResult {voteCount:number;upvoted:boolean;contributorId:string;contributorPoints:number}
+export interface RepositoryReport {
+  id:string;bot_id:string|null;submission_id:string|null;title:string;author_name:string;version:number;
+  reporter_name:string;reason:'broken'|'unsafe'|'other';details:string;status:'open'|'resolved'|'dismissed';
+  resolution_note:string;resolver_name:string|null;resolved_at:string|null;created_at:string;content_available:boolean;
+}
+export interface ReportPage {reports:RepositoryReport[];hasMore:boolean;nextCursor:string|null}
 export interface RepositoryPage { bots?: RepositoryItem[]; submissions?: RepositoryItem[]; page: number; hasMore: boolean; nextCursor?: string|null; pageSize?: number }
 interface Response<T> { success: boolean; data?: T; message?: string; code?: string; cancelled?: boolean; saved?: boolean; name?: string; commands?: number }
 export async function repositoryRequest<T>(action: string, parameters: Record<string, unknown> = {}, signal?: AbortSignal): Promise<Response<T>> {

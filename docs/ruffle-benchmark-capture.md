@@ -156,6 +156,21 @@ alongside frame cadence; the two observations measure different costs.
 P1.5 records shell admission rejection, expiry, abandoned work, retained
 characters, scheduling yields and coalesced publications. Its shell queue peak
 includes the active action; see [shared-shell scheduling](ruffle-shared-shell-scheduling.md).
+P2.2 adds the callback scheduling mode/turn limits and foreground/background turn
+and yield aggregates. Keep client activity, effective caps and window/workspace
+state controlled; see the [background policy guide](ruffle-background-policy.md).
+
+P2.3 records runtime version, source commit and archive pin, and checks renderer
+announcements against the selected version. The separate
+[runtime comparison guide](ruffle-runtime-comparison.md) covers pinned candidate
+outputs and synthetic animation reports; those reports are not normal gameplay
+captures and use their own schema/comparer. The default runtime remains 0.7.1.
+
+P3 adds test-only [animation-fixture stack and timeline profiling](ruffle-bottleneck-profile.md).
+It separates Ruffle Rust arena collection from browser V8 and native CLR GC;
+the existing host `gc0/gc1/gc2` fields count CLR collections only. Diagnostic
+ablations and profiled runs are excluded from the P2 equivalent-scene comparer.
+
 P2.1 adds asset transport/cache mode, first-body-byte timing and cache/partial-byte
 aggregates. Use the same build with and without `--ruffle-public-asset-cache`;
 the [streaming/cache guide](ruffle-asset-streaming.md) explains eligibility,

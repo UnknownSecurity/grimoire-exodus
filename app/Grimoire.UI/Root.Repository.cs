@@ -1,5 +1,6 @@
 using Grimoire.Botting;
 using Grimoire.Utils;
+using Grimoire.UI.Modern;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
@@ -15,21 +16,58 @@ namespace Grimoire.UI
     public partial class Root
     {
         private readonly RepositoryAuthenticationService repositoryAuthentication = new RepositoryAuthenticationService();
+        private readonly RepositoryLoginStore repositoryLogin = new RepositoryLoginStore(AppPaths.RepositoryLoginFile);
         private string repositoryUploadText;
+
+        private JObject RepositoryLoginMetadata(JObject state)
+        {
+            var saved = repositoryLogin.Load();
+            state["remembered"] = saved != null;
+            state["rememberedEmail"] = saved?.Email ?? string.Empty;
+            return state;
+        }
 
         private JToken InvokeRepository(string method, JObject parameters)
         {
             switch (method)
             {
-                case "repository.auth.state": return BeginWorkbenchOperation(async () => await repositoryAuthentication.StateAsync());
+                case "repository.auth.state": return BeginWorkbenchOperation(async () => RepositoryLoginMetadata(await repositoryAuthentication.StateAsync()));
+                case "repository.auth.forget":
+                    return BeginWorkbenchOperation(async () =>
+                    {
+                        try { repositoryLogin.Forget(); }
+                        catch { throw new ModernUiActionException("REPOSITORY_FORGET_FAILED", "The saved repository login could not be removed. Check application data access and try again."); }
+                        return RepositoryLoginMetadata(await repositoryAuthentication.StateAsync());
+                    });
                 case "repository.auth.login": case "repository.auth.register":
                     string email = parameters.Value<string>("email"), password = parameters.Value<string>("password"), username = parameters.Value<string>("username");
                     parameters.Remove("password");
-                    return BeginWorkbenchOperation(async () => method == "repository.auth.register"
-                        ? await repositoryAuthentication.RegisterAsync(email, password, username) : await repositoryAuthentication.LoginAsync(email, password));
+                    bool remember = parameters.Value<bool?>("remember") == true;
+                    if (method == "repository.auth.login" && parameters.Value<bool?>("useRemembered") == true && string.IsNullOrEmpty(password))
+                    {
+                        var saved = repositoryLogin.Load();
+                        if (saved == null || !string.Equals(saved.Email, email?.Trim(), StringComparison.OrdinalIgnoreCase))
+                            throw new ModernUiActionException("REPOSITORY_LOGIN_REQUIRED", "Enter your repository password again.");
+                        password = saved.Password;
+                    }
+                    return BeginWorkbenchOperation(async () =>
+                    {
+                        try
+                        {
+                            var result = method == "repository.auth.register" ? await repositoryAuthentication.RegisterAsync(email, password, username)
+                                : await repositoryAuthentication.LoginAsync(email, password);
+                            if (method == "repository.auth.login" && result.Value<bool?>("authenticated") == true)
+                            {
+                                try { if (remember) repositoryLogin.Save(email, password); else repositoryLogin.Forget(); }
+                                catch { result["message"] = "Signed in, but Remember me could not be saved. Try again after checking application data access."; }
+                            }
+                            return RepositoryLoginMetadata(result);
+                        }
+                        finally { password = null; }
+                    });
                 case "repository.auth.logout":
                     repositoryUploadText = null;
-                    return BeginWorkbenchOperation(async () => await repositoryAuthentication.LogoutAsync());
+                    return BeginWorkbenchOperation(async () => RepositoryLoginMetadata(await repositoryAuthentication.LogoutAsync()));
                 case "repository.file.choose": return ChooseRepositoryFile();
                 case "repository.catalog": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("catalog", parameters));
                 case "repository.mine": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("mine", parameters));
@@ -38,6 +76,9 @@ namespace Grimoire.UI
                 case "repository.bot.unvote": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("unvote", parameters));
                 case "repository.review.queue": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("reviews", parameters));
                 case "repository.review.decide": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("review", parameters));
+                case "repository.bot.report": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("report", parameters));
+                case "repository.report.queue": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("reports", parameters));
+                case "repository.report.resolve": return BeginWorkbenchOperation(async () => await repositoryAuthentication.RepositoryAsync("resolveReport", parameters));
                 case "repository.submission.create":
                     string content = repositoryUploadText;
                     return BeginWorkbenchOperation(async () =>
@@ -156,31 +197,47 @@ namespace Grimoire.UI
 
         private JToken SaveRepositoryBot(JObject parameters)
         {
-            string title = parameters.Value<string>("title") ?? "community-bot";
-            string fileName = new string(title.Where(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' || ch == ' ').Take(80).ToArray()).Trim();
-            using (var picker = new SaveFileDialog { Filter = "Grimoire bot|*.gbot", DefaultExt = "gbot", AddExtension = true, OverwritePrompt = true,
-                FileName = (string.IsNullOrEmpty(fileName) ? "community-bot" : fileName) + ".gbot" })
+            return BeginWorkbenchOperation(async () =>
             {
-                if (picker.ShowDialog(this) != DialogResult.OK) return new JObject { ["success"] = true, ["cancelled"] = true };
-                string destination = picker.FileName;
-                return BeginWorkbenchOperation(async () =>
+                var result = await repositoryAuthentication.RepositoryAsync("download", parameters);
+                if (!result.Value<bool>("success")) return result;
+                await Task.Run(() => WriteRepositoryBot(AppPaths.BotsDirectory, parameters.Value<string>("title"), parameters.Value<string>("id"),
+                    result["data"]?.Value<string>("content"), result["data"]?.Value<string>("sha256")));
+                if (!IsDisposed && IsHandleCreated) try { BeginInvoke((Action)RefreshQuickBots); } catch (InvalidOperationException) { }
+                return new JObject { ["success"] = true, ["saved"] = true, ["message"] = "Saved to your local Bot folder. Open Quick Load to use it." };
+            });
+        }
+
+        private static string WriteRepositoryBot(string directory, string title, string id, string text, string expected)
+        {
+            Guid identity;
+            if (!Guid.TryParse(id, out identity)) throw new InvalidOperationException("Choose a valid repository bot.");
+            ValidateRepositoryGbot(text);
+            using (var hash = SHA256.Create())
+                if (BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant() != expected)
+                    throw new InvalidOperationException("The downloaded GBot failed its integrity check.");
+            string name = new string((title ?? "bot").Where(ch => char.IsLetterOrDigit(ch) || ch == '-' || ch == '_' || ch == ' ').Take(60).ToArray()).Trim();
+            string stem = "Repository-" + (string.IsNullOrEmpty(name) ? "bot" : name) + "-" + identity.ToString("N").Substring(0, 8);
+            string root = Path.GetFullPath(directory);
+            string temporary = Path.Combine(root, ".repository-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                Directory.CreateDirectory(root);
+                AtomicFile.WriteAllText(temporary, text);
+                for (int attempt = 0; attempt < 100; attempt++)
                 {
-                    var result = await repositoryAuthentication.RepositoryAsync("download", parameters);
-                    if (!result.Value<bool>("success")) return result;
-                    string text = result["data"]?.Value<string>("content"), expected = result["data"]?.Value<string>("sha256");
-                    await Task.Run(() =>
-                    {
-                        ValidateRepositoryGbot(text);
-                        using (var hash = SHA256.Create())
-                        {
-                            string digest = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
-                            if (digest != expected) throw new InvalidOperationException("The downloaded GBot failed its integrity check.");
-                        }
-                        try { AtomicFile.WriteAllText(destination, text); }
-                        catch (Exception) { throw new InvalidOperationException("The GBot could not be saved to the selected destination."); }
-                    });
-                    return new JObject { ["success"] = true, ["saved"] = true };
-                });
+                    string destination = Path.Combine(root, stem + (attempt == 0 ? "" : "-" + attempt) + ".gbot");
+                    try { File.Move(temporary, destination); return destination; }
+                    catch (IOException) when (File.Exists(destination)) { } // Existing user files always win.
+                }
+                throw new IOException();
+            }
+            catch (Exception) { throw new InvalidOperationException("The GBot could not be saved to your local Bot folder."); }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
     }

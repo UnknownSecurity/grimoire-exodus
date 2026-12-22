@@ -6,6 +6,7 @@ export interface ClientSnapshot {
   state: string;
   engine: string;
   isActive: boolean;
+  supportControlled?: boolean;
   isLoggedIn: boolean;
   loadProgress: number;
   ping: number | null;
@@ -53,7 +54,16 @@ export interface UpdateSnapshot {
   installing: boolean;
 }
 
+export interface LegionnaireSnapshot {
+  enabled: boolean; supportType: string; roomId: number; master: string | null;
+  canSummon: boolean; hasCharacters: boolean;
+  slots: { index: number; accountId: string | null; enabled: boolean; status: string; previewStatus?: string }[];
+}
+
 export interface AppSnapshot {
+  legionnaire?: LegionnaireSnapshot;
+  accountsRuntime?: { sessionId: string; accountId: string | null; username: string; loggedIn: boolean; active: boolean; support: boolean; master: boolean; state: string; server?: string | null; map?: string | null; room?: string | null; restarting?: boolean; restartFailed?: boolean }[];
+  accountPreviews?: Record<string, string>;
   nativeTooltips?: boolean;
   workspace?: string | null;
   version: string;

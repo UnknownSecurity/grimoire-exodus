@@ -124,6 +124,30 @@ namespace Grimoire.Tools
             }
         }
 
+        public static AccountSummary UpdateAccount(string id, string label, string username, string password)
+        {
+            label = (label ?? string.Empty).Trim(); username = (username ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(username) || username.Length > 100
+                || label.Length > 60 || (password?.Length ?? 0) > 256)
+                throw new ArgumentException("Enter valid account fields within their limits.");
+            lock (SyncRoot)
+            {
+                var vault = LoadVault();
+                var account = vault.Accounts.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+                if (account == null) throw new ArgumentException("The saved account is unavailable.");
+                if (vault.Accounts.Any(item => item.Id != account.Id && string.Equals(item.Username, username, StringComparison.OrdinalIgnoreCase)))
+                    throw new ArgumentException("That username already belongs to a saved account.");
+                bool changedIdentity = !string.Equals(account.Username, username, StringComparison.OrdinalIgnoreCase);
+                account.Label = string.IsNullOrWhiteSpace(label) ? username : label;
+                account.Username = username;
+                if (!string.IsNullOrEmpty(password)) account.ProtectedPassword = Protect(password);
+                if (changedIdentity) { account.CharacterName = null; account.CharacterClass = null; account.CharacterLevel = null; }
+                SaveVault(vault);
+                if (changedIdentity) DeletePortrait(account.Id);
+                return CreateSummary(account);
+            }
+        }
+
         public static bool UpdateCharacterProfile(
             string id,
             string username,

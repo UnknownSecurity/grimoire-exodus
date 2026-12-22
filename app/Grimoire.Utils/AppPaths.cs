@@ -21,6 +21,9 @@ namespace Grimoire.Utils
 
         public static string ConfigFile => GetUserFile("config.cfg");
 
+        public static string LegionnaireSettingsFile => Path.Combine(DataDirectory, "legionnaire.json");
+        public static string RepositoryLoginFile => Path.Combine(DataDirectory, "repository-login.json");
+
         public static string HotkeysFile => GetUserFile("hotkeys.json");
 
         /// <summary>

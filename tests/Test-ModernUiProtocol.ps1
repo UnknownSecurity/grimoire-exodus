@@ -56,6 +56,9 @@ $rootShellText = Get-Content -LiteralPath $rootShellSource -Raw
 $rootText = Get-Content -LiteralPath $rootSource -Raw
 $legacyHomeText = Get-Content -LiteralPath $legacyHomeSource -Raw
 $shellHostText = Get-Content -LiteralPath $shellHostSource -Raw
+if ($shellHostText -notmatch 'settings\.IsPasswordAutosaveEnabled\s*=\s*false' -or $shellHostText -notmatch 'settings\.IsGeneralAutofillEnabled\s*=\s*false') {
+    throw "Repository persistence must use opt-in native storage rather than browser password autosave or autofill."
+}
 $protocolText = Get-Content -LiteralPath $protocolSource -Raw
 $rootMultiClientText = Get-Content -LiteralPath $rootMultiClientSource -Raw
 $ruffleBridgeText = Get-Content -LiteralPath $ruffleBridgeSource -Raw
@@ -170,7 +173,7 @@ if (($shellText -notmatch 'class="stats-toggle"') -or ($shellText -notmatch "'st
     throw "The modern status bar must provide an arrow toggle for the operations cards."
 }
 if (($shellText -notmatch 'class="bank-quick"') -or
-    ($shellText -notmatch '<Archive\s+:size="16"') -or
+    ($shellText -notmatch '<Banknote\s+:size="16"') -or
     ($shellText -notmatch '@click="openTool\(''bank''\)"') -or
     ($shellStylesText -notmatch '\.statusbar \.stats-toggle,[\s\S]{0,100}\.statusbar \.bank-quick[\s\S]{0,180}border-color:\s*transparent')) {
     throw "The modern status bar must expose borderless Bank and status-card icon actions."
@@ -251,6 +254,15 @@ if (($shellText -notmatch 'document\.addEventListener\("scroll", revealScrollbar
     throw "Modern scrollbars must stay hidden until their surface is hovered or actively scrolling."
 }
 
+$accountsSource = Join-Path $rootDirectory "desktop-ui\src\components\Accounts.vue"
+$accountsText = Get-Content -LiteralPath $accountsSource -Raw
+if ($shellText -match 'class="home-panel account-locker"' -or $shellText -match 'id:\s*"legionnaire",\s*label:') {
+    throw "Modern accounts must live under Home rather than News or top-level Legionnaire."
+}
+if ($accountsText -notmatch 'accounts\.previews' -or $accountsText -notmatch "action\('use'" -or $accountsText -notmatch 'action\(["'']support["'']') {
+    throw "Accounts must expose use, support and previews for saved characters."
+}
+
 $requiredHomeActions = @(
     "home.getState", "home.accounts.save", "home.accounts.remove", "home.accounts.open",
     "home.botFolder", "home.doctor.begin", "home.doctor.status", "home.doctor.copy",
@@ -260,7 +272,8 @@ foreach ($action in $requiredHomeActions) {
     if ($rootShellText -notmatch ('case\s+"' + [regex]::Escape($action) + '"')) {
         throw "The native modern Home adapter is missing the '$action' action."
     }
-    if ($shellText -notmatch ('["'']' + [regex]::Escape($action) + '["'']')) {
+    # Credential editing moved to Home > Accounts; retain native legacy aliases.
+    if (-not $action.StartsWith("home.accounts.") -and $shellText -notmatch ('["'']' + [regex]::Escape($action) + '["'']')) {
         throw "The Vue modern Home surface is missing the '$action' action."
     }
 }

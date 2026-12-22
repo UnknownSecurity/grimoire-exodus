@@ -42,7 +42,7 @@ namespace Grimoire.UI
                     return BeginWorkbenchOperation(async () => new JObject { ["diagnostics"] = JArray.FromObject(await Studio.CheckAsync(parameters.Value<string>("name"), parameters.Value<string>("source"))) });
                 case "workspace.open":
                     string workspace = parameters.Value<string>("workspace");
-                    if (workspace != "plugins" && workspace != "settings" && workspace != "repository") throw new ArgumentException("Unknown workspace.");
+                    if (workspace != "plugins" && workspace != "settings" && workspace != "repository" && workspace != "legionnaire" && workspace != "accounts") throw new ArgumentException("Unknown workspace.");
                     modernWorkspace = workspace;
                     // Hide native/windowed game surfaces without disposing or disconnecting them.
                     ShowHome();
@@ -52,6 +52,8 @@ namespace Grimoire.UI
                     KeyboardHook.Instance.SuppressHotkeyEvents = studioHotkeysSuppressed;
                     return Accepted();
                 case "plugins.project":
+                    string example = parameters.Value<string>("example");
+                    if (example != null) return new JObject { ["name"] = "BotRunMonitor", ["source"] = PluginExamples.Read(example) };
                     return ReadPluginProject(parameters.Value<string>("name") ?? "MyPlugin");
                 case "plugins.save":
                     string name = PluginCompiler.ValidateName(parameters.Value<string>("name"));

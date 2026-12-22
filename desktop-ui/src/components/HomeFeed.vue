@@ -6,7 +6,7 @@ import { contentOperation, dayKey, localDay, occursOn, type CalendarEvent } from
 import { renderReleaseMarkdown } from "../releaseMarkdown";
 import StatusMark from "./vue-bits/StatusMark.vue";
 
-const props = defineProps<{ kind: "releases" | "calendar" }>();
+const props = defineProps<{ kind: "releases" | "calendar"; currentVersion?: string }>();
 interface Release { id: string; tag: string; name: string; body: string; publishedAt: string; prerelease: boolean; url: string }
 const releases = ref<Release[]>([]), events = ref<CalendarEvent[]>([]);
 const loading = ref(false), error = ref(""), source = ref(""), fetchedAt = ref(""), hasMore = ref(false);
@@ -31,7 +31,12 @@ async function open(url: string) {
   catch (failure) { error.value = failure instanceof Error ? failure.message : "Could not open the source."; }
 }
 const renderedReleases = computed(() => releases.value.map(item => ({ ...item, html: renderReleaseMarkdown(item.body) })));
-const filteredReleases = computed(() => renderedReleases.value.filter(item =>
+const filteredReleases = computed(() => props.currentVersion !== undefined ? (() => {
+  const version = props.currentVersion.replace(/^v/i, "");
+  const current = renderedReleases.value.find(item => item.tag.replace(/^v/i, "") === version)
+    ?? renderedReleases.value.find(item => !item.prerelease) ?? renderedReleases.value[0];
+  return current ? [current] : [];
+})() : renderedReleases.value.filter(item =>
   (filter.value === "All" || (filter.value === "Pre-release") === item.prerelease)
   && `${item.name} ${item.tag} ${item.body}`.toLowerCase().includes(search.value.toLowerCase())));
 const filteredEvents = computed(() => events.value.filter(item => (filter.value === "All" || item.kind === filter.value)
@@ -74,12 +79,12 @@ onBeforeUnmount(() => { ++generation; });
 </script>
 
 <template>
-  <section class="home-feed" :aria-label="kind === 'releases' ? 'Releases' : 'Official calendar'">
+  <section class="home-feed" :class="{ 'news-release': currentVersion !== undefined }" :aria-label="currentVersion !== undefined ? 'Release Notes' : kind === 'releases' ? 'Releases' : 'Official calendar'">
     <header class="feed-heading">
-      <div><span class="eyebrow">{{ kind === 'releases' ? 'Grimoire Exodus' : 'Artix Entertainment' }}</span><h1>{{ kind === 'releases' ? 'Releases' : 'Calendar' }}</h1><p>{{ kind === 'releases' ? 'Published versions and their complete release descriptions.' : 'Official boosts, events and releases across Artix games. Dates follow the source calendar; schedules may change.' }}</p></div>
+      <div><span class="eyebrow">{{ kind === 'releases' ? 'Grimoire Exodus' : 'Artix Entertainment' }}</span><component :is="currentVersion !== undefined ? 'h2' : 'h1'">{{ currentVersion !== undefined ? 'Release Notes' : kind === 'releases' ? 'Releases' : 'Calendar' }}</component><p>{{ currentVersion !== undefined ? 'Notes for this version, or the latest published release when unavailable.' : kind === 'releases' ? 'Published versions and their complete release descriptions.' : 'Official boosts, events and releases across Artix games. Dates follow the source calendar; schedules may change.' }}</p></div>
       <button class="compact-button" :disabled="loading" @click="load"><RefreshCw :size="14" :class="{ spinning: loading }" />Refresh</button>
     </header>
-    <div class="feed-controls">
+    <div v-if="currentVersion === undefined" class="feed-controls">
       <input v-model="search" :aria-label="`Search ${kind}`" placeholder="Search…" />
       <select v-model="filter" aria-label="Filter feed"><option v-for="option in kind === 'releases' ? ['All', 'Stable', 'Pre-release'] : ['All', 'Boost', 'Event', 'Release']" :key="option">{{ option }}</option></select>
       <button class="feed-source" @click="open(source)">{{ kind === 'releases' ? 'GitHub releases' : 'Official calendar' }}<ArrowUpRight :size="14" /></button>
@@ -93,7 +98,7 @@ onBeforeUnmount(() => { ++generation; });
         <div class="release-description" @click="openDescriptionLink($event, release.url)" v-html="release.html"></div>
       </article>
       <p v-if="!loading && !error && !filteredReleases.length" class="feed-message">No releases match this view.</p>
-      <p v-if="hasMore" class="feed-message">Showing up to 1,000 published releases. Older entries are available on GitHub.</p>
+      <p v-if="hasMore && currentVersion === undefined" class="feed-message">Showing up to 1,000 published releases. Older entries are available on GitHub.</p>
     </template>
     <template v-else>
       <section class="calendar-month" aria-label="Month view">
@@ -108,3 +113,9 @@ onBeforeUnmount(() => { ++generation; });
     </template>
   </section>
 </template>
+
+<style scoped>
+.news-release { padding:16px; border:1px solid var(--border); border-radius:10px; background:var(--surface-1); }
+.news-release .feed-heading h2 { margin:4px 0; font-size:18px; }
+.news-release .release-description { max-height:260px; overflow:auto; }
+</style>

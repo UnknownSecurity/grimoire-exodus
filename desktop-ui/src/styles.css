@@ -77,10 +77,11 @@ button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 
 .window-controls .window-close:hover { color: white; background: #c42b3a; }
 .chrome-toasts { position: absolute; top: 7px; left: 50%; z-index: 60; display: grid; width: min(380px, 38vw); pointer-events: none; transform: translateX(-50%); }
 
-.ruffle-frame-stack { position: fixed; z-index: 10; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; border: 1px solid #4b3a61; border-radius: 10px; background: #050607; transition: opacity var(--motion-fast) ease; }
-.ruffle-frame-stack.visible { opacity: 1; visibility: visible; pointer-events: auto; }
-.ruffle-frame-stack iframe { position: absolute; inset: 0; display: none; width: 100%; height: 100%; border: 0; background: #050607; }
-.ruffle-frame-stack iframe.active { display: block; }
+.ruffle-frame-stack { position: fixed; z-index: 10; overflow: hidden; opacity: 0; pointer-events: none; border: 1px solid #4b3a61; border-radius: 10px; background: #050607; transition: opacity var(--motion-fast) ease; }
+.ruffle-frame-stack.visible { opacity: 1; pointer-events: auto; }
+/* Keep browsing contexts live: display/visibility hiding can stop movie timers and sockets. */
+.ruffle-frame-stack iframe { position: absolute; inset: 0; display: block; opacity: 0; pointer-events: none; width: 100%; height: 100%; border: 0; background: #050607; }
+.ruffle-frame-stack iframe.active { opacity: 1; pointer-events: inherit; }
 
 .sidebar { grid-row: 2; display: flex; flex-direction: column; gap: 5px; min-height: 0; padding: 8px; border-right: 1px solid var(--border); background: rgba(14, 16, 19, .96); }
 .side-heading { display: flex; align-items: center; gap: 7px; min-height: 24px; padding: 0 8px; color: #d8a9ff; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -146,7 +147,7 @@ dt { color: var(--muted); } dd { margin: 0; color: var(--text); }
 .android-promo-action { display: inline-flex; align-items: center; gap: 6px; color: #d9b1ff; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .home-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 9px 12px; color: #d9c3ed; border: 1px solid #4f3a68; border-radius: 9px; background: rgba(35,27,46,.94); font-size: 10px; }
 .home-notice button { display: grid; flex: 0 0 auto; width: 24px; height: 24px; place-items: center; color: var(--muted); border: 0; border-radius: 5px; background: transparent; cursor: pointer; }
-.home-dashboard { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(340px, 1.1fr); align-items: start; gap: 12px; margin-top: 12px; }
+.home-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; margin-top: 12px; }
 .home-panel, .home-accordion { border: 1px solid var(--border); border-radius: 11px; background: rgba(18,20,24,.96); }
 .home-panel { padding: 13px; }
 .home-panel-heading, .home-panel-title { display: flex; align-items: center; }

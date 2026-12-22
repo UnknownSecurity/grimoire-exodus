@@ -225,6 +225,26 @@ namespace Grimoire.Clients
             Volatile.Write(ref latestPingLatency, latency ?? int.MinValue);
         }
 
+        // Recover connection state when the login packet arrived before native
+        // handlers were ready, or its notification was missed. Unknown/failed reads
+        // must not turn a connected session into a synthetic logout.
+        internal bool TrySynchronizeConnectionState()
+        {
+            if (disposed || !IsReady) return false;
+            try
+            {
+                using (ClientSessionContext.Push(this))
+                {
+                    string value = FlashBridge.CallWithStringArguments<string>("IsLoggedIn", new string[0]);
+                    bool connected;
+                    if (!bool.TryParse((value ?? string.Empty).Trim().Trim('"'), out connected)) return false;
+                    GameState.IsLoggedIn = connected;
+                    return true;
+                }
+            }
+            catch { return false; }
+        }
+
         public void MarkInitializing()
         {
             SetState(ClientSessionState.Initializing);

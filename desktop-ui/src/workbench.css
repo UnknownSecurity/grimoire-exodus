@@ -60,3 +60,10 @@
 .settings-save { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; bottom: -20px; padding: 14px 0; border-top: 1px solid var(--border); background: var(--surface-1); color: var(--muted); font-size: 11px; }
 .support-report { display: block; width: 100%; height: min(450px, 50vh); resize: vertical; margin-top: 12px; font: 11px/1.6 Consolas, monospace !important; }
 @media (max-width: 1000px) { .plugin-studio { padding: 10px; gap: 6px; } .workbench-panel { padding: 12px; } .workbench-title h1 { font-size: 20px; } .setting-row { gap: 10px; } }
+
+.workspace.has-workbench.accounts-with-clients { grid-template-rows:32px minmax(0,1fr); }
+.workspace.has-workbench.accounts-with-clients > .client-tabs { display:flex; }
+.support-client-badge { color:var(--accent-strong); font-size:9px; letter-spacing:.3px; }
+.workspace.accounts-with-clients .accounts-gallery { min-height:280px; grid-template-rows:minmax(280px,1fr); }
+
+.workspace.accounts-with-clients .account-preview { min-height:100px; }

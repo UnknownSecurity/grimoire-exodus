@@ -67,6 +67,13 @@ try {
     $fixture | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $rufflePath -Encoding UTF8
     if ((& $compare -FlashReport $flashPath -RuffleReport $rufflePath).ReportedConditionsMatch) { throw 'An animations-off capture passed the comparison gate.' }
     $fixture.metrics.AnimationsOffBatches.sum=0
+    $fixture.metadata.rufflePackage='0.8.0'; $fixture.metadata.rendererVerification='ruffle-0.8.0-startup-announcement'
+    $fixture | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $rufflePath -Encoding UTF8
+    if (-not (& $compare -FlashReport $flashPath -RuffleReport $rufflePath).ReportedConditionsMatch) { throw 'A pinned candidate renderer observation failed the comparison gate.' }
+    $fixture.metadata.rendererVerification='ruffle-0.7.1-startup-announcement'
+    $fixture | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $rufflePath -Encoding UTF8
+    if ((& $compare -FlashReport $flashPath -RuffleReport $rufflePath).ReportedConditionsMatch) { throw 'A renderer observation for another runtime passed the comparison gate.' }
+    $fixture.metadata.rufflePackage='0.7.1'
     $fixture.metadata.Remove('applicationSha256')
     $fixture | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $rufflePath -Encoding UTF8
     if ((& $compare -FlashReport $flashPath -RuffleReport $rufflePath).ReportedConditionsMatch) { throw 'A capture missing build identity passed the comparison gate.' }

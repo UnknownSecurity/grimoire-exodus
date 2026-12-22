@@ -30,8 +30,6 @@ namespace Grimoire.Clients
         private const int MaximumBridgeFunctionCharacters = 128;
         private const int MaximumBridgeMessageCharacters = 4 * 1024 * 1024;
         private const int MaximumQueuedHostCallbacks = 4096;
-        private const int MaximumCallbacksPerDrain = 32;
-        private const int CallbackDrainTimeSliceMilliseconds = 8;
         private const int PersistentLoopbackPortBase = 39280;
         private const string PersistentProfileDirectoryName = "PersistentProfile";
 
@@ -139,7 +137,11 @@ namespace Grimoire.Clients
         public Control HostControl => sharedFrameHost == null ? (Control)webView : sharedHostControl;
 
         public bool UsesSharedHost => sharedFrameHost != null;
+        internal RuffleBackgroundPolicy BackgroundPolicy { get; } = new RuffleBackgroundPolicy();
         internal string AssetCacheMode => localHost?.AssetCacheEnabled == true ? "client-memory-experiment" : "disabled";
+        internal string RuntimeVersion { get; private set; } = RuffleRuntimeCatalog.Selected.Version;
+        internal string RuntimeCommit => RuffleRuntimeCatalog.Selected.Commit;
+        internal string RuntimeArchiveSha256 => RuffleRuntimeCatalog.Selected.ArchiveSha256;
 
         public event Action<int> SwfLoadProgress;
 
@@ -176,6 +178,10 @@ namespace Grimoire.Clients
             string runtimeDirectory = Path.Combine(AppPaths.ApplicationDirectory, "Ruffle");
             string pagePath = Path.Combine(AppPaths.ApplicationDirectory, "Resources", "Ruffle", "index.html");
             string page = File.ReadAllText(pagePath);
+            string runtimeFailure;
+            if (RuffleEngineAvailability.TryGetFailure(out runtimeFailure)) throw new InvalidOperationException(runtimeFailure);
+            RuntimeVersion = RuffleRuntimeCatalog.Selected.Version;
+            page = page.Replace("__RUFFLE_VERSION__", JsonConvert.SerializeObject(RuntimeVersion));
             page = page.Replace("__RUFFLE_DIAGNOSTICS__", DiagnosticOptions.LoadOptionsJson());
             notificationToken = Guid.NewGuid().ToString("N");
             nextNotificationSequence = 1; notificationsNegotiated = notificationFaulted = false;
@@ -384,7 +390,7 @@ namespace Grimoire.Clients
                         return null;
                     case "rendererReady":
                         string renderer;
-                        if (SelectedRenderer == null && RuffleDiagnosticOptions.TryReadRenderer(first, out renderer))
+                        if (SelectedRenderer == null && RuffleDiagnosticOptions.TryReadRenderer(first, RuntimeVersion, out renderer))
                             SelectedRenderer = renderer;
                         return null;
                     case "modifyServers":
@@ -627,6 +633,10 @@ namespace Grimoire.Clients
 
         private void DrainHostCallbacksCore()
         {
+            bool foreground = BackgroundPolicy.IsForeground;
+            int maximumCallbacks = BackgroundPolicy.MaximumCallbacks;
+            int maximumMilliseconds = BackgroundPolicy.MaximumMilliseconds;
+            session?.Performance.Record(foreground ? PerformanceMetric.ForegroundCallbackTurns : PerformanceMetric.BackgroundCallbackTurns, 1);
             Stopwatch timeSlice = Stopwatch.StartNew();
             int processed = 0;
             while (true)
@@ -683,9 +693,10 @@ namespace Grimoire.Clients
                 }
 
                 processed++;
-                if (processed >= MaximumCallbacksPerDrain
-                    || timeSlice.ElapsedMilliseconds >= CallbackDrainTimeSliceMilliseconds)
+                if (processed >= maximumCallbacks
+                    || timeSlice.ElapsedMilliseconds >= maximumMilliseconds)
                 {
+                    session?.Performance.Record(PerformanceMetric.CallbackSchedulingYields, 1);
                     // Login and room transitions can enqueue hundreds of packets
                     // at once. Yield between bounded slices so WinForms can paint
                     // and synchronous game/options calls can run without changing

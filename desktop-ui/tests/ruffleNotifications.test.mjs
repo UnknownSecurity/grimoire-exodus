@@ -23,6 +23,7 @@ function page({ direct = false, reject = false, lostAck = false, onBatch } = {})
   vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1]
     .replaceAll('__BASE_URL__', 'http://127.0.0.1/fixture/')
     .replace('__RUFFLE_DIAGNOSTICS__', '{}')
+    .replace('__RUFFLE_VERSION__', '"0.7.1"')
     .replaceAll('__NOTIFICATION_CONFIG__', JSON.stringify({ protocol: direct ? 0 : 1, token: 'a'.repeat(32) })), context);
   return { context, batches, calls, tasks, events, get faults() { return faults; }, pump() { while (tasks.length) tasks.shift()(); } };
 }

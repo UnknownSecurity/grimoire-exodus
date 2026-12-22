@@ -4,9 +4,9 @@
 
 Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It is developed and maintained by **dsenin**.
 
-Version **1.9.0** also includes the Bot Repository with account sign-in, reviewed submissions, search, upvotes and Contribution Points. Owners can immediately delete drafts and withdrawn versions, alongside seven-day automatic cleanup. The refreshed prerelease packages include the current Ruffle integration and diagnostics work; crowded-room animation performance gains remain unmeasured. See [release notes](docs/releases/v1.9.0.md) and [repository deletion validation](docs/validation/repository-deletion.md).
+Version **1.9.0** includes Home → Accounts with saved credentials, four character previews per page and up to four Legionnaire supporters. Support is optional; its client tabs stay visible and locked until support is paused. The Bot Repository includes account sign-in, protected Remember me, automatic local downloads, reviewed submissions, search, upvotes, reports and Contribution Points. Owners can immediately delete drafts and withdrawn versions, alongside seven-day automatic cleanup. The refreshed prerelease packages include the current Ruffle integration and diagnostics work; crowded-room animation performance gains remain unmeasured. See [release notes](docs/releases/v1.9.0.md) and [repository deletion validation](docs/validation/repository-deletion.md).
 
-Version **1.9.0** adds News, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics and contextual toolbar hints; the reusable Plugin SDK 1.0; and modern sidebar Settings. The GitHub release is marked as a prerelease; the application version stays numeric. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
+Version **1.9.0** adds Release Notes, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics, animated documentation and practical examples; the reusable Plugin SDK 1.1; and modern sidebar Settings with version selection. The GitHub release is marked as a prerelease; the application version stays numeric. Existing 1.9.0 users must download refreshed packages manually. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -22,6 +22,8 @@ The checked-in `game-client/grimoire-exodus.swf` bridge is copied into the appli
 The Modern UI includes **Plugins → Plugin Studio** for C# plugin development,
 with live Roslyn diagnostics, plugin lint guidance, simulated self-tests, client-bound execution, DLL/SDK
 export, and in-app documentation.
+SDK 1.1 adds cached game snapshots, cancellable waits and observation, plugin text
+storage, and a Bot Run Monitor example available from Plugin Studio's project menu.
 See [plugin development](docs/plugin-development.md) for the standalone SDK and
 legacy plugin compatibility. The topbar Settings cog now opens modern sidebar
 pages; the Legacy UI retains its native Settings window.
@@ -74,6 +76,8 @@ Startup logs and crash reports are stored under `%LOCALAPPDATA%\Grimoire Exodus`
 When a newer official GitHub release is available, Grimoire shows a download icon in the toolbar with the new version in its tooltip. Selecting it downloads the appropriate portable package or installer in the background, verifies GitHub's SHA-256 digest, then asks before closing and restarting to apply the update. User bots, settings, recovery data, and the legacy `.gbot` format remain untouched.
 
 **Settings → Version** lists verified packages from the official GitHub release feed and allows a deliberate upgrade or downgrade. Every selected release uses the same trusted-host, SHA-256, payload, running-bot confirmation, updater rollback, and automatic-restart safeguards as normal updates. Testing releases appear only when the experimental update channel is enabled.
+
+**Home → Accounts** combines saved-account management and background support. Add accounts here, then choose **Use account** to open or activate one as your master. Every saved account has a Flash character-page card, including the master and accounts not selected for support; browse larger libraries four cards at a time. Select **Support** on up to four other accounts, choose **Auto Follow** or **When Requested**, and configure the Yulgar room. Supporters can be selected before login and start after the master logs in. They assist the master’s monster target with skills 1–4. **Summon supporters** is available on Accounts and beside the bank shortcut; **Return to Yulgar** ends requested support. Accounts, support selections, enabled states, support type and room save automatically. Existing saved accounts and support settings appear without re-entering credentials. Choosing Use account on a supporter promotes its existing client; unrelated clients and bots keep running. Remove Support and close an account’s client before deleting its saved credentials.
 
 Experimental multi-client mode is off by default under **Settings → General**. While it is off, every Grimoire launch opens an independent desktop window. While it is on, later launches send an add-client request to the first Grimoire window instead of opening another shell. Restart Grimoire once after changing this mode so the selected startup behavior is active.
 
@@ -130,7 +134,7 @@ The Linux package embeds a flattened, checksum-pinned [pkgforge-dev Wine AppImag
 | Status | Feature |
 | --- | --- |
 | ✅ Completed | Compatibility fixes for the current AQW UI and SWF client |
-| ✅ Completed | Grimoire Home with an encrypted, one-click Account Locker |
+| ✅ Completed | Home Accounts with saved credentials, one-click account selection and up to four supporters |
 | ✅ Completed | Conventional commit linting with Commitlint and Husky |
 | ✅ Completed | Tag-triggered GitHub Actions release builds |
 | ✅ Completed | A self-contained x86_64 Linux AppImage with a pinned Wine runtime and isolated local data |

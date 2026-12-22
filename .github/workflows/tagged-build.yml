@@ -85,6 +85,10 @@ jobs:
           .\tests\Test-RuffleNotificationBatching.ps1 -Configuration Release
           .\tests\Test-RuffleAssets.ps1 -Configuration Release
           .\tests\Test-RepositoryAuthentication.ps1 -Configuration Release
+          .\tests\Test-Legionnaire.ps1 -Configuration Release
+          .\tests\Test-ClientSessionIsolation.ps1 -Configuration Release
+          .\tests\Test-PluginSdk.ps1 -Configuration Release
+          .\tests\Test-RuffleRuntimeCatalog.ps1
       - name: Package portable payload
         shell: pwsh
         run: |

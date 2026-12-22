@@ -8,11 +8,13 @@ export interface RepositoryAccountState {
   canSelfPublish?: boolean;
   message: string;
   code: string;
+  remembered?: boolean;
+  rememberedEmail?: string;
 }
 
 export async function repositoryAccount(
-  action: "state" | "login" | "register" | "logout",
-  input: { email?: string; username?: string; password?: string } = {},
+  action: "state" | "login" | "register" | "logout" | "forget",
+  input: { email?: string; username?: string; password?: string; remember?: boolean; useRemembered?: boolean } = {},
   signal?: AbortSignal
 ): Promise<RepositoryAccountState> {
   const operation = await bridge.request<{ operationId: string }>(`repository.auth.${action}`, input);

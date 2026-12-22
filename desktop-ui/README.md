@@ -23,3 +23,13 @@ architecture spike.
 
 The browser bridge is versioned and allowlisted. It does not expose arbitrary
 filesystem, process, Flash, packet, account-vault, or .NET reflection access.
+
+Home Accounts uses Vue Bits Spotlight Card (with low-intensity hover and no ambient
+animation) and the existing Squish Switch. The copied Spotlight Card source and
+its MIT + Commons Clause notice live in `src/components/vue-bits/`. Its native
+Flash preview controls are positioned through the allowlisted
+`accounts.previews` action; the page cannot select a SWF URL or Flash variables.
+
+Accounts shows every saved account with four character cards per page. The account
+ID in a preview request is checked against AccountVault, independently of support
+slot membership. The existing vault and supporter-settings formats are retained.

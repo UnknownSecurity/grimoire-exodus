@@ -12,6 +12,8 @@ plugin-workspaces/
 # Local runtime state and credentials
 **/account-vault.json
 **/account-vault.json.tmp
+**/repository-login.json
+**/repository-login.json.tmp
 **/accounts.local.json
 **/credentials.local.json
 *.secrets.json

@@ -69,7 +69,7 @@ Provide exactly one public, non-abstract `[PluginEntry]` class with a public par
 
 | API | Meaning |
 | --- | --- |
-| `Context.ApiVersion` | SDK contract version, currently `1.0`. |
+| `Context.ApiVersion` | SDK contract version, currently `1.1`. The SDK assembly version remains `1.0.0.0` for existing DLL references. |
 | `Context.IsTestMode` | Whether bot operations use the in-memory simulator. |
 | `Context.SessionId` | Captured client ID; null in test mode. |
 | `Context.DataDirectory` | Plugin-specific writable location. Create it before writing; never store mutable data beside the executable. |
@@ -79,6 +79,76 @@ Provide exactly one public, non-abstract `[PluginEntry]` class with a public par
 | `Context.Bot.LoadAsync(path)` | Load a stopped client's GBot through `BotJson`; never starts it. Enforces the 32 MB file bound. |
 | `Context.Bot.StartAsync()` / `StopAsync()` | Request existing bot lifecycle operations. Start requires a ready, logged-in client and a non-empty document. |
 | `Context.Bot.PauseAsync()` / `ResumeAsync()` | Existing pause/resume behavior. Resume requires a ready, logged-in client. |
+| `Context.GetServices()` | Discover optional `IPluginServices` from a 1.1 host; throws `NotSupportedException` on older hosts. Existing context and bot interfaces need no new members. |
+| `Context.GetServices().Game.GetSnapshotAsync(token)` | Detached cached readiness, login, engine, ping, map ID, client ID and observation time. No Flash/Ruffle calls, credentials or account identity. Values may lag the game and are not an atomic game-wide snapshot. |
+| `Context.GetServices().LifetimeToken` | Plugin/client lifetime cancellation for composed asynchronous operations. |
+| `Context.WaitForBotAsync(predicate, timeout, token, pollMilliseconds)` | Return the first matching bot snapshot or throw `TimeoutException`. Default polling is 250 ms. Also works with original context implementations. |
+| `Context.WaitForGameAsync(predicate, timeout, token, pollMilliseconds)` | The same bounded wait using cached game snapshots; requires 1.1 services. |
+| `Context.ObserveBotAsync(observer, pollMilliseconds, token)` | Immediate sample followed by sequential asynchronous callbacks and delays. No event subscription, queue or overlapping callbacks. |
+| `Context.GetServices().Storage.ReadTextAsync(key, token)` | Read plugin-owned UTF-8 text; return null for a missing key. |
+| `Context.GetServices().Storage.WriteTextAsync(key, value, token)` / `DeleteAsync(key, token)` | Atomic text replacement or deletion under `DataDirectory`. Self-tests use isolated in-memory storage. |
+
+`BotSnapshot` also includes `IsReady` and `ObservedAtUtc`. These are optional
+additions to a DTO, not changes to GBot configuration. The observation time is
+when the host copied cached state, not when the server produced it.
+
+Polling intervals must be 100–60,000 ms; wait timeouts must be positive and at
+most `Int32.MaxValue` milliseconds. Cancellation interrupts a pending snapshot
+wait, including an unresponsive original `IBotService` implementation. It does
+not forcibly terminate that implementation, a predicate, or an observer callback.
+Callbacks must honor their cancellation token. Exceptions propagate to the plugin
+run. SDK helpers link the caller token to the optional host lifetime token.
+
+Storage keys are leaf names up to 64 characters: start with a letter, continue
+with letters, digits, underscores or hyphens, and optionally add one extension
+with the same characters. Windows device names, paths and streams are rejected.
+Text is limited to 65,536 UTF-8 bytes per file; this is not a total storage quota.
+Operations serialize per service instance, and cancellation is checked before
+I/O. An atomic write already in progress can finish after cancellation. This
+service is a convenience for full-trust code, not filesystem isolation. The raw
+`DataDirectory` property remains available for existing plugins.
+Studio projects and installed DLLs have separate data scopes. Test storage is
+isolated for each context and is discarded after that test.
+
+For example, compose a readiness wait with an existing explicit lifecycle request:
+
+```csharp
+await Context.WaitForGameAsync(game => game.IsReady && game.IsLoggedIn,
+    TimeSpan.FromSeconds(30), token);
+await Context.Bot.StartAsync();
+await Context.WaitForBotAsync(bot => bot.IsRunning, TimeSpan.FromSeconds(10), token);
+```
+
+The second wait confirms an observed running state, not completion of a
+particular start request. Readiness can change between calls; normal Start
+validation still applies.
+
+## Bot Run Monitor example
+
+Open **Plugins → Plugin Studio → Project files and exports → Bot Run Monitor
+example**, then **Test**. Save your draft before switching examples. The host
+loads the bundled source without replacing any saved project. The same source
+is maintained at `examples/plugins/BotRunMonitor.cs` and embedded in the client.
+
+Select a client and choose **Run** to observe its bot. The plugin reports running
+and idle transitions, login changes, and one suspected stall per unchanged command
+position. Long commands and loops can look stalled; the alert asks for review and
+never starts, stops, pauses, resumes or reloads a bot. A sampled idle state cannot
+distinguish pause, stop, failure or completion. Fast changes between samples may
+be missed, and command changes are not a completed-command count.
+
+The default stall threshold is 120 seconds. To customize it, use plugin storage
+to write an integer from 10 to 3600 into `stall-seconds.txt` before starting the
+monitor. `last-session.txt` is replaced at startup, observed running/idle/stall
+alerts, and at most every 30 seconds between alerts. It contains sample, command
+change and suspected stall counts without bot names or account identity. This
+checkpoint can precede the final observation; Stop logs a final summary and does
+not write with a cancelled lifetime. Each new Run begins a new summary. Export
+the DLL through Studio and load it through Plugin Manager to reuse it.
+
+The example's self-test asserts transitions, command changes, stall suppression,
+idle behavior and storage round trips against synthetic data. The SDK smoke test
+also compiles and executes it through Studio's build/test pipeline.
 
 Lifecycle operations enqueue existing engine transitions; the request can return before the transition finishes. Observe snapshots for completion. Use the caller's cancellation token in loops, waits and asynchronous work. Closing the captured client cancels editor runs and installed SDK plugin tokens. Run without a selected client is rejected in Plugin Studio. At startup, installed SDK activation is deferred until the normal synchronous client-construction stages have completed.
 
@@ -104,6 +174,7 @@ The new SDK does not replace or extend the GBot file format. Preserve command na
 
 ```powershell
 .\tests\Test-PluginStudio.ps1 -Configuration Debug
+.\tests\Test-PluginSdk.ps1 -Configuration Debug
 .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Debug -BotDirectory .\app\Bot
 ```
 

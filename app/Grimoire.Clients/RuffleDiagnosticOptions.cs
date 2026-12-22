@@ -47,6 +47,9 @@ namespace Grimoire.Clients
         }
 
         internal static bool TryReadRenderer(string json, out string renderer)
+            => TryReadRenderer(json, "0.7.1", out renderer);
+
+        internal static bool TryReadRenderer(string json, string version, out string renderer)
         {
             renderer = null;
             if (string.IsNullOrEmpty(json) || json.Length > 256) return false;
@@ -54,7 +57,7 @@ namespace Grimoire.Clients
             {
                 JObject data = JObject.Parse(json);
                 if (data["protocol"]?.Type != JTokenType.Integer || data.Value<int>("protocol") != 1
-                    || data.Value<string>("source") != "ruffle-0.7.1-startup") return false;
+                    || data.Value<string>("source") != "ruffle-" + version + "-startup") return false;
                 string value = data.Value<string>("renderer");
                 if (value != "wgpu-webgl" && value != "webgl" && value != "canvas" && value != "webgpu") return false;
                 renderer = value;

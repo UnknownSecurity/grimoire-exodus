@@ -1,5 +1,13 @@
 # Bot Repository submissions and moderation
 
+The desktop login now offers opt-in Remember me. Its email/password pair is
+protected for the current Windows user under AppPaths; the page receives email
+and saved-password availability, never the stored password. Unchecking forgets
+the saved login. Repository cookies and tokens remain transient. Downloads now
+go directly to AppPaths.BotsDirectory (the user-managed Documents/Grimoire/Bot
+folder), with integrity and safe-load checks, contained filenames, collision
+preservation and Quick Load refresh. The upload picker remains unchanged.
+
 This records the initial implementation. See [the repository refresh](bot-repository-refresh.md)
 for current validation, filters, structured previews and the designated owner publication exception.
 
@@ -55,3 +63,7 @@ Browser layouts were visually inspected. Native picker/save dialogs and the full
 WinForms application were not launched manually. The modern shell retains its dark
 palette under both system theme preferences. Email delivery/recovery remains outside
 this validation, as described in the authentication report.
+
+Report support and moderator resolution are described in
+[the reports validation record](repository-reports.md). Reporting leaves uploaded
+bots and their publication intact; the moderation outcome is recorded separately.

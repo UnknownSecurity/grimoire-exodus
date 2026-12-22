@@ -5,6 +5,7 @@ using Grimoire.Clients;
 using Grimoire.Game;
 using Grimoire.Networking;
 using Grimoire.Tools;
+using Grimoire.UI.Modern;
 using Grimoire.Utils;
 using System;
 using System.Collections.Generic;
@@ -65,6 +66,7 @@ namespace Grimoire.UI
             public bool OpenRequested;
             public bool ShowWhileLoading;
             public AccountCredentials PendingCredentials;
+            public bool AccountRestarting, AccountRestartFailed;
             public int CredentialFillAttempts;
             public System.Windows.Forms.Timer CredentialFillTimer;
             public System.Windows.Forms.Timer FrameRateReadyTimer;
@@ -81,6 +83,8 @@ namespace Grimoire.UI
 
         private void InitializeMultiClientWorkspace()
         {
+            VisibleChanged += delegate { UpdateRuffleSchedulingPolicies(); };
+            Resize += delegate { UpdateRuffleSchedulingPolicies(); };
             clientWorkspaceToolTip = new ToolTip(components);
             clientStripPanel = new Panel
             {
@@ -794,6 +798,8 @@ namespace Grimoire.UI
 
             if (ready)
                 ScheduleInitialFrameRatePolicy(workspace);
+            if (ready && workspace.FrameRatePolicyInitialized && session.FlashBridge.Engine == GameEngineKind.Ruffle)
+                ApplyClientFrameRatePolicy(session);
 
             UpdateAccountProfileRefresh(workspace);
 
@@ -845,9 +851,11 @@ namespace Grimoire.UI
             ClientSession session = workspace.Session;
             bool isActive = ReferenceEquals(clientSessions.ActiveSession, session);
             bool botRunning = session.BotEngine != null && session.BotEngine.IsRunning;
-            string status = GetClientStatusText(session, botRunning);
+            string status = IsSupportControlled(session) ? "Support" : GetClientStatusText(session, botRunning);
             workspace.TabButton.Text = session.DisplayName + " · " + status;
             workspace.TabButton.AccessibleName = "Show " + session.DisplayName;
+            workspace.TabButton.Visible = true;
+            workspace.TabButton.Enabled = !IsSupportControlled(session);
             workspace.TabButton.ForeColor = botRunning
                 ? Color.LimeGreen
                 : session.State == ClientSessionState.Faulted
@@ -914,6 +922,7 @@ namespace Grimoire.UI
 
         private void ShowClientSession(ClientSession session)
         {
+            if (IsSupportControlled(session)) return;
             if (session == null || session.IsDisposed || !clientWorkspaces.TryGetValue(session, out ClientWorkspaceState workspace))
                 return;
 
@@ -934,6 +943,8 @@ namespace Grimoire.UI
 
         private void RequestGameOpen(ClientSession session, AccountCredentials credentials, bool showWhileLoading)
         {
+            if (IsSupportControlled(session))
+                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support in Accounts before controlling this client.");
             if (session == null || session.IsDisposed || !clientWorkspaces.TryGetValue(session, out ClientWorkspaceState workspace))
                 return;
 
@@ -1037,7 +1048,10 @@ namespace Grimoire.UI
                 workspace.CredentialFillTimer = null;
             }
             if (clearCredentials)
+            {
                 workspace.PendingCredentials = null;
+                workspace.AccountRestarting = false;
+            }
             workspace.CredentialFillAttempts = 0;
         }
 
@@ -1239,6 +1253,7 @@ namespace Grimoire.UI
 
         private void UpdateClientSurfaceVisibility()
         {
+            UpdateRuffleSchedulingPolicies();
             if (homeBrowser != null)
                 homeBrowser.Visible = !modernShellActive && homeWorkspaceVisible;
             if (modernShellHost != null)
@@ -1255,7 +1270,7 @@ namespace Grimoire.UI
                 bool shouldRender = ClientSurfacePolicy.ShouldRenderClientSurface(
                     homeWorkspaceVisible,
                     isActive,
-                    botRunning,
+                    botRunning || IsLegionnaire(workspace.Session),
                     requiresVisibleInitialization);
                 RuffleFlashBridge ruffleBridge = workspace.Session.FlashBridge as RuffleFlashBridge;
                 if (modernShellActive && ruffleBridge?.UsesSharedHost == true)
@@ -1279,6 +1294,18 @@ namespace Grimoire.UI
                 ApplyClientFrameRatePolicy(session);
         }
 
+        private void UpdateRuffleSchedulingPolicies()
+        {
+            foreach (ClientWorkspaceState workspace in clientWorkspaces.Values)
+            {
+                var bridge = workspace.Session.FlashBridge as RuffleFlashBridge;
+                if (bridge != null)
+                    bridge.BackgroundPolicy.IsForeground = !homeWorkspaceVisible && Visible
+                        && WindowState != FormWindowState.Minimized
+                        && ReferenceEquals(clientSessions?.ActiveSession, workspace.Session);
+            }
+        }
+
         internal Rectangle PerformanceGameBounds(ClientSession session)
         {
             ClientWorkspaceState workspace;
@@ -1297,6 +1324,10 @@ namespace Grimoire.UI
 
             ClientOptionState options = session.OptionState;
             bool botRunning = session.BotEngine != null && session.BotEngine.IsRunning;
+            var ruffle = session.FlashBridge as RuffleFlashBridge;
+            if (ruffle != null)
+                return ruffle.BackgroundPolicy.ApplyFrameRate(session, GetDesktopPreferences(),
+                    ReferenceEquals(clientSessions.ActiveSession, session), botRunning || IsLegionnaire(session));
             if (botRunning && !options.FrameRateManagedByPerformancePolicy)
                 return true;
 
@@ -1354,8 +1385,14 @@ namespace Grimoire.UI
 
         private bool CloseClient(ClientSession session, bool confirm)
         {
+            if (IsSupportControlled(session)) return false;
             if (session == null || session.IsDisposed)
                 return false;
+            if (ReferenceEquals(session, legionnaireMaster) && legionnaireSlots.Any(slot => slot != null))
+            {
+                DarkMessageBox.Show(this, "Remove the support characters before closing their master client.", "Accounts", MessageBoxIcon.Information);
+                return false;
+            }
             if (clientSessions.Sessions.Count <= 1)
             {
                 DarkMessageBox.Show(
@@ -1526,7 +1563,7 @@ namespace Grimoire.UI
         public bool ShowClientById(string id)
         {
             ClientSession session = FindClientById(id);
-            if (session == null)
+            if (session == null || IsSupportControlled(session))
                 return false;
             ShowClientSession(session);
             return true;
@@ -1541,6 +1578,7 @@ namespace Grimoire.UI
                 state = session.State.ToString(),
                 loadProgress = session.LoadProgress,
                 selected = ReferenceEquals(clientSessions.ActiveSession, session),
+                canControl = !IsSupportControlled(session),
                 botRunning = session.BotEngine != null && session.BotEngine.IsRunning,
                 running = session.State == ClientSessionState.Running
             }).ToArray();
@@ -1555,7 +1593,7 @@ namespace Grimoire.UI
                 characterClass = account.CharacterClass,
                 characterLevel = account.CharacterLevel,
                 portraitDataUri = account.PortraitDataUri,
-                active = clientSessions != null && clientSessions.Sessions.Any(session =>
+                active = legionnaireSlots.Any(slot => slot?.AccountId == account.Id) || clientSessions != null && clientSessions.Sessions.Any(session =>
                     !session.IsDisposed && session.IsAssignedToAccount(account.Id, account.Username))
             })
             .ToArray();

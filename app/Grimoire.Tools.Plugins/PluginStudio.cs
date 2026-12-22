@@ -239,55 +239,89 @@ namespace Grimoire.Tools.Plugins
         public void Dispose() { lock (gate) { disposed = true; checkCancellation?.Cancel(); Stop(); builds.Clear(); } }
     }
 
-    internal sealed class PluginContext : IPluginContext, IBotService
+    internal sealed class PluginContext : IPluginContext, IBotService, IPluginServices, IGameStateService
     {
         private readonly Root root;
         private readonly ClientSession session;
         private readonly Action<string> logger;
         private readonly CancellationToken lifetime;
         private readonly PluginSdk.BotSnapshot simulated = new PluginSdk.BotSnapshot { Name = "Simulated bot", CommandCount = 3 };
-        public string ApiVersion => "1.0";
+        private readonly object simulationGate = new object();
+        public string ApiVersion => "1.1";
         public bool IsTestMode { get; }
         public Guid? SessionId => session?.Id;
         public string DataDirectory { get; }
         public IBotService Bot => this;
+        public CancellationToken LifetimeToken => lifetime;
+        public IGameStateService Game => this;
+        public IPluginStorage Storage { get; }
 
         public PluginContext(Root root, ClientSession session, bool test, string name, Action<string> logger, CancellationToken lifetime)
         {
             this.root = root; this.session = session; this.logger = logger; this.lifetime = lifetime; IsTestMode = test;
             DataDirectory = Path.Combine(AppPaths.DataDirectory, test ? "PluginTests" : "PluginData", PluginCompiler.ValidateName(name));
+            Storage = new PluginStorage(DataDirectory, test, lifetime);
         }
         public void Log(string message) { logger(message); }
-        public Task DelayAsync(int milliseconds, CancellationToken cancellationToken) => Task.Delay(milliseconds, cancellationToken);
+        public async Task DelayAsync(int milliseconds, CancellationToken cancellationToken)
+        {
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellationToken))
+                await Task.Delay(milliseconds, linked.Token).ConfigureAwait(false);
+        }
 
-        private Task<T> OnUi<T>(Func<T> action)
+        private async Task<T> OnUi<T>(Func<T> action, CancellationToken cancellationToken = default(CancellationToken))
+        {
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellationToken))
+            {
+                linked.Token.ThrowIfCancellationRequested();
+                var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (linked.Token.Register(() => completion.TrySetCanceled()))
+                {
+                    Action invoke = () =>
+                    {
+                        try
+                        {
+                            // A queued action can outlive cancellation and disposal of the linked source.
+                            if (completion.Task.IsCompleted) return;
+                            lifetime.ThrowIfCancellationRequested();
+                            cancellationToken.ThrowIfCancellationRequested();
+                            if (session == null || session.IsDisposed) throw new InvalidOperationException("The plugin's client was closed.");
+                            using (ClientSessionContext.Push(session)) completion.TrySetResult(action());
+                        }
+                        catch (Exception exception) { completion.TrySetException(exception); }
+                    };
+                    if (root == null || root.IsDisposed) throw new InvalidOperationException("The application is closing.");
+                    if (root.InvokeRequired) root.BeginInvoke(invoke); else invoke();
+                    return await completion.Task.ConfigureAwait(false);
+                }
+            }
+        }
+
+        Task<GameSnapshot> IGameStateService.GetSnapshotAsync(CancellationToken cancellationToken)
         {
             lifetime.ThrowIfCancellationRequested();
-            var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
-            CancellationTokenRegistration registration = lifetime.Register(() => completion.TrySetCanceled());
-            completion.Task.ContinueWith(_ => registration.Dispose(), TaskScheduler.Default);
-            Action invoke = () =>
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsTestMode) return Task.FromResult(new GameSnapshot
+            { ObservedAtUtc = DateTimeOffset.UtcNow, IsReady = true, IsLoggedIn = true, Engine = "Simulated" });
+            return OnUi(() => new GameSnapshot
             {
-                try
-                {
-                    lifetime.ThrowIfCancellationRequested();
-                    if (session == null || session.IsDisposed) throw new InvalidOperationException("The plugin's client was closed.");
-                    using (ClientSessionContext.Push(session)) completion.TrySetResult(action());
-                }
-                catch (Exception exception) { completion.TrySetException(exception); }
-            };
-            if (root == null || root.IsDisposed) throw new InvalidOperationException("The application is closing.");
-            if (root.InvokeRequired) root.BeginInvoke(invoke); else invoke();
-            return completion.Task;
+                SessionId = session.Id, ObservedAtUtc = DateTimeOffset.UtcNow,
+                IsReady = session.IsReady, IsLoggedIn = session.GameState.IsLoggedIn,
+                Engine = session.FlashBridge.Engine.ToString(), PingMilliseconds = session.LatestPingLatency,
+                MapId = session.GameState.MapId
+            }, cancellationToken);
         }
 
         public Task<PluginSdk.BotSnapshot> GetSnapshotAsync()
         {
-            if (IsTestMode) return Task.FromResult(new PluginSdk.BotSnapshot
-            { Name = simulated.Name, IsRunning = simulated.IsRunning, CommandCount = simulated.CommandCount });
+            lifetime.ThrowIfCancellationRequested();
+            if (IsTestMode) lock (simulationGate) return Task.FromResult(new PluginSdk.BotSnapshot
+            { Name = simulated.Name, IsRunning = simulated.IsRunning, CommandCount = simulated.CommandCount,
+                CommandIndex = simulated.CommandIndex, IsReady = true, IsLoggedIn = true, ObservedAtUtc = DateTimeOffset.UtcNow });
             return OnUi(() => new PluginSdk.BotSnapshot
             {
                 SessionId = session.Id, Name = session.BotDocument.DisplayName,
+                ObservedAtUtc = DateTimeOffset.UtcNow, IsReady = session.IsReady,
                 CommandIndex = session.BotEngine.Index, CommandCount = session.BotDocument.Configuration.Commands.Count,
                 IsRunning = session.BotEngine.IsRunning, IsLoggedIn = session.GameState.IsLoggedIn
             });
@@ -295,7 +329,8 @@ namespace Grimoire.Tools.Plugins
 
         public Task LoadAsync(string path)
         {
-            if (IsTestMode) { simulated.Name = Path.GetFileName(path); return Task.CompletedTask; }
+            lifetime.ThrowIfCancellationRequested();
+            if (IsTestMode) { lock (simulationGate) simulated.Name = Path.GetFileName(path); return Task.CompletedTask; }
             return OnUi(() =>
             {
                 if (session.BotEngine.IsRunning) throw new InvalidOperationException("Stop the bot before replacing its document.");
@@ -313,7 +348,8 @@ namespace Grimoire.Tools.Plugins
         }
         private Task Change(string action)
         {
-            if (IsTestMode) { simulated.IsRunning = action == "start" || action == "resume"; return Task.CompletedTask; }
+            lifetime.ThrowIfCancellationRequested();
+            if (IsTestMode) { lock (simulationGate) simulated.IsRunning = action == "start" || action == "resume"; return Task.CompletedTask; }
             return OnUi(() =>
             {
                 var engine = session.BotEngine;

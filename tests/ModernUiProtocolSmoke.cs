@@ -87,11 +87,12 @@ internal static class ModernUiProtocolSmoke
 
         JObject repository = JObject.Parse(valid);
         repository["params"] = new JObject();
-        foreach (string method in new[] { "repository.auth.state", "repository.auth.login", "repository.auth.register", "repository.auth.logout",
+        foreach (string method in new[] { "repository.auth.state", "repository.auth.login", "repository.auth.register", "repository.auth.logout", "repository.auth.forget",
             "repository.catalog", "repository.mine", "repository.file.choose", "repository.submission.create", "repository.submission.edit",
             "repository.submission.submit", "repository.submission.withdraw", "repository.submission.delete", "repository.submission.preview", "repository.review.queue",
             "repository.review.decide", "repository.bot.download", "repository.submission.validate", "repository.submission.publish",
-            "repository.bot.upvote", "repository.bot.unvote", "repository.contributor.profile" })
+            "repository.bot.upvote", "repository.bot.unvote", "repository.contributor.profile",
+            "repository.bot.report", "repository.report.queue", "repository.report.resolve" })
         {
             repository["method"] = method;
             AssertEqual(true, ModernUiProtocol.TryParseRequest(repository.ToString(), out request, out error), "repository action allowlist");
@@ -118,6 +119,18 @@ internal static class ModernUiProtocolSmoke
         {
             "navigation.client",
             "home.getState",
+            "accounts.getState",
+            "accounts.save",
+            "accounts.edit",
+            "accounts.restart",
+            "accounts.use",
+            "accounts.remove",
+            "accounts.support",
+            "accounts.configure",
+            "accounts.toggle",
+            "accounts.summon",
+            "accounts.recall",
+            "accounts.previews",
             "home.accounts.save",
             "home.accounts.remove",
             "home.accounts.open",

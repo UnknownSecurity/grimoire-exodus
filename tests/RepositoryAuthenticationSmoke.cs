@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using System.Security.Cryptography;
 
 internal static class RepositoryAuthenticationSmoke
 {
@@ -17,6 +18,7 @@ internal static class RepositoryAuthenticationSmoke
     private static async Task RunAsync(bool live)
     {
         TestNativeFileValidation();
+        TestRememberedLoginAndDownloads();
         using (var service = new RepositoryAuthenticationService())
         {
             Assert(!(await service.StateAsync()).Value<bool>("authenticated"));
@@ -43,11 +45,17 @@ internal static class RepositoryAuthenticationSmoke
             Assert((await service.RepositoryAsync("catalog", new JObject())).Value<bool>("success"));
             Assert((await service.RepositoryAsync("mine", new JObject())).Value<bool>("success"));
             Assert(!(await service.RepositoryAsync("reviews", new JObject())).Value<bool>("success"));
+            var reports = await service.RepositoryAsync("reports", new JObject { { "status", "open" }, { "limit", 12 } });
+            Assert(!reports.Value<bool>("success") && reports.Value<string>("message").Contains("Moderator permission required"));
             string content = "{\"Commands\":[{\"$type\":\"Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire\",\"Delay\":321}]}\r\n";
             var metadata = new JObject { { "title", "Synthetic native repository fixture" }, { "description", "Synthetic fixture for native integration verification." },
                 { "category", "utility" }, { "license", "CC0-1.0" }, { "rightsConfirmed", true } };
             var created = await service.RepositoryAsync("create", metadata, content);
             Assert(created.Value<bool>("success"));
+            var report = await service.RepositoryAsync("report", new JObject { { "id", created["data"].Value<string>("bot_id") },
+                { "submissionId", created["data"].Value<string>("id") }, { "reason", "broken" }, { "details", "Synthetic report must not accept an unpublished draft." } });
+            Assert(!report.Value<bool>("success") && report.Value<string>("message").Contains("Published bot not found"));
+            Console.WriteLine("PASS: native reports queue permission and unpublished-bot reporting denial");
             var ownVote = await service.RepositoryAsync("upvote", new JObject { { "id", created["data"].Value<string>("bot_id") } });
             Assert(!ownVote.Value<bool>("success") && ownVote.Value<string>("message").Contains("own bot"));
             Console.WriteLine("PASS: native contributor profile and backend self-upvote denial");
@@ -104,6 +112,53 @@ internal static class RepositoryAuthenticationSmoke
         }
         finally { if (File.Exists(destination)) File.Delete(destination); }
         Console.WriteLine("PASS: native safe GBot binder and exact-byte atomic replacement");
+    }
+    private static void TestRememberedLoginAndDownloads()
+    {
+        string directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "repository-settings-smoke-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var assembly = typeof(RepositoryAuthenticationService).Assembly;
+            var storeType = assembly.GetType("Grimoire.Utils.RepositoryLoginStore");
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            string file = Path.Combine(directory, "synthetic-login.json");
+            object store = Activator.CreateInstance(storeType, hidden, null, new object[] { file }, null);
+            var load = storeType.GetMethod("Load", hidden);
+            Assert(load.Invoke(store, null) == null);
+            storeType.GetMethod("Save", hidden).Invoke(store, new object[] { "synthetic@example.invalid", "synthetic-test-password" });
+            string stored = File.ReadAllText(file);
+            Assert(!stored.Contains("synthetic@example.invalid") && !stored.Contains("synthetic-test-password"));
+            object reopened = Activator.CreateInstance(storeType, hidden, null, new object[] { file }, null);
+            object login = load.Invoke(reopened, null);
+            Assert((string)login.GetType().GetField("Email", hidden).GetValue(login) == "synthetic@example.invalid");
+            Assert((string)login.GetType().GetField("Password", hidden).GetValue(login) == "synthetic-test-password");
+            var rootType = assembly.GetType("Grimoire.UI.Root");
+            object root = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(rootType);
+            rootType.GetField("repositoryLogin", hidden).SetValue(root, reopened);
+            var metadata = (JObject)rootType.GetMethod("RepositoryLoginMetadata", hidden).Invoke(root, new object[] { new JObject() });
+            Assert(metadata.Value<bool>("remembered") && metadata.Value<string>("rememberedEmail") == "synthetic@example.invalid");
+            Assert(metadata.Property("password") == null && !metadata.ToString().Contains("synthetic-test-password"));
+            File.WriteAllText(file, "{broken"); Assert(load.Invoke(reopened, null) == null);
+            storeType.GetMethod("Forget", hidden).Invoke(store, null); Assert(!File.Exists(file));
+            string text = "{\"Commands\":[{\"$type\":\"Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire\",\"Delay\":321}]}\r\n";
+            string digest;
+            using (var hash = SHA256.Create()) digest = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text))).Replace("-", "").ToLowerInvariant();
+            var save = rootType.GetMethod("WriteRepositoryBot", BindingFlags.Static | BindingFlags.NonPublic);
+            object[] args = { directory, "../../CON:invalid/bot", Guid.NewGuid().ToString("D"), text, digest };
+            string first = (string)save.Invoke(null, args), second = (string)save.Invoke(null, args);
+            Assert(first != second && first.StartsWith(directory + Path.DirectorySeparatorChar) && second.StartsWith(directory + Path.DirectorySeparatorChar));
+            Assert(File.ReadAllText(first) == text && File.ReadAllText(second) == text);
+            args[4] = new string('0', 64);
+            bool rejected = false;
+            try { save.Invoke(null, args); } catch (TargetInvocationException) { rejected = true; }
+            Assert(rejected);
+            Console.WriteLine("PASS: protected remembered-login round trip, secret-free metadata, forgetting, contained automatic GBot downloads and collision preservation.");
+        }
+        finally
+        {
+            if (Path.GetFullPath(directory).StartsWith(Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory), StringComparison.OrdinalIgnoreCase)) Directory.Delete(directory, true);
+        }
     }
     private static void CheckSafeState(JObject state)
     {

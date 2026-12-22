@@ -10,7 +10,7 @@ import {
   type AnimationPlaybackControls,
   type MotionValue
 } from 'motion-v';
-import { computed, onUnmounted, ref, useId, watch, type CSSProperties } from 'vue';
+import { computed, nextTick, onUnmounted, ref, useId, watch, type CSSProperties } from 'vue';
 
 interface SquishSwitchProps {
   checked?: boolean;
@@ -112,6 +112,9 @@ const commit = (next: boolean) => {
   onNow = next;
   if (!isControlled.value) inner.value = next;
   emit('change', next);
+  // A controlled parent can defer or decline a change (for example, a dialog).
+  // Reconcile even when its checked prop remains unchanged.
+  if (isControlled.value) void nextTick(() => { onNow = on.value; });
 };
 
 watch(on, v => (onNow = v));

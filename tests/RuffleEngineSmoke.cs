@@ -5,16 +5,21 @@ using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Security.Cryptography;
 using Microsoft.Web.WebView2.Core;
 
 internal static class RuffleEngineSmoke
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         try
         {
             Assembly assembly = Assembly.LoadFrom("Grimoire Exodus.exe");
+            if (args.Length != 1) throw new InvalidOperationException("The source catalog identity is required.");
+            using (Stream catalog = assembly.GetManifestResourceStream("Grimoire.RufflePackages.json"))
+            using (SHA256 hash = SHA256.Create())
+                AssertEqual(args[0], BitConverter.ToString(hash.ComputeHash(catalog)).Replace("-", ""), "embedded/build catalog parity");
             Type mapType = RequireType(assembly, "Grimoire.Clients.RuffleServerMap");
             object map = Activator.CreateInstance(mapType, true);
             MethodInfo rewrite = mapType.GetMethod("RewriteModified", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -73,6 +78,10 @@ internal static class RuffleEngineSmoke
                 BindingFlags.Static | BindingFlags.NonPublic);
             AssertEqual(true, (bool)isRequiredRuntimeFile.Invoke(null, new object[] { "ruffle.js" }), "runtime allowlist entry");
             AssertEqual(false, (bool)isRequiredRuntimeFile.Invoke(null, new object[] { "README.md" }), "runtime allowlist rejection");
+            object[] availability = { null };
+            AssertEqual(false, (bool)availabilityType.GetMethod("TryGetFailure").Invoke(null, availability), "selected pinned runtime validation");
+            AssertEqual(false, (bool)availabilityType.GetMethod("HasExpectedHash", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { Path.Combine("Ruffle","ruffle.js"), new string('0',64) }), "runtime integrity mismatch rejection");
 
             MethodInfo headerContainsToken = hostType.GetMethod("HeaderContainsToken", BindingFlags.Static | BindingFlags.NonPublic);
             AssertEqual(true, (bool)headerContainsToken.Invoke(null, new object[] { "keep-alive, Upgrade", "upgrade" }), "WebSocket connection token");

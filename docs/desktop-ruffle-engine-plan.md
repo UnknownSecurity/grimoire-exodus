@@ -13,6 +13,9 @@ with a direct-mode control for benchmarking.
 P1.4 adds [internal async UI reads and a synchronous compatibility adapter](ruffle-async-ui.md).
 P1.5 adds [bounded shared-shell admission and cooperative scheduling](ruffle-shared-shell-scheduling.md).
 P2.1 adds [bounded asset streaming and an opt-in public memory-cache experiment](ruffle-asset-streaming.md).
+P2.2 adds [foreground/background policy verification and callback fairness](ruffle-background-policy.md).
+P2.3 adds a [pinned upstream comparison and synthetic animation fixture](ruffle-runtime-comparison.md); 0.7.1 remains the default after testing 0.8.0.
+P3 adds [AVM2, rendering and collector profiling of that fixture](ruffle-bottleneck-profile.md), with diagnostic ablations and instrumentation controls.
 
 Status: implemented behind the experimental desktop engine selector. The
 synthetic bridge, isolation, transport-boundary, fallback, legacy-GBot, and

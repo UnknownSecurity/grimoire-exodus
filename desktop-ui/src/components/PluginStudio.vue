@@ -121,6 +121,12 @@ async function openDraft() {
   initialSource = project.source; editor?.setValue(project.source); dirty.value = false;
   notice.value = "Draft opened. A new name starts from the SDK template.";
 }
+async function openMonitor() {
+  if (dirty.value) throw new Error("Save this draft before opening the monitor example.");
+  const project = await bridge.request<{ name: string; source: string }>("plugins.project", { example: "BotRunMonitor" });
+  name.value = project.name; initialSource = project.source; editor?.setValue(project.source); dirty.value = false;
+  notice.value = "Bot Run Monitor example opened. Test checks the simulator; Run observes the selected client. Save a draft to keep edits.";
+}
 async function exportDll() {
   const buildId = await compile();
   if (!buildId) return;
@@ -154,10 +160,13 @@ onMounted(async () => {
         const prefix = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1);
         const items = prefix.endsWith("Context.Bot.")
           ? ["GetSnapshotAsync", "StartAsync", "StopAsync", "PauseAsync", "ResumeAsync", "LoadAsync"]
-          : prefix.endsWith("Context.") ? ["Bot", "Log", "DelayAsync", "SessionId", "IsTestMode", "ApiVersion", "DataDirectory"]
-          : ["Context", "CancellationToken", "Task", "PluginBase", "PluginEntry", "RunAsync", "TestAsync"];
+          : prefix.endsWith("Context.GetServices().Game.") ? ["GetSnapshotAsync"]
+          : prefix.endsWith("Context.GetServices().Storage.") ? ["ReadTextAsync", "WriteTextAsync", "DeleteAsync"]
+          : prefix.endsWith("Context.GetServices().") ? ["Game", "Storage", "LifetimeToken"]
+          : prefix.endsWith("Context.") ? ["Bot", "Log", "DelayAsync", "SessionId", "IsTestMode", "ApiVersion", "DataDirectory", "GetServices", "WaitForBotAsync", "WaitForGameAsync", "ObserveBotAsync"]
+          : ["Context", "CancellationToken", "Task", "PluginBase", "PluginEntry", "RunAsync", "TestAsync", "GameSnapshot", "BotSnapshot", "IPluginServices", "PluginStorageLimits"];
         return { suggestions: items.map(label => ({ label, insertText: label,
-          kind: monaco.languages.CompletionItemKind.Method, detail: "Grimoire Plugin SDK 1.0",
+          kind: monaco.languages.CompletionItemKind.Method, detail: "Grimoire Plugin SDK 1.1",
           range: new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn) })) };
       }
     });
@@ -171,7 +180,7 @@ onBeforeUnmount(() => { alive = false; ++checkGeneration; window.clearTimeout(ch
 
 <template>
   <section class="workbench-panel plugin-studio" :class="{ 'output-expanded': outputExpanded }" aria-label="Plugin Studio">
-    <header class="studio-heading"><h1>Plugin Studio <small>SDK 1.0</small></h1><label><SettingsSwitch v-model="liveCheck" label="Live C# checking" />Live check</label><span class="lint-status" role="status">{{ checking ? 'Checking…' : lintNotice }}</span></header>
+    <header class="studio-heading"><h1>Plugin Studio <small>SDK 1.1</small></h1><label><SettingsSwitch v-model="liveCheck" label="Live C# checking" />Live check</label><span class="lint-status" role="status">{{ checking ? 'Checking…' : lintNotice }}</span></header>
     <div class="studio-toolbar">
       <input v-model="name" aria-label="Plugin project name" placeholder="Project name" maxlength="64" pattern="[A-Za-z][A-Za-z0-9_]*" :disabled="busy" />
       <select v-model="target" aria-label="Plugin run target"><option value="">Active client</option><option v-for="session in store.snapshot.sessions" :key="session.id" :value="session.id">{{ session.title }}</option></select>
@@ -185,6 +194,7 @@ onBeforeUnmount(() => { alive = false; ++checkGeneration; window.clearTimeout(ch
         <WarmTooltip content="Project files and exports" side="bottom" v-slot="{ describedby }"><button aria-label="Project files and exports" :aria-describedby="describedby" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen"><MoreHorizontal :size="16" /></button></WarmTooltip>
       </WarmTooltipGroup>
       <div v-if="moreOpen" class="studio-more" @keydown.esc="moreOpen = false">
+        <button :disabled="busy" @click="handle(openMonitor); moreOpen = false"><FileCode2 :size="15" />Bot Run Monitor example</button>
         <button :disabled="busy" @click="handle(openDraft); moreOpen = false"><FolderOpen :size="15" />Open draft</button>
         <button :disabled="busy" @click="handle(importSource); moreOpen = false"><FileCode2 :size="15" />Import .cs</button>
         <button :disabled="busy" @click="handle(exportDll); moreOpen = false"><Download :size="15" />Export DLL</button>

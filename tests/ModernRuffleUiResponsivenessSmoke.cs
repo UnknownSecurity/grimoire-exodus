@@ -82,7 +82,7 @@ public sealed class ModernRuffleSmokeHostObject
     }
 }
 
-internal static class ModernRuffleUiResponsivenessSmoke
+internal static partial class ModernRuffleUiResponsivenessSmoke
 {
     private const int OperationTimeoutMilliseconds = 7000;
     private const int MaximumUiResponseMilliseconds = 750;
@@ -124,12 +124,13 @@ internal static class ModernRuffleUiResponsivenessSmoke
             string fixtureDirectory = Path.Combine(Grimoire.Utils.AppPaths.ApplicationDirectory, "Resources", "Shell");
             Directory.CreateDirectory(fixtureDirectory);
             File.WriteAllText(Path.Combine(fixtureDirectory, "index.html"),
-                "<!doctype html><html><body><script>"
+                "<!doctype html><html><body><div id='background-stack' class='ruffle-frame-stack visible' style='left:0;top:0;width:940px;height:550px'></div><script>"
                 + "window.__grimoireSmokeResponse=null;"
                 + "window.chrome.webview.addEventListener('message',function(e){"
                 + "if(e.data&&e.data.event==='engine.ruffle.mount'){"
                 + "var f=document.createElement('iframe');f.name=e.data.payload.name;"
-                + "f.src=e.data.payload.source;document.body.appendChild(f);return;}"
+                + "f.src=e.data.payload.source;document.getElementById('background-stack').appendChild(f);return;}"
+                + "if(e.data&&e.data.event==='engine.ruffle.unmount'){for(const f of document.querySelectorAll('iframe'))if(f.name===e.data.payload.name)f.remove();return;}"
                 + "if(e.data&&e.data.id==='modern-ruffle-smoke')window.__grimoireSmokeResponse=e.data;"
                 + "if(e.data&&typeof e.data.id==='string'&&e.data.id.startsWith('async-'))(window.__asyncResponses??=[]).push(e.data.id);"
                 + "});"
@@ -166,6 +167,7 @@ internal static class ModernRuffleUiResponsivenessSmoke
             application.Frame = frame;
             AssertAdmissionBudgets(shell, application);
             AssertFairBurst(form, shell, browser, application, page, capture);
+            AssertBackgroundClients(shell, browser);
 
             Stopwatch timer = Stopwatch.StartNew();
             ExecuteScript(

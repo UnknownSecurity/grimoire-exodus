@@ -27,6 +27,21 @@ test.beforeEach(async ({ page }) => {
         sessions: [{ id, title: 'Preview client', engine: 'FlashActiveX', isActive: true, isLoggedIn: false, state: 'Ready', loadProgress: 100, botRunning: false, botName: '', botIndex: 0, commandCount: 0, ping: null }] });
       listeners.forEach(listener => listener({ data: { protocol: '1.0', event: 'app.stateChanged', sequence: 1, payload: structuredClone(snapshot) } }));
     };
+    let frameSequence = 100;
+    (window as any).selectRuffleFixture = (index: number, home = false) => {
+      const ids = ['ruffle-fixture-a', 'ruffle-fixture-b'];
+      Object.assign(snapshot, { homeVisible: home, activeSessionId: ids[index], multiClientEnabled: true,
+        sessions: ids.map((id, position) => ({ id, title: `Ruffle fixture ${position + 1}`, engine: 'Ruffle', isActive: position === index,
+          isLoggedIn: false, state: 'Ready', loadProgress: 100, botRunning: position !== index, botName: '', botIndex: 0, commandCount: 0, ping: null })) });
+      listeners.forEach(listener => listener({ data: { protocol: '1.0', event: 'app.stateChanged', sequence: frameSequence++, payload: structuredClone(snapshot) } }));
+    };
+    (window as any).mountRuffleFixtures = () => {
+      ['ruffle-fixture-a', 'ruffle-fixture-b'].forEach((sessionId, index) => listeners.forEach(listener => listener({ data: {
+        protocol: '1.0', event: 'engine.ruffle.mount', sequence: frameSequence++, payload: { sessionId, name: `grimoire-ruffle-fixture-${index}`,
+          source: `http://127.0.0.1:54444/synthetic-fixture-${index}/index.html` }
+      } })));
+      (window as any).selectRuffleFixture(0);
+    };
     const channel = {
       addEventListener: (_type: string, listener: (event: { data: unknown }) => void) => listeners.push(listener),
       postMessage: (message: { protocol: string; id: string; method: string; params: Record<string, unknown> }) => {
@@ -43,6 +58,8 @@ test.beforeEach(async ({ page }) => {
         if (message.method === "home.content.releases") result = { operationId: "releases" };
         if (message.method === "plugins.project") result = { name: "MyPlugin", source: "public class Preview { }" };
         if (message.method === "plugins.status") result = { state: "Idle", output: [] };
+        if (message.method === "settings.releases") result = { operationId: "versions" };
+        if (message.method === "settings.install") result = { operationId: "install" };
         if (message.method === "plugins.check") result = { operationId: "check" };
         if (message.method === "settings.load") result = { preferences, bindings: [], currentVersion: "1.9.0" };
         if (message.method === "settings.save") {
@@ -54,8 +71,13 @@ test.beforeEach(async ({ page }) => {
           };
           return;
         }
+        if (message.method === "workspace.operation" && new URLSearchParams(location.search).has("release-error") && message.params.operationId === "releases") { queueMicrotask(() => reply(undefined, "The public release feed is unavailable.")); return; }
         if (message.method === "workspace.operation") result = { complete: true, result: message.params.operationId === "check"
-          ? { diagnostics: [] } : { releases: [release], source: "https://github.com/UnknownSecurity/grimoire-exodus/releases", fetchedAt: "2026-12-21T00:00:00Z", hasMore: false } };
+          ? { diagnostics: [] } : message.params.operationId === "versions" ? { releases: [
+            { tag: "v1.9.0", version: "1.9.0", current: true, prerelease: false, canInstall: true },
+            { tag: "v1.8.0", version: "1.8.0", current: false, prerelease: false, canInstall: true },
+            { tag: "v2.0.0", version: "2.0.0", current: false, prerelease: true, canInstall: true }
+          ] } : message.params.operationId === "install" ? { installed: false } : { releases: [release], source: "https://github.com/UnknownSecurity/grimoire-exodus/releases", fetchedAt: "2026-12-21T00:00:00Z", hasMore: false } };
         queueMicrotask(() => reply(result));
       }
     };
@@ -67,20 +89,74 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/Home/images/**", route => route.fulfill({ path: path.resolve("../app/Resources/Home/images", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
 });
 
+test("News shows current release notes from the Releases feed", async ({ page }) => {
+  await page.goto("/");
+  const notes = page.getByRole("region", { name: "Release Notes", exact: true });
+  await expect(notes.getByRole("heading", { name: "Grimoire Exodus v1.9.0", exact: true })).toBeVisible();
+  await expect(notes.locator(".release-description strong")).toHaveText("Plugin Studio");
+  await notes.getByRole("button", { name: "View release", exact: true }).click();
+  expect(await page.evaluate(() => (window as any).nativeRequests.some((request: any) => request.method === "home.content.open" && request.params.url.endsWith("/tag/v1.9.0")))).toBe(true);
+});
+test("News release failures provide a retry action", async ({ page }) => {
+  await page.goto("/?release-error");
+  const notes = page.getByRole("region", { name: "Release Notes", exact: true });
+  await expect(notes.getByRole("alert")).toContainText("unavailable");
+  await expect(notes.getByRole("button", { name: "Refresh", exact: true })).toBeEnabled();
+});
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`shared Ruffle frames remain mounted and hidden frames cannot receive input (${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 620 });
+    await page.emulateMedia({ colorScheme });
+    let navigations = 0;
+    await page.route('http://127.0.0.1:54444/**', route => {
+      navigations++;
+      return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="background:#24202d;color:white"><button>Fixture game input</button></body>' });
+    });
+    await page.goto('/');
+    await expect(page.getByText('v1.9.0', { exact: true })).toBeVisible();
+    await page.evaluate(() => (window as any).mountRuffleFixtures());
+    const frames = page.locator('.ruffle-frame-stack iframe');
+    await expect(frames).toHaveCount(2);
+    await expect(frames.nth(0)).toHaveCSS('opacity', '1');
+    await expect(frames.nth(1)).toHaveCSS('display', 'block');
+    await expect(frames.nth(1)).toHaveCSS('opacity', '0');
+    await expect(frames.nth(1)).toHaveAttribute('inert', '');
+    await expect(frames.nth(1)).toHaveAttribute('tabindex', '-1');
+    await expect(frames.nth(1)).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('.ruffle-frame-stack')).toHaveCSS('pointer-events', 'auto');
+    await expect.poll(() => navigations).toBe(2);
+    await page.evaluate(() => (window as any).selectRuffleFixture(1));
+    await expect(frames.nth(1)).toHaveCSS('opacity', '1');
+    await expect(frames.nth(1)).not.toHaveAttribute('inert');
+    await expect(frames.nth(0)).toHaveAttribute('inert', '');
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/ruffle-background-${colorScheme}.png` });
+    await page.evaluate(() => (window as any).selectRuffleFixture(1, true));
+    await expect(page.locator('.ruffle-frame-stack')).toHaveAttribute('inert', '');
+    await expect(page.locator('.ruffle-frame-stack')).toHaveCSS('opacity', '0');
+    await expect(page.locator('.ruffle-frame-stack')).toHaveCSS('pointer-events', 'none');
+    await expect(frames.nth(1)).toHaveAttribute('inert', '');
+    expect(await frames.nth(1).evaluate(element => element.clientWidth)).toBeGreaterThan(0);
+    expect(navigations).toBe(2);
+  });
+}
+
 for (const width of [960, 1130]) {
-  test(`carousel controls stay below every action at ${width}×620`, async ({ page }) => {
+  test(`carousel controls share the action row at ${width}×620`, async ({ page }) => {
     await page.setViewportSize({ width, height: 620 });
     await page.goto("/");
     await expect(page.getByText("v1.9.0", { exact: true })).toBeVisible();
-    for (const label of ["Show 1.9.0", "Show Plugin SDK 1.0", "Show Official Artix calendar"]) {
+    for (const label of ["Show 1.9.0", "Show Plugin SDK 1.1", "Show Official Artix calendar"]) {
       await page.getByRole("button", { name: label, exact: true }).click();
       const action = await page.locator(".news-carousel .hero-actions").boundingBox();
       const controls = await page.locator(".carousel-controls").boundingBox();
       const hero = await page.locator(".news-carousel").boundingBox();
       expect(action).not.toBeNull(); expect(controls).not.toBeNull(); expect(hero).not.toBeNull();
-      expect(controls!.y).toBeGreaterThanOrEqual(action!.y + action!.height + 12);
+      expect(Math.abs((controls!.y + controls!.height / 2) - (action!.y + action!.height / 2))).toBeLessThanOrEqual(2);
+      expect(controls!.x).toBeGreaterThan(action!.x + action!.width);
       expect(controls!.y + controls!.height).toBeLessThanOrEqual(hero!.y + hero!.height);
     }
+    expect(await page.locator(".news-carousel").evaluate(element=>element.nextElementSibling?.classList.contains("android-promo"))).toBe(true);
     await page.screenshot({ path: `../.tools/ui-validation-artifacts/carousel-${width}.png` });
   });
 
@@ -246,4 +322,61 @@ test.describe("operation motion", () => {
     await page.evaluate(() => (window as any).completeSettingsSave());
     await expect(marker).toHaveAttribute("data-status", "done");
   });
+});
+
+test("Release Notes and accordions use two columns at 960x620", async ({ page }, testInfo) => {
+  await page.setViewportSize({width:960,height:620}); await page.goto("/");
+  await expect(page.getByRole("navigation", {name:"Home actions"}).getByRole("button", {name:"Release Notes",exact:true})).toBeVisible();
+  const notes = page.getByRole("region", {name:"Release Notes",exact:true});
+  await expect(notes).toBeVisible();
+  const left = await notes.boundingBox(), right = await page.getByRole("region", {name:"Grimoire Home tools"}).boundingBox();
+  expect(right!.x).toBeGreaterThanOrEqual(left!.x + left!.width);
+  expect(Math.abs(right!.y-left!.y)).toBeLessThanOrEqual(2);
+  expect(await page.locator(".home-workspace").evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath("release-notes-columns.png")});
+});
+test("Settings use consistent control widths and per-row version actions", async ({page})=>{
+  await page.goto("/"); await page.getByRole("button",{name:"Open settings",exact:true}).click();
+  await page.getByRole("navigation",{name:"Settings actions"}).getByRole("button",{name:"Performance",exact:true}).click();
+  const widths = await page.locator(".modern-settings .setting-row select, .modern-settings .setting-row input[type=number]").evaluateAll(elements=>elements.map(element=>Math.round(element.getBoundingClientRect().width)));
+  expect(new Set(widths).size).toBe(1);
+  const offsets = await page.locator(".modern-settings .setting-row:has(.settings-toggle)").evaluateAll(rows=>rows.map(row=>{
+    const toggle=row.querySelector(".settings-toggle")!.getBoundingClientRect(); const bounds=row.getBoundingClientRect();
+    return bounds.right-toggle.right-parseFloat(getComputedStyle(row).paddingRight);
+  }));
+  expect(offsets.length).toBeGreaterThan(0); expect(offsets.every(offset=>Math.abs(offset)<=1)).toBe(true);
+  await page.getByRole("navigation",{name:"Settings actions"}).getByRole("button",{name:"Version",exact:true}).click();
+  const table = page.getByRole("table",{name:"Available versions"});
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await expect(table.getByRole("button",{name:"Use version 1.9.0",exact:true})).toBeDisabled();
+  await table.getByRole("button",{name:"Use version 1.8.0",exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).nativeRequests.some((request:any)=>request.method==="settings.install"&&request.params.tag==="v1.8.0"))).toBe(true);
+});
+test("Plugin documentation has collapsible section navigation", async ({page})=>{
+  await page.goto("/"); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Plugins",exact:true}).click();
+  await page.getByRole("navigation",{name:"Plugins actions"}).getByRole("button",{name:"Documentation",exact:true}).click();
+  const navigation = page.getByRole("navigation",{name:"Documentation sections"});
+  await navigation.getByRole("button",{name:"SDK reference",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Available APIs",exact:true})).toBeVisible();
+  await navigation.getByRole("button",{name:"Samples",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Bot Run Monitor",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Wait for a logged-in client",exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Remember a plugin preference",exact:true})).toBeAttached();
+  await expect(page.getByRole("heading",{name:"Observe a bot until stopped",exact:true})).toBeAttached();
+  expect(await page.locator(".docs-layout").evaluate(element=>parseFloat(getComputedStyle(element).transitionDuration))).toBeLessThanOrEqual(0.001);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await expect(page.locator(".docs-layout")).toHaveCSS("transition-duration","0.18s");
+  await page.getByRole("button",{name:"Collapse documentation navigation",exact:true}).click();
+  await expect(navigation).toBeHidden();
+  await page.getByRole("button",{name:"Expand documentation navigation",exact:true}).click();
+  await expect(navigation).toBeVisible();
+});
+
+test("hero transitions animate normally and respect reduced motion",async({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"}); await page.goto("/");
+  await page.getByRole("button",{name:"Show Plugin SDK 1.1",exact:true}).click();
+  await expect(page.locator(".hero-copy h1")).toHaveText("Build your own Grimoire plugins.");
+  await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0.25s, 0.25s, 0.25s");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0s");
 });

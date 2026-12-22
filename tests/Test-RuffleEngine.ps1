@@ -7,6 +7,9 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+& (Join-Path $PSScriptRoot 'Test-RuffleRuntimeCatalog.ps1')
+& (Join-Path $PSScriptRoot 'Test-RuffleAnimationComparison.ps1')
+& (Join-Path $PSScriptRoot 'Test-RuffleFixtureProfileSummary.ps1')
 $rootDirectory = Split-Path -Parent $PSScriptRoot
 $outputDirectory = if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     Join-Path $rootDirectory "app\bin\$Configuration"
@@ -24,6 +27,7 @@ $client = Join-Path $outputDirectory "Grimoire Exodus.exe"
 $clientProbe = Join-Path $outputDirectory "Grimoire.dll"
 $smokeExecutable = Join-Path $outputDirectory "RuffleEngineSmoke-$PID.exe"
 $webViewCore = Join-Path $outputDirectory "Microsoft.Web.WebView2.Core.dll"
+& (Join-Path $PSScriptRoot 'Test-RuffleFixtureProfiler.ps1') -Configuration $Configuration -OutputDirectory $outputDirectory
 
 foreach ($requiredPath in @($compiler, $source, $client, $webViewCore, (Join-Path $outputDirectory "Ruffle\ruffle.js"))) {
     if (-not (Test-Path -LiteralPath $requiredPath)) {
@@ -43,7 +47,8 @@ try {
 
     Push-Location $outputDirectory
     try {
-        & $smokeExecutable
+        $catalogHash = (Get-FileHash -LiteralPath (Join-Path $rootDirectory 'app\Runtime\RufflePackages.json') -Algorithm SHA256).Hash
+        & $smokeExecutable $catalogHash
         if ($LASTEXITCODE -ne 0) {
             throw "Ruffle smoke test failed with exit code $LASTEXITCODE."
         }

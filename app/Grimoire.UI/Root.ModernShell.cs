@@ -218,6 +218,7 @@ namespace Grimoire.UI
 
             bool wasActive = modernShellActive;
             modernShellActive = false;
+            for (int i = 0; i < 4; i++) DisposeLegionnairePreview(i);
             modernGameViewportBounds = Rectangle.Empty;
             RestoreLegacyWindowFrame();
             if (wasActive)
@@ -266,7 +267,7 @@ namespace Grimoire.UI
                 workspace.Host.Dock = DockStyle.None;
                 bool requiresVisibleInitialization = workspace.Session.FlashBridge.Engine == GameEngineKind.Ruffle
                     && workspace.Session.State == ClientSessionState.Initializing;
-                workspace.Host.Bounds = bounds.IsEmpty && requiresVisibleInitialization
+                workspace.Host.Bounds = bounds.IsEmpty && (requiresVisibleInitialization || IsLegionnaire(workspace.Session))
                     ? GamePanel.ClientRectangle
                     : bounds;
 
@@ -342,6 +343,7 @@ namespace Grimoire.UI
                 return;
 
             modernShellHost.BringToFront();
+            LayoutLegionnairePreviews();
             if (homeWorkspaceVisible || modernGameViewportBounds.IsEmpty)
                 return;
 
@@ -376,6 +378,7 @@ namespace Grimoire.UI
                         ["state"] = session.State.ToString(),
                         ["engine"] = session.FlashBridge.Engine.ToString(),
                         ["isActive"] = ReferenceEquals(active, session),
+                        ["supportControlled"] = IsSupportControlled(session),
                         ["isLoggedIn"] = session.GameState.IsLoggedIn,
                         ["loadProgress"] = session.LoadProgress,
                         ["ping"] = session.LatestPingLatency.HasValue
@@ -408,6 +411,9 @@ namespace Grimoire.UI
                 ["version"] = AppVersion,
                 ["nativeTooltips"] = true,
                 ["workspace"] = modernWorkspace,
+                ["legionnaire"] = BuildLegionnaireState(),
+                ["accountsRuntime"] = BuildAccountsRuntime(),
+                ["accountPreviews"] = BuildAccountPreviewStatuses(),
                 ["homeVisible"] = homeWorkspaceVisible,
                 ["hideDeviceStats"] = GetDesktopPreferences().HideDeviceStats,
                 ["windowState"] = WindowState.ToString(),
@@ -445,6 +451,9 @@ namespace Grimoire.UI
                 || method.StartsWith("home.content.", StringComparison.Ordinal)
                 || method.StartsWith("settings.", StringComparison.Ordinal))
                 return InvokeWorkbench(method, parameters);
+            if (method.StartsWith("accounts.", StringComparison.Ordinal)) return InvokeAccounts(method, parameters);
+            if (method == "legionnaire.previews") return UpdateLegionnairePreviews(parameters);
+            if (method.StartsWith("legionnaire.", StringComparison.Ordinal)) return InvokeLegionnaire(method, parameters);
             if (method.StartsWith("repository.", StringComparison.Ordinal)) return InvokeRepository(method, parameters);
             switch (method)
             {
@@ -648,6 +657,8 @@ namespace Grimoire.UI
             ClientSession session = FindClientById(id);
             if (session == null || session.IsDisposed)
                 throw new ModernUiActionException("SESSION_NOT_FOUND", "That AQW client is no longer available.");
+            if (IsSupportControlled(session))
+                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support for this account in Home > Accounts before controlling it.");
             return session;
         }
 

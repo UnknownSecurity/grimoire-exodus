@@ -1,8 +1,15 @@
-.home-hero.news-carousel { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 24px; row-gap: 20px; padding: 20px; }
+.home-hero.news-carousel { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: 20px; row-gap: 12px; padding: 18px; min-height:0; }
 .news-carousel .hero-copy { min-width: 0; }
 .news-carousel .hero-emblem { grid-column: 2; grid-row: 1; }
-.news-carousel h1 { min-height: 2.4em; }
-.news-carousel .carousel-controls { position: static; grid-column: 1 / -1; grid-row: 2; display: flex; align-items: center; gap: 10px; min-height: 24px; }
+.news-carousel .hero-copy h1 { min-height:0; font-size:26px; line-height:1.2; margin:8px 0; }
+.news-carousel p { margin:0; }
+.hero-slide-enter-active, .hero-slide-leave-active { transition:opacity .18s ease, transform .18s ease; }
+.hero-slide-enter-from { opacity:0; transform:translateY(6px); }
+.hero-slide-leave-to { opacity:0; transform:translateY(-6px); }
+.carousel-controls .carousel-dot { transition:width .25s ease, background-color .25s ease, transform .25s ease; }
+.news-carousel .hero-footer { grid-column:1 / -1; grid-row:2; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.news-carousel .hero-actions { margin:0; }
+.news-carousel .carousel-controls { position: static; display: flex; align-items: center; gap: 10px; min-height: 24px; }
 .carousel-controls button { display: inline-flex; align-items: center; justify-content: center; padding: 3px; border: 0; color: var(--muted); background: transparent; cursor: pointer; }
 .carousel-controls button:hover { color: var(--text); }
 .carousel-controls .carousel-dot { width: 7px; height: 7px; padding: 0; border-radius: 50%; background: var(--border); }
@@ -68,3 +75,9 @@
 .calendar-event button:hover { color: var(--accent-strong); }
 @media (max-width: 1000px) { .calendar-count-label { display: none; } .feed-controls { flex-wrap: wrap; } .home-workspace { padding: 12px; } .event-date { width: 80px; } }
 @media (prefers-reduced-motion: reduce) { .news-carousel * { transition: none !important; } }
+
+.home-workspace .home-dashboard { grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr); }
+.home-dashboard > * { min-width:0; }
+.home-dashboard .release-card > header > div { min-width:0; }
+.home-dashboard .release-card h2 { overflow-wrap:anywhere; }
+@media(max-width:760px) { .home-workspace .home-dashboard { grid-template-columns:minmax(0,1fr); } }

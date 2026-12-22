@@ -219,6 +219,7 @@ namespace Grimoire.UI
             InitializeMultiClientWorkspace();
             InitializeHome();
             InitializeModernShellFeature();
+            InitializeLegionnaire();
             ApplyBranding();
             InitializeQuickBots();
             InitializeUpdateButton();
@@ -1966,6 +1967,8 @@ namespace Grimoire.UI
         {
             if (disposing)
             {
+                legionnaireTimer?.Dispose();
+                for (int i = 0; i < 4; i++) DisposeLegionnairePreview(i);
                 repositoryAuthentication.Dispose();
                 DisposeModernShell();
                 metricsTimer?.Stop();

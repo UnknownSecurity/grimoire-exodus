@@ -23,7 +23,6 @@ import {
   Keyboard,
   Layers3,
   ListTree,
-  LockKeyhole,
   MapPin,
   Maximize2,
   Minus,
@@ -39,6 +38,7 @@ import {
   Save,
   Settings,
   ShieldCheck,
+  Users,
   SkipForward,
   SlidersHorizontal,
   Smartphone,
@@ -46,7 +46,6 @@ import {
   Square,
   SquareTerminal,
   Stethoscope,
-  Trash2,
   MessageSquare,
   Wrench,
   Copy,
@@ -60,6 +59,7 @@ import { resolveWorkspaceRoute } from "./workspaceNavigation";
 import { createNativeTooltipRenderer } from "./nativeTooltips";
 const PluginStudio = defineAsyncComponent(() => import("./components/PluginStudio.vue"));
 import PluginDocumentation from "./components/PluginDocumentation.vue";
+import Accounts from "./components/Accounts.vue";
 import ModernSettings from "./components/ModernSettings.vue";
 const BotRepository = defineAsyncComponent(() => import("./components/BotRepository.vue"));
 import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
@@ -153,7 +153,7 @@ const homePanel = ref("news");
 const settingsPanel = ref("general");
 const studioVisited = ref(false);
 const settingsVisited = ref(false);
-const isWorkbench = computed(() => ["plugins", "settings", "repository"].includes(route.value));
+const isWorkbench = computed(() => ["plugins", "settings", "repository", "accounts"].includes(route.value));
 const gameSlot = ref<HTMLElement | null>(null);
 const ruffleFrames = ref<RuffleFrameSnapshot[]>([]);
 const gameViewportStyle = ref<Record<string, string>>({
@@ -168,11 +168,6 @@ const selectedCell = ref("");
 const selectedPad = ref("");
 const availablePadChoices = ref<string[]>([]);
 const openAccordion = ref<string | null>(null);
-const accountFormOpen = ref(false);
-const accountLabel = ref("");
-const accountUsername = ref("");
-const accountPassword = ref("");
-const accountRemovalId = ref("");
 const homeNotice = ref("");
 const actionNotice = ref("");
 const homeState = ref<HomeSnapshot>({
@@ -223,7 +218,6 @@ const showStatusCards = computed(() => !store.snapshot.hideDeviceStats && statsV
 const isMaximized = computed(() => store.snapshot.windowState === "Maximized");
 const cellOptions = computed(() => uniqueChoices(store.snapshot.location.cells, store.snapshot.location.cell));
 const padOptions = computed(() => uniqueChoices(availablePadChoices.value, selectedPad.value));
-const accountFormValid = computed(() => accountUsername.value.trim().length > 0 && accountPassword.value.length > 0);
 const reportFormValid = computed(() => reportSubject.value.trim().length >= 5 && reportDetails.value.trim().length >= 20);
 const botProgress = computed(() => {
   const total = Math.max(0, store.snapshot.activeBot.commandCount);
@@ -280,7 +274,8 @@ const sections: Record<string, ShellSection> = {
 };
 
 const homeActions: ShellAction[] = [
-  { id: "news", label: "News", description: "Updates and your Home dashboard.", icon: Newspaper },
+  { id: "news", label: "Release Notes", description: "Updates and your Home dashboard.", icon: Newspaper },
+  { id: "accounts", label: "Accounts", description: "Save accounts, choose a master, and manage supporters.", icon: Users },
   { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
   { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
 ];
@@ -344,7 +339,7 @@ const optionActions = computed<ShellAction[]>(() => [
   { id: "fast-walk", label: "Fast Walk Speed", description: "Use the legacy accelerated movement speed.", icon: Footprints, kind: "option", checked: store.snapshot.options.fastWalk, requiresSession: true }
 ]);
 
-const currentSection = computed(() => sections[route.value === "repository" ? "bots" : route.value] ?? sections.home);
+const currentSection = computed(() => sections[route.value === "repository" ? "bots" : route.value === "accounts" ? "home" : route.value] ?? sections.home);
 const routeActions = computed<ShellAction[]>(() => {
   switch (route.value) {
     case "bots": return botActions.value;
@@ -354,6 +349,7 @@ const routeActions = computed<ShellAction[]>(() => {
     case "options": return optionActions.value;
     case "plugins": return pluginActions;
     case "settings": return settingsActions;
+    case "accounts":
     case "home": return homeActions;
     default: return [];
   }
@@ -391,7 +387,7 @@ function revealScrollbars() {
 async function selectRoute(id: string) {
   if (id === "bots" && !activeSession.value) id = "repository";
   route.value = id;
-  if (["plugins", "settings", "repository"].includes(id)) await invoke("workspace.open", { workspace: id });
+  if (["plugins", "settings", "repository", "accounts"].includes(id)) await invoke("workspace.open", { workspace: id });
   else await invoke(id === "home" ? "navigation.home" : "navigation.client");
   if (id === "home") await refreshHomeState();
 }
@@ -450,7 +446,11 @@ function isActionDisabled(action: ShellAction) {
 }
 
 async function runShellAction(action: ShellAction) {
-  if (route.value === "home") { homePanel.value = action.id; return; }
+  if (route.value === "home" || route.value === "accounts") {
+    if (action.id === "accounts") await selectRoute("accounts");
+    else { if (route.value !== "home") await selectRoute("home"); homePanel.value = action.id; }
+    return;
+  }
   if (isActionDisabled(action)) return;
   if (action.id === "bot-repository") { await selectRoute("repository"); return; }
   if (route.value === "repository" && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
@@ -619,37 +619,6 @@ function applyHomeState(state: HomeSnapshot | undefined) {
 
 async function refreshHomeState() {
   applyHomeState(await requestHome<HomeSnapshot>("home.getState"));
-}
-
-async function saveAccount() {
-  if (!accountFormValid.value) return;
-  const state = await requestHome<HomeSnapshot>("home.accounts.save", {
-    label: accountLabel.value,
-    username: accountUsername.value,
-    password: accountPassword.value
-  });
-  applyHomeState(state);
-  if (state?.success) {
-    accountLabel.value = "";
-    accountUsername.value = "";
-    accountPassword.value = "";
-    accountFormOpen.value = false;
-  }
-}
-
-async function openAccount(account: AccountSnapshot) {
-  if (account.active) return;
-  applyHomeState(await requestHome<HomeSnapshot>("home.accounts.open", { id: account.id }));
-}
-
-async function removeAccount(account: AccountSnapshot) {
-  if (accountRemovalId.value !== account.id) {
-    accountRemovalId.value = account.id;
-    homeNotice.value = `Select remove again to confirm deleting ${account.label || account.username} from the locker.`;
-    return;
-  }
-  accountRemovalId.value = "";
-  applyHomeState(await requestHome<HomeSnapshot>("home.accounts.remove", { id: account.id }));
 }
 
 async function openBotFolder() {
@@ -860,7 +829,7 @@ watch(route, value => {
   void bridge.request("workspace.focus", { editing: false }).catch(() => undefined);
 });
 watch(() => store.snapshot.workspace, value => {
-  if (value === "plugins" || value === "settings" || value === "repository") route.value = value;
+  if (value === "plugins" || value === "settings" || value === "repository" || value === "accounts") route.value = value;
 });
 watch(() => store.snapshot.hideDeviceStats, (hidden) => {
   if (hidden) statsVisible.value = false;
@@ -931,9 +900,9 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ active: route === item.id || (item.id === 'bots' && route === 'repository') }"
+          :class="{ active: route === item.id || (item.id === 'bots' && route === 'repository') || (item.id === 'home' && route === 'accounts') }"
           :aria-label="item.label"
-          :aria-current="route === item.id || (item.id === 'bots' && route === 'repository') ? 'page' : undefined"
+          :aria-current="route === item.id || (item.id === 'bots' && route === 'repository') || (item.id === 'home' && route === 'accounts') ? 'page' : undefined"
           :aria-describedby="describedby"
           @click="selectRoute(item.id)"
         >
@@ -986,6 +955,8 @@ onBeforeUnmount(() => {
     <div
       class="ruffle-frame-stack"
       :class="{ visible: showRuffleFrame }"
+      :inert="!showRuffleFrame"
+      :aria-hidden="!showRuffleFrame"
       :style="gameViewportStyle"
       aria-label="Ruffle AQW client"
     >
@@ -995,6 +966,9 @@ onBeforeUnmount(() => {
         :name="frame.name"
         :src="frame.source"
         :class="{ active: activeSession?.id === frame.sessionId }"
+        :inert="!showRuffleFrame || activeSession?.id !== frame.sessionId"
+        :tabindex="showRuffleFrame && activeSession?.id === frame.sessionId ? 0 : -1"
+        :aria-hidden="!showRuffleFrame || activeSession?.id !== frame.sessionId"
         title="AQW Ruffle client"
       ></iframe>
     </div>
@@ -1013,8 +987,8 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
-          :aria-current="route === 'repository' && item.id === 'bot-repository' ? 'page' : undefined"
+          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'accounts' && item.id === 'accounts') || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
+          :aria-current="(route === 'repository' && item.id === 'bot-repository') || (route === 'accounts' && item.id === 'accounts') ? 'page' : undefined"
           :disabled="isActionDisabled(item)"
           :aria-label="item.label"
           :aria-description="item.description"
@@ -1042,7 +1016,7 @@ onBeforeUnmount(() => {
       </section>
     </aside>
 
-    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench }">
+    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'accounts' && store.snapshot.multiClientEnabled }">
       <div class="chrome-toasts" aria-live="polite" aria-atomic="true">
         <Transition name="toast">
           <div v-if="store.error" class="error-toast" role="alert">{{ store.error }}</div>
@@ -1057,13 +1031,15 @@ onBeforeUnmount(() => {
           :key="session.id"
           class="client-tab"
           :class="{ active: session.isActive && !store.snapshot.homeVisible }"
+          :disabled="session.supportControlled"
+          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Home > Accounts to control it.' : session.title"
           type="button"
           @click="activateSession(session.id)"
         >
           <Monitor :size="16" />
-          <span>{{ session.title }}</span>
+          <span>{{ session.title }}</span><small v-if="session.supportControlled" class="support-client-badge" aria-hidden="true">Support</small>
           <span class="mini-dot" :class="{ running: session.botRunning }"></span>
-          <X :size="14" class="tab-close" @click="closeSession(session.id, $event)" />
+          <X v-if="!session.supportControlled" :size="14" class="tab-close" @click="closeSession(session.id, $event)" />
         </button>
         <button
           key="add-client"
@@ -1090,6 +1066,7 @@ onBeforeUnmount(() => {
           <span class="android-promo-action">View Android release <ArrowRight :size="15" /></span>
         </button>
 
+
         <Transition name="toast">
           <div v-if="homeNotice" class="home-notice" role="status">
             <span>{{ homeNotice }}</span>
@@ -1098,42 +1075,7 @@ onBeforeUnmount(() => {
         </Transition>
 
         <div class="home-dashboard">
-          <section class="home-panel account-locker">
-            <header class="home-panel-heading">
-              <span class="home-panel-title"><LockKeyhole :size="18" /><span><strong>Account Locker</strong><small>Encrypted for your current Windows account.</small></span></span>
-              <button class="compact-button" type="button" @click="accountFormOpen = !accountFormOpen"><CirclePlus :size="15" />Add</button>
-            </header>
-            <TransitionGroup name="list-item" tag="div" class="account-list">
-              <p v-if="!homeState.accounts.length" key="empty-accounts" class="empty-state">No saved accounts yet.</p>
-              <article v-for="account in homeState.accounts" :key="account.id" class="account-row" :class="{ active: account.active }">
-                <button class="account-open" type="button" :disabled="account.active" @click="openAccount(account)">
-                  <img v-if="account.portraitDataUri" :src="account.portraitDataUri" alt="" />
-                  <span v-else class="account-initial">{{ (account.characterName || account.label || account.username || '?').charAt(0).toUpperCase() }}</span>
-                  <span class="account-copy">
-                    <strong>{{ account.label || account.characterName || account.username }}</strong>
-                    <small>{{ account.characterName || account.username }}</small>
-                    <em v-if="account.characterClass || account.characterLevel">
-                      {{ account.characterClass || 'Class unavailable' }}<template v-if="account.characterLevel"> · Level {{ account.characterLevel }}</template>
-                    </em>
-                  </span>
-                  <span v-if="account.active" class="account-active">In use</span>
-                </button>
-                <button class="account-remove" :class="{ confirm: accountRemovalId === account.id }" type="button" :title="accountRemovalId === account.id ? 'Select again to confirm removal' : 'Remove account'" :aria-label="`Remove ${account.label || account.username}`" @click="removeAccount(account)"><X v-if="accountRemovalId === account.id" :size="15" /><Trash2 v-else :size="15" /></button>
-              </article>
-            </TransitionGroup>
-            <Transition name="form-panel">
-              <form v-if="accountFormOpen" class="account-form" autocomplete="off" @submit.prevent="saveAccount">
-                <label>Display name<input v-model="accountLabel" type="text" maxlength="60" placeholder="Main, farming alt, support…" /></label>
-                <label>AQW username<input v-model="accountUsername" type="text" maxlength="100" autocomplete="off" required /></label>
-                <label>AQW password<input v-model="accountPassword" type="password" maxlength="256" autocomplete="new-password" required /></label>
-                <div class="form-actions">
-                  <button class="ghost-button" type="button" @click="accountFormOpen = false">Cancel</button>
-                  <button class="compact-button primary" type="submit" :disabled="!accountFormValid">Save securely</button>
-                </div>
-              </form>
-            </Transition>
-          </section>
-
+          <HomeFeed kind="releases" :current-version="store.snapshot.version" />
           <section class="home-accordions" aria-label="Grimoire Home tools">
             <article class="home-accordion" :class="{ open: openAccordion === 'bots' }">
               <header>
@@ -1173,7 +1115,7 @@ onBeforeUnmount(() => {
                 <div v-if="openAccordion === 'roadmap'" class="accordion-body">
                   <ul class="roadmap-list">
                     <li><span>✓</span>Current AQW client compatibility<strong>Done</strong></li>
-                    <li><span>✓</span>Encrypted one-click Account Locker<strong>Done</strong></li>
+                    <li><span>✓</span>Unified account management and support<strong>Done</strong></li>
                     <li><span>✓</span>Experimental multi-client workspace<strong>Done</strong></li>
                     <li><span>✓</span>Bundled native Flash runtime and verified updates<strong>Done</strong></li>
                     <li><span>✓</span>Self-contained Linux AppImage release package<strong>Done</strong></li>
@@ -1211,11 +1153,13 @@ onBeforeUnmount(() => {
             </article>
           </section>
         </div>
+
         </template>
         <HomeFeed v-else :kind="homePanel === 'releases' ? 'releases' : 'calendar'" />
       </section>
 
       <div v-show="isWorkbench" class="workbench-host">
+        <Accounts v-if="route === 'accounts'" />
         <BotRepository v-if="route === 'repository'" />
         <PluginStudio v-if="studioVisited" v-show="route === 'plugins' && pluginPanel === 'plugin-studio'" />
         <PluginDocumentation v-if="route === 'plugins' && pluginPanel === 'plugin-documentation'" />
@@ -1285,8 +1229,9 @@ onBeforeUnmount(() => {
         :disabled="!activeSession?.isLoggedIn || actionPending"
         @click="openTool('bank')"
       >
-        <Archive :size="16" />
+        <Banknote :size="16" />
       </button>
+      <button v-if="store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
       <div class="status-actions">
         <div v-if="store.snapshot.location.available" class="location-controls">
           <label title="Current cell"><span>Cell</span><select v-model="selectedCell" @focus="refreshLocation" @change="refreshPadsForCell"><option value="" disabled>Select cell</option><option v-for="cell in cellOptions" :key="cell" :value="cell">{{ cell }}</option></select></label>
