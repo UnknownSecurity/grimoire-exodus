@@ -285,7 +285,7 @@ namespace Grimoire.UI
                             map = master.GameState.MapArea;
                             cell = Player.Cell;
                             pad = Player.Pad;
-                            if (Player.HasTarget) target = Flash.Instance.GetGameObject<string>("world.myAvatar.target.objData.strMonName");
+                            target = Flash.Call<string>("GetSupportTarget");
                         }
                     }
                 }
@@ -374,8 +374,12 @@ namespace Grimoire.UI
                     slot.Status = "SUPPORTING";
                     if (!string.IsNullOrWhiteSpace(target))
                     {
-                        Flash.Call("AttackMonster", target);
-                        Flash.Call("UseSkill", ((slot.Skill++ % 4) + 1).ToString());
+                        if (Flash.Call<bool>("AttackSupportTarget", target))
+                        {
+                            Flash.Call("UseSkill", "0");
+                            Flash.Call("UseSkill", ((slot.Skill++ % 4) + 1).ToString());
+                        }
+                        else { Player.CancelAutoAttack(); Player.CancelTarget(); }
                     }
                     else { Player.CancelAutoAttack(); Player.CancelTarget(); }
                 }

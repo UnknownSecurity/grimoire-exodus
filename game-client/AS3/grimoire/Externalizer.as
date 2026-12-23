@@ -114,6 +114,8 @@
             this.addCallback("HasActiveBoost", Player.hasActiveBoost);
 			this.addCallback("EquipPotion", Player.equipUseableItem);
             this.addCallback("AttackMonster", Player.attackMonster);
+            this.addCallback("GetSupportTarget", Player.supportTarget);
+            this.addCallback("AttackSupportTarget", Player.attackSupportTarget);
             this.addCallback("HasTargetByID", Player.hasTargetByID);
 			this.addCallback("ChangeClassName", Player.changeClass);
             this.addCallback("CancelTarget", Player.cancelTarget);

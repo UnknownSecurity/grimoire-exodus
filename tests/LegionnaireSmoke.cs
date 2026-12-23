@@ -285,6 +285,26 @@ internal static class LegionnaireSmoke
         }
     }
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static void TestStablePreviewOrder()
+    {
+        using (var panel = new System.Windows.Forms.Panel())
+        using (var shell = new System.Windows.Forms.Panel())
+        using (var first = new System.Windows.Forms.Panel())
+        using (var second = new System.Windows.Forms.Panel())
+        {
+            panel.Controls.Add(shell); panel.Controls.Add(first); panel.Controls.Add(second);
+            var order = typeof(Root).GetMethod("ApplyModernSurfaceOrder", BindingFlags.NonPublic | BindingFlags.Static);
+            var surfaces = new System.Windows.Forms.Control[] { first, second, shell };
+            order.Invoke(null, new object[] { panel.Controls, surfaces });
+            Check(panel.Controls.GetChildIndex(first) == 0 && panel.Controls.GetChildIndex(second) == 1,
+                "Character previews were not layered above the shell.");
+            int layouts = 0; panel.Layout += delegate { layouts++; };
+            for (int i = 0; i < 100; i++) order.Invoke(null, new object[] { panel.Controls, surfaces });
+            Check(layouts == 0, "Unchanged preview updates repeatedly reordered native windows.");
+            order.Invoke(null, new object[] { panel.Controls, new System.Windows.Forms.Control[] { shell } });
+            Check(panel.Controls.GetChildIndex(shell) == 0, "Leaving Accounts did not restore the shell.");
+        }
+    }
     private static void TestPendingLoginReplacement()
     {
         var root = (Root)FormatterServices.GetUninitializedObject(typeof(Root));
@@ -310,7 +330,7 @@ internal static class LegionnaireSmoke
     [STAThread]
     private static int Main(string[] args)
     {
-        try { TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); Run(); Console.WriteLine("PASS: Legionnaire settings round trips, malformed-file recovery, preview boundaries, Home assignment before login, actionable validation, account role promotion, missed-login recovery, recovered summon dispatch, pending login replacement, startup gates, travel, support and session isolation."); return 0; }
+        try { TestStablePreviewOrder(); TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); Run(); Console.WriteLine("PASS: stable preview layering, settings, account roles, startup gates, travel, exact support targets and session isolation."); return 0; }
         catch (Exception exception) { Console.Error.WriteLine(exception); return 1; }
     }
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -343,7 +363,7 @@ internal static class LegionnaireSmoke
             Set(root, "legionnaireMaster", master);
             Set(slot, "Session", supporter);
             MethodInfo tick = typeof(Root).GetMethod("TickLegionnaireSlot", Hidden);
-            Action step = () => tick.Invoke(root, new object[] { slot, "training-12345", "Arena", "Spawn", "Training Dummy" });
+            Action step = () => tick.Invoke(root, new object[] { slot, "training-12345", "Arena", "Spawn", "17" });
             Func<string> status = () => (string)slotType.GetField("Status", Hidden).GetValue(slot);
             supporter.GameState.MapArea = "battleon-1";
             step(); Check(status() == "RETURNING", "Requested mode did not park at Yulgar.");
@@ -354,7 +374,15 @@ internal static class LegionnaireSmoke
             Set(slot, "Summoned", true); Set(slot, "NextMove", DateTime.MinValue); step();
             Check(status() == "FOLLOWING", "Summon did not follow the master.");
             supporter.GameState.MapArea = "training-12345"; supportBridge.Cell = "Arena"; step();
-            Check(status() == "SUPPORTING" && supportBridge.Calls.Contains("AttackMonster:Training Dummy") && supportBridge.Calls.Contains("UseSkill:1"), "Support did not assist the master target.");
+            Check(status() == "SUPPORTING" && supportBridge.Calls.Contains("AttackSupportTarget:17") && supportBridge.Calls.Contains("UseSkill:1"), "Support did not assist the master's exact target instance.");
+            supportBridge.Calls.Clear();
+            tick.Invoke(root, new object[] { slot, "training-12345", "Arena", "Spawn", "18" });
+            Check(supportBridge.Calls.Contains("AttackSupportTarget:18"), "Support did not switch to the master's new target.");
+            supportBridge.TargetAvailable = false; supportBridge.Calls.Clear(); step();
+            Check(supportBridge.Calls.Contains("CancelTarget:") && !supportBridge.Calls.Any(call => call.StartsWith("UseSkill:")), "Missing master target left support attacking another monster.");
+            supportBridge.TargetAvailable = true; supportBridge.Calls.Clear();
+            tick.Invoke(root, new object[] { slot, "training-12345", "Arena", "Spawn", null });
+            Check(supportBridge.Calls.Contains("CancelTarget:") && !supportBridge.Calls.Any(call => call.StartsWith("AttackSupportTarget:")), "Support kept attacking after the master stopped.");
             Check(!supporter.GameState.ShouldUseSkill, "Support changed the GBot skill configuration.");
             supportBridge.State = 0; supportBridge.Calls.Clear(); step();
             Check(status() == "DEAD" && !supportBridge.Calls.Any(call => call.StartsWith("Join:") || call.StartsWith("UseSkill:")), "Dead character received actions.");
@@ -383,6 +411,7 @@ internal static class LegionnaireSmoke
         internal readonly List<string> Calls = new List<string>();
         internal string Cell = "Enter"; internal int State = 1; internal string ConnectionValue;
         internal bool LoginReady;
+        internal bool TargetAvailable = true;
         public GameEngineKind Engine { get { return GameEngineKind.FlashActiveX; } }
         public AxShockwaveFlash Control { get { return null; } }
         public System.Windows.Forms.Control HostControl { get { return null; } }
@@ -392,6 +421,7 @@ internal static class LegionnaireSmoke
         public void LoadMovie(byte[] bytes) { if (SwfLoadProgress != null) SwfLoadProgress(100); }
         public T Call<T>(string name, params object[] args)
         {
+            if (name == "AttackSupportTarget") { Calls.Add(name + ":" + Convert.ToString(args[0])); return (T)(object)TargetAvailable; }
             if (name == "Logout") ConnectionValue = "False";
             object value = name == "IsLoggedIn" ? (object)ConnectionValue : name == "LoginLabel" ? (object)LoginReady : (name == "MapLoadComplete" || name == "ServerLabel" || name == "AreServersLoaded") ? (object)true : name == "State" ? State : name == "Cell" ? (object)Cell : name == "Pad" ? "Spawn" : name == "GetServerName" ? "Synthetic" : null;
             if (value == null) { Calls.Add(name + ":" + string.Join(",", args.Select(arg => Convert.ToString(arg)))); return default(T); }

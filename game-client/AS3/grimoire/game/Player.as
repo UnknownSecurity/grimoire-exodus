@@ -163,6 +163,46 @@ package grimoire.game
         }
 
 		// This function executes by attacking the corresponding monster.
+        public static function supportTarget():String
+        {
+            try
+            {
+                if (!game.sfc.isConnected || game.world.mapLoadInProgress
+                    || game.world.myAvatar.dataLeaf.intState != 2) return JSON.stringify("");
+                var target:Object = game.world.myAvatar.target;
+                for each (var monster:Object in game.world.getMonstersByCell(game.world.strFrame))
+                    if (monster === target && monster.dataLeaf.intHP > 0 && monster.dataLeaf.intState > 0
+                        && monster.uid != null) return JSON.stringify(String(monster.uid));
+            }
+            catch (error:Error) { }
+            return JSON.stringify("");
+        }
+
+        // Resolve the master's room-instance ID in this client's own avatar list.
+        // Names and template IDs are not unique when a cell contains duplicates.
+        public static function attackSupportTarget(id:String):String
+        {
+            try
+            {
+                if (id == null || id.length == 0 || id.length > 64 || !game.sfc.isConnected
+                    || game.world.mapLoadInProgress || game.world.myAvatar.dataLeaf.intState <= 0) return Root.falseString;
+                for each (var monster:Object in game.world.getMonstersByCell(game.world.strFrame))
+                {
+                    if (monster.uid == null || String(monster.uid) != id || monster.pMC == null
+                        || monster.dataLeaf.intHP <= 0 || monster.dataLeaf.intState <= 0) continue;
+                    if (game.world.myAvatar.target !== monster)
+                    {
+                        cancelAutoAttack();
+                        game.world.setTarget(monster);
+                    }
+                    game.world.approachTarget();
+                    return Root.trueString;
+                }
+            }
+            catch (error:Error) { }
+            return Root.falseString;
+        }
+
         public static function attackMonster(monName:String):void
         {
             var monster:Object = grimoire.game.World.getMonster(monName);

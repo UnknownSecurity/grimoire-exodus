@@ -60,8 +60,9 @@ namespace Grimoire.UI
             // movie's aspect ratio so wide cards do not acquire empty side bands.
             double scale = Math.Max(content.Height / 455d, content.Width / (715d * .8));
             int width = (int)Math.Ceiling(715 * scale), height = (int)Math.Ceiling(455 * scale);
-            flash.Bounds = new Rectangle(content.X + (content.Width - width) / 2 - (int)(width * .1),
+            var bounds = new Rectangle(content.X + (content.Width - width) / 2 - (int)(width * .1),
                 content.Y + (content.Height - height) / 2, width, height);
+            if (flash.Bounds != bounds) flash.Bounds = bounds;
         }
 
         internal static string ParseFlashVars(string html)
@@ -227,14 +228,14 @@ namespace Grimoire.UI
                 if (legionnairePreviews[i] == null)
                 {
                     var account = savedAccounts.First(item => item.Id == accountId);
-                    var preview = new LegionnaireCharacterPreview(account.Id, delegate { LayoutLegionnairePreviews(); modernShellHost?.RequestStatePublication(); });
+                    var preview = new LegionnaireCharacterPreview(account.Id, delegate { ApplyModernWorkspaceZOrder(); modernShellHost?.RequestStatePublication(); });
                     legionnairePreviews[i] = preview; GamePanel.Controls.Add(preview.Host);
                     // The task handles failures itself and is cancelled with its control's lifetime.
                     _ = preview.LoadAsync(string.IsNullOrWhiteSpace(account.CharacterName) ? account.Username : account.CharacterName);
                 }
                 legionnairePreviews[i].ContentBounds = contentBounds[i];
             }
-            LayoutLegionnairePreviews();
+            ApplyModernWorkspaceZOrder();
             return Accepted();
         }
 
@@ -257,11 +258,12 @@ namespace Grimoire.UI
             for (int i = 0; i < 4; i++)
             {
                 var preview = legionnairePreviews[i]; if (preview == null) continue;
-                preview.Bounds = legionnairePreviewBounds[i]; preview.Host.Bounds = preview.Bounds;
+                preview.Bounds = legionnairePreviewBounds[i];
+                if (preview.Host.Bounds != preview.Bounds) preview.Host.Bounds = preview.Bounds;
                 preview.LayoutCharacter();
-                preview.Host.Visible = modernShellActive && (modernWorkspace == "legionnaire" || modernWorkspace == "accounts") && !preview.Bounds.IsEmpty
+                bool visible = modernShellActive && (modernWorkspace == "legionnaire" || modernWorkspace == "accounts") && !preview.Bounds.IsEmpty
                     && WindowState != FormWindowState.Minimized && preview.IsPrepared && preview.Status != "UNAVAILABLE";
-                if (preview.Host.Visible) preview.Host.BringToFront();
+                if (preview.Host.Visible != visible) preview.Host.Visible = visible;
             }
         }
     }

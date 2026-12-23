@@ -275,7 +275,6 @@ const sections: Record<string, ShellSection> = {
 
 const homeActions: ShellAction[] = [
   { id: "news", label: "Release Notes", description: "Updates and your Home dashboard.", icon: Newspaper },
-  { id: "accounts", label: "Accounts", description: "Save accounts, choose a master, and manage supporters.", icon: Users },
   { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
   { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
 ];
@@ -318,6 +317,7 @@ const settingsActions: ShellAction[] = [
 ];
 
 const botActions = computed<ShellAction[]>(() => [
+  { id: "accounts", label: "Accounts", description: "Save accounts, choose a master, and manage supporters.", icon: Users },
   { id: "bot-repository", label: "Bot Repository", description: "Sign in, register, and manage your repository account.", icon: Archive },
   { id: "bot-manager", label: "Bot Manager", description: "Edit commands, skills, quests, drops, and bot options.", icon: ListTree },
   { id: "load-bot", label: "Load Bot", description: "Choose a GBot through the native file picker.", icon: FolderOpen },
@@ -339,17 +339,17 @@ const optionActions = computed<ShellAction[]>(() => [
   { id: "fast-walk", label: "Fast Walk Speed", description: "Use the legacy accelerated movement speed.", icon: Footprints, kind: "option", checked: store.snapshot.options.fastWalk, requiresSession: true }
 ]);
 
-const currentSection = computed(() => sections[route.value === "repository" ? "bots" : route.value === "accounts" ? "home" : route.value] ?? sections.home);
+const currentSection = computed(() => sections[route.value === "repository" || route.value === "accounts" ? "bots" : route.value] ?? sections.home);
 const routeActions = computed<ShellAction[]>(() => {
   switch (route.value) {
     case "bots": return botActions.value;
+    case "accounts": return botActions.value;
     case "repository": return botActions.value;
     case "tools": return toolActions;
     case "packets": return packetActions;
     case "options": return optionActions.value;
     case "plugins": return pluginActions;
     case "settings": return settingsActions;
-    case "accounts":
     case "home": return homeActions;
     default: return [];
   }
@@ -446,14 +446,14 @@ function isActionDisabled(action: ShellAction) {
 }
 
 async function runShellAction(action: ShellAction) {
-  if (route.value === "home" || route.value === "accounts") {
-    if (action.id === "accounts") await selectRoute("accounts");
-    else { if (route.value !== "home") await selectRoute("home"); homePanel.value = action.id; }
+  if (action.id === "accounts") { await selectRoute("accounts"); return; }
+  if (route.value === "home") {
+    homePanel.value = action.id;
     return;
   }
   if (isActionDisabled(action)) return;
   if (action.id === "bot-repository") { await selectRoute("repository"); return; }
-  if (route.value === "repository" && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
+  if ((route.value === "repository" || route.value === "accounts") && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
   if (route.value === "plugins" && action.id !== "plugin-manager") { pluginPanel.value = action.id; return; }
   if (route.value === "settings") { settingsPanel.value = action.id; return; }
   const session = activeSession.value;
@@ -900,9 +900,9 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ active: route === item.id || (item.id === 'bots' && route === 'repository') || (item.id === 'home' && route === 'accounts') }"
+          :class="{ active: route === item.id || (item.id === 'bots' && (route === 'repository' || route === 'accounts')) }"
           :aria-label="item.label"
-          :aria-current="route === item.id || (item.id === 'bots' && route === 'repository') || (item.id === 'home' && route === 'accounts') ? 'page' : undefined"
+          :aria-current="route === item.id || (item.id === 'bots' && (route === 'repository' || route === 'accounts')) ? 'page' : undefined"
           :aria-describedby="describedby"
           @click="selectRoute(item.id)"
         >
@@ -1032,7 +1032,7 @@ onBeforeUnmount(() => {
           class="client-tab"
           :class="{ active: session.isActive && !store.snapshot.homeVisible }"
           :disabled="session.supportControlled"
-          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Home > Accounts to control it.' : session.title"
+          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Bots > Accounts to control it.' : session.title"
           type="button"
           @click="activateSession(session.id)"
         >

@@ -103,8 +103,8 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/Brand/**", route => route.fulfill({ path: path.resolve("../app/Resources/Brand", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
 });
 async function openAccounts(page: import("@playwright/test").Page) {
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Accounts", exact: true }).click();
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+  await page.getByRole("navigation", { name: "Bot controls actions" }).getByRole("button", { name: "Accounts", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^Accounts/ })).toBeVisible();
 }
 test("offline previous master does not prevent choosing any saved account", async ({page}) => {
@@ -128,15 +128,18 @@ test("preview scrolling coalesces slow native updates and clips without resizing
   await expect.poll(()=>page.evaluate(()=>{const requests=(window as any).requests.filter((r:any)=>r.method==="accounts.previews");const view=requests.at(-1)?.params.viewports[0];const rect=document.querySelector(".account-preview")!.getBoundingClientRect();return Boolean(view&&view.contentY<0&&Math.abs(view.contentHeight-rect.height)<1&&Math.abs(view.contentY-(rect.y-view.y))<1);})).toBe(true);
 });
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`Home Accounts gallery includes all saved characters at 960x620 (${colorScheme})`, async ({ page }, testInfo) => {
+  test(`Bots Accounts gallery includes all saved characters at 960x620 (${colorScheme})`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme }); await page.setViewportSize({ width: 960, height: 620 }); await page.goto("/");
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Legionnaire", exact: true })).toHaveCount(0);
     await expect(page.locator(".account-locker")).toHaveCount(0);
     const home = page.getByRole("navigation", { name: "Home actions" });
     const labels = await home.getByRole("button").evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")));
-    expect(labels.indexOf("Accounts")).toBe(labels.indexOf("Release Notes") + 1);
+    expect(labels).not.toContain("Accounts");
     await openAccounts(page);
-    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+    const bots = page.getByRole("navigation", { name: "Bot controls actions" });
+    const botLabels = await bots.getByRole("button").evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")));
+    expect(botLabels.indexOf("Accounts")).toBe(botLabels.indexOf("Bot Repository") - 1);
+    await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".account-card")).toHaveCount(4);
     await expect(page.locator(".account-preview")).toHaveCount(4);
     await expect(page.getByRole("button", { name: "Using account", exact: true })).toHaveCount(0);

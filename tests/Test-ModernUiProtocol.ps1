@@ -257,7 +257,7 @@ if (($shellText -notmatch 'document\.addEventListener\("scroll", revealScrollbar
 $accountsSource = Join-Path $rootDirectory "desktop-ui\src\components\Accounts.vue"
 $accountsText = Get-Content -LiteralPath $accountsSource -Raw
 if ($shellText -match 'class="home-panel account-locker"' -or $shellText -match 'id:\s*"legionnaire",\s*label:') {
-    throw "Modern accounts must live under Home rather than News or top-level Legionnaire."
+    throw "Modern accounts must use the dedicated Accounts workspace rather than a Home locker or top-level Legionnaire."
 }
 if ($accountsText -notmatch 'accounts\.previews' -or $accountsText -notmatch "action\('use'" -or $accountsText -notmatch 'action\(["'']support["'']') {
     throw "Accounts must expose use, support and previews for saved characters."

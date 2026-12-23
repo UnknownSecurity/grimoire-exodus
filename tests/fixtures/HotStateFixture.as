@@ -17,6 +17,13 @@ package
             HostBridge.addCallback("ApplyHotOption", HotState.applyOption);
             HostBridge.addCallback("Health", Player.health);
             HostBridge.addCallback("HealthMax", Player.maxHealth);
+            HostBridge.addCallback("GetSupportTarget", Player.supportTarget);
+            HostBridge.addCallback("AttackSupportTarget", Player.attackSupportTarget);
+            HostBridge.addCallback("FixtureTarget", function(id:String):void {
+                game.world.myAvatar.dataLeaf.intState = 2;
+                game.world.myAvatar.target = id == "17" ? game.world.monsters[0] : id == "18" ? game.world.monsters[1] : null;
+            });
+            HostBridge.addCallback("FixtureTargetDead", function():void { game.world.monsters[1].dataLeaf.intHP = 0; });
             HostBridge.addCallback("FixtureHealth", function(hp:int):void { game.world.myAvatar.dataLeaf.intHP = hp; });
             HostBridge.addCallback("FixtureLoading", function(value:Boolean):void { game.world.mapLoadInProgress = value; });
             HostBridge.addCallback("FixtureConnected", function(value:Boolean):void { game.sfc.isConnected = value; });
@@ -48,6 +55,15 @@ dynamic class FixtureWorld extends MovieClip
 {
     public function FixtureWorld() { }
     public var myAvatar:Object = {dataLeaf:{intHP:70,intHPMax:100,intMP:50,intMPMax:60,intState:1},target:null};
+    public var monsters:Array = [
+        {uid:17,objData:{strMonName:"Duplicate"},dataLeaf:{intHP:100,intState:1},pMC:{}},
+        {uid:18,objData:{strMonName:"Duplicate"},dataLeaf:{intHP:100,intState:1},pMC:{}}
+    ];
+    public var strFrame:String = "Arena";
+    public function getMonstersByCell(cell:String):Array { return monsters; }
+    public function setTarget(target:Object):void { myAvatar.target = target; }
+    public function approachTarget():void { }
+    public function cancelAutoAttack():void { }
     public var mapLoadInProgress:Boolean = false;
     public var animationWrites:int = 0, speedWrites:int = 0;
     private var animations:Boolean = true;

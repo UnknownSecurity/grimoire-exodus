@@ -64,6 +64,14 @@ internal static class HotStateBridgeSmoke
                         duplicate=JObject.Parse(bridge.Call<string>("ApplyHotOption","worldVisible",true));
                         Assert(applied.Value<bool>("changed") && !duplicate.Value<bool>("changed"),"World visibility did not reconcile only on a transition.");
                         Assert(string.IsNullOrEmpty(bridge.Call<string>("ApplyHotOption","unlisted",true)),"The scalar option allowlist accepted an unknown field.");
+                        bridge.Call<object>("FixtureTarget", "17");
+                        Assert(bridge.CallWithStringArguments<string>("GetSupportTarget") == "17", "Master target instance was not captured.");
+                        Assert(bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18") && bridge.CallWithStringArguments<string>("GetSupportTarget") == "18", "Support selected the wrong duplicate-name monster or failed to switch.");
+                        bridge.Call<object>("FixtureTargetDead");
+                        Assert(string.IsNullOrEmpty(bridge.CallWithStringArguments<string>("GetSupportTarget")) && !bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18"), "Support accepted a defeated target.");
+                        Assert(!bridge.CallWithStringArguments<bool>("AttackSupportTarget", "99"), "Support accepted a monster missing from the cell.");
+                        bridge.Call<object>("FixtureTarget", "");
+                        Assert(string.IsNullOrEmpty(bridge.CallWithStringArguments<string>("GetSupportTarget")), "Clearing the master target retained a combat request.");
                         bridge.Call<object>("FixtureLoading",true);
                         Assert(!JObject.Parse(bridge.Call<string>("GetHotState")).Value<bool>("ready"),"Map loading admitted a snapshot.");
                         bridge.Call<object>("FixtureLoading",false); bridge.Call<object>("FixtureConnected",false);

@@ -342,16 +342,26 @@ namespace Grimoire.UI
             if (!modernShellActive || modernShellHost == null)
                 return;
 
-            modernShellHost.BringToFront();
             LayoutLegionnairePreviews();
-            if (homeWorkspaceVisible || modernGameViewportBounds.IsEmpty)
-                return;
-
+            // Keep a stable sibling order: repeatedly raising the web host and
+            // then the ActiveX previews makes the entire shell repaint/flicker.
+            var surfaces = new List<Control>();
+            foreach (var preview in legionnairePreviews)
+                if (preview != null && preview.Host.Visible) surfaces.Add(preview.Host);
             ClientSession active = clientSessions?.ActiveSession;
-            if (active != null
+            if (!homeWorkspaceVisible && !modernGameViewportBounds.IsEmpty && active != null
                 && clientWorkspaces.TryGetValue(active, out ClientWorkspaceState workspace)
                 && !((workspace.Session.FlashBridge as RuffleFlashBridge)?.UsesSharedHost == true))
-                workspace.Host.BringToFront();
+                surfaces.Add(workspace.Host);
+            surfaces.Add(modernShellHost);
+            ApplyModernSurfaceOrder(GamePanel.Controls, surfaces);
+        }
+
+        private static void ApplyModernSurfaceOrder(Control.ControlCollection controls, IList<Control> surfaces)
+        {
+            for (int i = 0; i < surfaces.Count; i++)
+                if (controls.GetChildIndex(surfaces[i]) != i)
+                    controls.SetChildIndex(surfaces[i], i);
         }
 
         private void RequestModernUiStateRefresh()
@@ -658,7 +668,7 @@ namespace Grimoire.UI
             if (session == null || session.IsDisposed)
                 throw new ModernUiActionException("SESSION_NOT_FOUND", "That AQW client is no longer available.");
             if (IsSupportControlled(session))
-                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support for this account in Home > Accounts before controlling it.");
+                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support for this account in Bots > Accounts before controlling it.");
             return session;
         }
 
