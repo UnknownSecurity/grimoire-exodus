@@ -267,7 +267,9 @@ namespace Grimoire.UI
                 workspace.Host.Dock = DockStyle.None;
                 bool requiresVisibleInitialization = workspace.Session.FlashBridge.Engine == GameEngineKind.Ruffle
                     && workspace.Session.State == ClientSessionState.Initializing;
-                workspace.Host.Bounds = bounds.IsEmpty && (requiresVisibleInitialization || IsLegionnaire(workspace.Session))
+                workspace.Host.Bounds = IsSupportRenderingSuppressed(workspace.Session)
+                    ? new Rectangle(-1, -1, 1, 1)
+                    : bounds.IsEmpty && (requiresVisibleInitialization || IsSupportControlled(workspace.Session))
                     ? GamePanel.ClientRectangle
                     : bounds;
 

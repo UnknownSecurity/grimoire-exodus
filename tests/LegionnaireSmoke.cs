@@ -285,6 +285,60 @@ internal static class LegionnaireSmoke
         }
     }
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static void TestSupportRenderingRestoration()
+    {
+        var root = (Root)FormatterServices.GetUninitializedObject(typeof(Root));
+        Type slotType = typeof(Root).GetNestedType("LegionnaireSlot", BindingFlags.NonPublic);
+        Array slots = Array.CreateInstance(slotType, 4); Set(root, "legionnaireSlots", slots);
+        var field = typeof(Root).GetField("clientWorkspaces", Hidden);
+        var workspaces = (System.Collections.IDictionary)Activator.CreateInstance(field.FieldType);
+        field.SetValue(root, workspaces);
+        Type workspaceType = typeof(Root).GetNestedType("ClientWorkspaceState", BindingFlags.NonPublic);
+        var policy = typeof(Root).GetMethod("UpdateSupportRenderingPolicy", Hidden);
+        using (var manager = new ClientSessionManager(2))
+        {
+            var masterBridge = new FakeBridge();
+            var supportBridge = new RenderingBridge();
+            var master = new ClientSession("Synthetic master", masterBridge);
+            var supporter = new ClientSession("Synthetic supporter", supportBridge);
+            manager.Add(master); manager.Add(supporter); Set(root, "clientSessions", manager);
+            masterBridge.LoadMovie(null); supportBridge.LoadMovie(null);
+            master.GameState.IsLoggedIn = supporter.GameState.IsLoggedIn = true;
+            supporter.GameState.MapArea = "training-12345";
+            supporter.OptionState.UseCustomFrameRate = true;
+            supporter.OptionState.DesiredFramesPerSecond = 60;
+            Set(root, "legionnaireEnabled", true); Set(root, "legionnaireMaster", master);
+            object slot = Activator.CreateInstance(slotType, true); Set(slot, "Session", supporter); slots.SetValue(slot, 0);
+            object workspace = Activator.CreateInstance(workspaceType, true);
+            workspaceType.GetField("Session").SetValue(workspace, supporter); workspaces.Add(supporter, workspace);
+            policy.Invoke(root, new object[] { supporter });
+            Check(!supportBridge.WorldVisible && !supportBridge.Animations && supportBridge.Rate == 15,
+                "Support did not suppress world rendering, animations and FPS.");
+            Check(!supporter.OptionState.LagKiller && !supporter.OptionState.DisableAnimations
+                && supporter.OptionState.DesiredFramesPerSecond == 60, "Support overwrote saved rendering preferences.");
+            int writes = supportBridge.VisualWrites;
+            policy.Invoke(root, new object[] { supporter });
+            Check(supportBridge.VisualWrites == writes, "Unchanged support state repeated visual writes.");
+            supporter.GameState.MapArea = "training-54321";
+            workspaceType.GetField("NextSupportRenderingCheck").SetValue(workspace, DateTime.MinValue);
+            supportBridge.WorldVisible = supportBridge.Animations = true;
+            policy.Invoke(root, new object[] { supporter });
+            Check(!supportBridge.WorldVisible && !supportBridge.Animations, "Travel lost rendering suppression.");
+            Set(slot, "Enabled", false);
+            policy.Invoke(root, new object[] { supporter });
+            Check(supportBridge.WorldVisible && supportBridge.Animations && supportBridge.Rate == 60,
+                "Pausing Support did not restore the original visuals and custom FPS.");
+            supportBridge.WorldVisible = false; // Respect a pre-existing manual lag-killer setting.
+            Set(slot, "Enabled", true);
+            policy.Invoke(root, new object[] { supporter });
+            Set(root, "legionnaireEnabled", false);
+            policy.Invoke(root, new object[] { supporter });
+            Check(!supportBridge.WorldVisible && supportBridge.Animations && supportBridge.Rate == 60,
+                "Global Support shutdown lost the account's original lag-killer setting.");
+            Check(masterBridge.Calls.Count == 0 && ReferenceEquals(manager.ActiveSession, master)
+                && ClientSessionContext.Current == null, "Support rendering affected the master or leaked session state.");
+        }
+    }
     private static void TestStablePreviewOrder()
     {
         using (var panel = new System.Windows.Forms.Panel())
@@ -330,7 +384,7 @@ internal static class LegionnaireSmoke
     [STAThread]
     private static int Main(string[] args)
     {
-        try { TestStablePreviewOrder(); TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); Run(); Console.WriteLine("PASS: stable preview layering, settings, account roles, startup gates, travel, exact support targets and session isolation."); return 0; }
+        try { TestSupportRenderingRestoration(); TestStablePreviewOrder(); TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); Run(); Console.WriteLine("PASS: support rendering restoration, stable previews, settings, account roles, travel, exact support targets and session isolation."); return 0; }
         catch (Exception exception) { Console.Error.WriteLine(exception); return 1; }
     }
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -406,7 +460,7 @@ internal static class LegionnaireSmoke
             Check(ClientSessionContext.Current == null, "Session context escaped a support tick.");
         }
     }
-    private sealed class FakeBridge : IFlashBridge
+    private class FakeBridge : IFlashBridge
     {
         internal readonly List<string> Calls = new List<string>();
         internal string Cell = "Enter"; internal int State = 1; internal string ConnectionValue;
@@ -418,8 +472,8 @@ internal static class LegionnaireSmoke
         public event Action<int> SwfLoadProgress;
         public event FlashBridgeCallHandler FlashCall;
         public event FlashBridgeErrorHandler FlashError;
-        public void LoadMovie(byte[] bytes) { if (SwfLoadProgress != null) SwfLoadProgress(100); }
-        public T Call<T>(string name, params object[] args)
+        public virtual void LoadMovie(byte[] bytes) { if (SwfLoadProgress != null) SwfLoadProgress(100); }
+        public virtual T Call<T>(string name, params object[] args)
         {
             if (name == "AttackSupportTarget") { Calls.Add(name + ":" + Convert.ToString(args[0])); return (T)(object)TargetAvailable; }
             if (name == "Logout") ConnectionValue = "False";
@@ -433,8 +487,45 @@ internal static class LegionnaireSmoke
         public string CallGameFunction(string path, params object[] args) { return null; }
         public string GetGameObject(string path) { return null; }
         public string GetGameObjectStatic(string path) { return null; }
-        public T GetGameObject<T>(string path, T value = default(T)) { return value; }
+        public virtual T GetGameObject<T>(string path, T value = default(T)) { return value; }
         public void SetGameObject(string path, object value) { }
         public void Dispose() { FlashCall = null; FlashError = null; }
+    }
+
+    private sealed class RenderingBridge : FakeBridge, IGameReadyBridge
+    {
+        internal bool WorldVisible = true, Animations = true;
+        internal int Rate = 60, VisualWrites;
+        public bool IsGameReady { get; private set; }
+        public event Action<GameBridgeStatus> GameReady;
+        private string Status() { return "{\"protocol\":1,\"ready\":true,\"ruffle\":false,\"byteLoaded\":false,\"frameRate\":" + Rate + ",\"assetBase\":\"https://game.aq.com/game/gamefiles/\"}"; }
+        public override void LoadMovie(byte[] bytes)
+        {
+            base.LoadMovie(bytes);
+            object[] args = { Status(), null };
+            typeof(GameBridgeStatus).GetMethod("TryParse", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, args);
+            IsGameReady = true;
+            if (GameReady != null) GameReady((GameBridgeStatus)args[1]);
+        }
+        public override T Call<T>(string name, params object[] args)
+        {
+            if (name == "SetFrameRate") { Rate = Convert.ToInt32(args[0]); return (T)(object)Status(); }
+            if (name == "ApplyHotOption")
+            {
+                string option = (string)args[0]; bool value = (bool)args[1]; VisualWrites++;
+                if (option == "worldVisible") WorldVisible = value; else Animations = !value;
+                return (T)(object)new Newtonsoft.Json.Linq.JObject(
+                    new Newtonsoft.Json.Linq.JProperty("protocol", 1), new Newtonsoft.Json.Linq.JProperty("applied", true),
+                    new Newtonsoft.Json.Linq.JProperty("option", option), new Newtonsoft.Json.Linq.JProperty("value", value),
+                    new Newtonsoft.Json.Linq.JProperty("changed", true)).ToString();
+            }
+            return base.Call<T>(name, args);
+        }
+        public override T GetGameObject<T>(string path, T fallback = default(T))
+        {
+            if (path == "world.visible") return (T)(object)WorldVisible;
+            if (path == "world.showAnimations") return (T)(object)Animations;
+            return fallback;
+        }
     }
 }

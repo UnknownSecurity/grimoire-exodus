@@ -74,6 +74,12 @@ namespace Grimoire.UI
             public int AccountProfileAttempts;
             public string CompletedAccountProfileIdentity;
             public bool FrameRatePolicyInitialized;
+            public bool SupportRenderingSuppressed;
+            public bool SupportVisualsApplied;
+            public bool SupportRestoreWorldVisible, SupportRestoreAnimations, SupportRestoreRateManaged;
+            public int? SupportRestoreFrameRate;
+            public string SupportRenderingMap;
+            public DateTime NextSupportRenderingCheck;
             public EventHandler StateChanged;
             public EventHandler LoadProgressChanged;
             public EventHandler IdentityChanged;
@@ -1262,6 +1268,16 @@ namespace Grimoire.UI
             ClientSession activeSession = clientSessions?.ActiveSession;
             foreach (ClientWorkspaceState workspace in clientWorkspaces.Values)
             {
+                UpdateSupportRenderingPolicy(workspace.Session);
+                if (!modernShellActive)
+                {
+                    if (IsSupportRenderingSuppressed(workspace.Session))
+                    {
+                        workspace.Host.Dock = DockStyle.None;
+                        workspace.Host.Bounds = new Rectangle(-1, -1, 1, 1);
+                    }
+                    else workspace.Host.Dock = DockStyle.Fill;
+                }
                 bool isActive = ReferenceEquals(activeSession, workspace.Session);
                 bool botRunning = workspace.Session.BotEngine != null
                     && workspace.Session.BotEngine.IsRunning;
@@ -1270,7 +1286,7 @@ namespace Grimoire.UI
                 bool shouldRender = ClientSurfacePolicy.ShouldRenderClientSurface(
                     homeWorkspaceVisible,
                     isActive,
-                    botRunning || IsLegionnaire(workspace.Session),
+                    botRunning || IsSupportControlled(workspace.Session),
                     requiresVisibleInitialization);
                 RuffleFlashBridge ruffleBridge = workspace.Session.FlashBridge as RuffleFlashBridge;
                 if (modernShellActive && ruffleBridge?.UsesSharedHost == true)
@@ -1322,12 +1338,17 @@ namespace Grimoire.UI
             if (session == null || session.IsDisposed || !session.IsReady)
                 return true;
 
+            UpdateSupportRenderingPolicy(session);
+            // Support owns a reversible rendering cap, independent of bot and
+            // user FPS preferences. Never let the ordinary policy undo it.
+            if (IsSupportRenderingSuppressed(session)) return true;
+
             ClientOptionState options = session.OptionState;
             bool botRunning = session.BotEngine != null && session.BotEngine.IsRunning;
             var ruffle = session.FlashBridge as RuffleFlashBridge;
             if (ruffle != null)
                 return ruffle.BackgroundPolicy.ApplyFrameRate(session, GetDesktopPreferences(),
-                    ReferenceEquals(clientSessions.ActiveSession, session), botRunning || IsLegionnaire(session));
+                    ReferenceEquals(clientSessions.ActiveSession, session), botRunning || IsSupportControlled(session));
             if (botRunning && !options.FrameRateManagedByPerformancePolicy)
                 return true;
 

@@ -121,6 +121,90 @@ namespace Grimoire.UI
         private bool IsSupportControlled(ClientSession session) => session != null && legionnaireEnabled
             && legionnaireSlots.Any(slot => slot?.Enabled == true && ReferenceEquals(slot.Session, session));
 
+        private const int SupportFramesPerSecond = 15;
+
+        private bool IsSupportRenderingSuppressed(ClientSession session) => session != null
+            && IsSupportControlled(session) && clientWorkspaces != null
+            && clientWorkspaces.TryGetValue(session, out ClientWorkspaceState workspace)
+            && workspace.SupportRenderingSuppressed;
+
+        private static bool WriteSupportVisualOption(ClientSession session, string option, bool value)
+        {
+            try
+            {
+                string response = session.FlashBridge.Call<string>("ApplyHotOption", option, value);
+                if (string.IsNullOrEmpty(response) || response.Length > 512) return false;
+                var result = JObject.Parse(response);
+                return result.Value<int?>("protocol") == 1 && result.Value<bool?>("applied") == true
+                    && result.Value<string>("option") == option && result["value"]?.Type == JTokenType.Boolean
+                    && result.Value<bool>("value") == value;
+            }
+            catch { return false; } // Retry without surfacing private game/bridge data.
+        }
+
+        private void UpdateSupportRenderingPolicy(ClientSession session)
+        {
+            if (session == null || session.IsDisposed || clientWorkspaces == null
+                || !clientWorkspaces.TryGetValue(session, out ClientWorkspaceState workspace)) return;
+            bool suppress = IsSupportControlled(session) && session.BotEngine?.IsRunning != true;
+            if (!session.IsReady || !session.GameState.IsLoggedIn || IsAccountRestarting(session))
+            {
+                // Reapply once the next login/map is ready; retain restoration
+                // state if Support was paused while the client was disconnected.
+                workspace.SupportRenderingMap = null;
+                workspace.SupportVisualsApplied = false;
+                return;
+            }
+            if (!suppress && !workspace.SupportRenderingSuppressed) return;
+            if (suppress && DateTime.UtcNow < workspace.NextSupportRenderingCheck) return;
+            workspace.NextSupportRenderingCheck = DateTime.UtcNow.AddSeconds(1);
+            using (ClientSessionContext.Push(session))
+            {
+                if (World.IsMapLoading) { workspace.SupportRenderingMap = null; workspace.SupportVisualsApplied = false; return; }
+                if (suppress)
+                {
+                    if (!workspace.SupportRenderingSuppressed)
+                    {
+                        bool? worldVisible = Flash.Instance.GetGameObject<bool?>("world.visible");
+                        bool? animations = Flash.Instance.GetGameObject<bool?>("world.showAnimations");
+                        if (!worldVisible.HasValue || !animations.HasValue) return;
+                        workspace.SupportRestoreWorldVisible = worldVisible.Value;
+                        workspace.SupportRestoreAnimations = animations.Value;
+                        double rate = session.OptionState.EffectiveFramesPerSecond ?? session.BootstrapStatus?.FrameRate ?? 30;
+                        workspace.SupportRestoreFrameRate = rate >= 1 && rate <= 1000 && Math.Abs(rate - Math.Round(rate)) < .01
+                            ? (int?)Math.Round(rate) : null;
+                        workspace.SupportRestoreRateManaged = session.OptionState.FrameRateManagedByPerformancePolicy;
+                        workspace.SupportRenderingSuppressed = true;
+                    }
+                    if (!workspace.SupportVisualsApplied || workspace.SupportRenderingMap != session.GameState.MapArea)
+                    {
+                        bool hidden = WriteSupportVisualOption(session, "worldVisible", false);
+                        bool quiet = WriteSupportVisualOption(session, "animations", true);
+                        workspace.SupportVisualsApplied = hidden && quiet;
+                        if (workspace.SupportVisualsApplied) workspace.SupportRenderingMap = session.GameState.MapArea;
+                    }
+                    if (workspace.SupportRestoreFrameRate.HasValue
+                        && session.OptionState.LastAppliedFramesPerSecond != Math.Min(SupportFramesPerSecond, workspace.SupportRestoreFrameRate.Value))
+                        session.TrySetFrameRate(Math.Min(SupportFramesPerSecond, workspace.SupportRestoreFrameRate.Value), true);
+                }
+                else
+                {
+                    workspace.SupportVisualsApplied = false;
+                    workspace.NextSupportRenderingCheck = DateTime.MinValue;
+                    bool visible = WriteSupportVisualOption(session, "worldVisible", workspace.SupportRestoreWorldVisible);
+                    bool animations = WriteSupportVisualOption(session, "animations", !workspace.SupportRestoreAnimations);
+                    bool rate = !workspace.SupportRestoreFrameRate.HasValue
+                        || session.TrySetFrameRate(workspace.SupportRestoreFrameRate.Value, workspace.SupportRestoreRateManaged);
+                    if (visible && animations && rate)
+                    {
+                        workspace.SupportRenderingSuppressed = false;
+                        workspace.SupportRenderingMap = null;
+                        workspace.SupportRestoreFrameRate = null;
+                    }
+                }
+            }
+        }
+
         private void ValidateSupportResume(LegionnaireSlot slot)
         {
             if (slot?.Session?.BotEngine?.IsRunning == true)
@@ -155,7 +239,10 @@ namespace Grimoire.UI
                 clientSessions.SetActive(legionnaireMaster);
             if (clientWorkspaces != null)
                 foreach (var workspace in clientWorkspaces.Values)
+                {
+                    UpdateSupportRenderingPolicy(workspace.Session);
                     if (workspace.TabButton != null) { workspace.TabButton.Visible = true; workspace.TabButton.Enabled = !IsSupportControlled(workspace.Session); }
+                }
             if (clientStripPanel != null && IsHandleCreated) { UpdateClientSurfaceVisibility(); RefreshHomeState(); }
         }
 
@@ -311,6 +398,7 @@ namespace Grimoire.UI
                 return;
             }
             if (session.IsDisposed) { slot.Status = "OFFLINE"; return; }
+            UpdateSupportRenderingPolicy(session);
             if (!legionnaireEnabled || !slot.Enabled) { slot.Status = "PAUSED"; return; }
             if (session.State == ClientSessionState.Faulted) { slot.Status = "ERROR"; return; }
             if (!session.IsReady) { slot.Status = DateTime.UtcNow - slot.Started > TimeSpan.FromMinutes(3) ? "ERROR" : "LOADING"; return; }
