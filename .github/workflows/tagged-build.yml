@@ -96,12 +96,14 @@ jobs:
           $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
           if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
           Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
+          .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-packages
           path: |
             dist/*.msi
             dist/*.zip
+            dist/Grimoire-Exodus-Build-*.json
           if-no-files-found: error
 
   appimage:
@@ -156,7 +158,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
@@ -175,8 +177,8 @@ jobs:
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
           fi

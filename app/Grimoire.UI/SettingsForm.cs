@@ -667,7 +667,7 @@ namespace Grimoire.UI
                 ? "Downgrade"
                 : comparison > 0
                     ? "Update"
-                    : UpdateService.IsInstalledRelease(item.Release) ? "Installed" : "Change channel";
+                    : item.Release.IsRefresh ? "Refresh prerelease" : UpdateService.IsInstalledRelease(item.Release) ? "Installed" : "Change channel";
             string channel = item.Release.IsPrerelease ? "Experimental prerelease" : "Stable release";
             string packages = item.Release.PortableAsset != null && item.Release.InstallerAsset != null
                 ? "portable and installer packages"
@@ -1324,7 +1324,7 @@ namespace Grimoire.UI
                     ? "downgrade"
                     : comparison > 0
                         ? "update"
-                        : UpdateService.IsInstalledRelease(Release) ? "installed" : "change channel";
+                        : Release.IsRefresh ? "refresh prerelease" : UpdateService.IsInstalledRelease(Release) ? "installed" : "change channel";
                 return Release.TagName
                     + (Release.IsPrerelease ? " · prerelease" : " · stable")
                     + " · "

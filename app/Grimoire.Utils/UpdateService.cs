@@ -20,6 +20,8 @@ namespace Grimoire.Utils
     {
         private const string ReleasesApi = "https://api.github.com/repos/UnknownSecurity/grimoire-exodus/releases?per_page=100";
         private const long MaximumAssetBytes = 250L * 1024L * 1024L;
+        private const long MaximumBuildManifestBytes = 16384;
+        private static readonly string[] RefreshFiles = { "Grimoire Exodus.exe", "grimoire-exodus.swf", "Grimoire.PluginSdk.dll", "Resources/Shell/index.html" };
         private static readonly HttpClient Client = CreateClient();
 
         public static Version CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version;
@@ -28,7 +30,7 @@ namespace Grimoire.Utils
         // GitHub release status is available on UpdateRelease.IsPrerelease.
         public static bool CurrentIsPrerelease => false;
         public static bool IsInstalledRelease(UpdateRelease release) => release != null
-            && release.Version == CurrentVersion;
+            && release.Version == CurrentVersion && !release.IsRefresh;
 
         public static async Task<UpdateRelease> CheckForUpdateAsync(CancellationToken cancellationToken)
         {
@@ -44,7 +46,7 @@ namespace Grimoire.Utils
             IList<UpdateRelease> releases = await GetAvailableReleasesAsync(
                 includePrereleases,
                 cancellationToken);
-            return releases.FirstOrDefault(release => release.Version > CurrentVersion);
+            return releases.FirstOrDefault(release => release.Version > CurrentVersion || release.IsRefresh);
         }
 
         public static async Task<IList<UpdateRelease>> GetAvailableReleasesAsync(
@@ -61,7 +63,18 @@ namespace Grimoire.Utils
                 {
                     response.EnsureSuccessStatusCode();
                     string json = await response.Content.ReadAsStringAsync();
-                    return ParseAvailableReleases(json, includePrereleases);
+                    var releases = ParseAvailableReleases(json, includePrereleases);
+                    foreach (var release in releases.Where(item => item.IsPrerelease && item.Version == CurrentVersion && item.BuildManifestAsset != null))
+                    {
+                        try { await CheckPrereleaseRefreshAsync(release, timeout.Token); }
+                        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { break; }
+                        catch (OperationCanceledException) { throw; }
+                        catch (Exception exception) when (exception is IOException || exception is HttpRequestException
+                            || exception is Newtonsoft.Json.JsonException || exception is UnauthorizedAccessException
+                            || exception is FormatException || exception is OverflowException || exception is ArgumentException)
+                        { /* Unavailable or invalid metadata never authorizes a refresh. */ }
+                    }
+                    return releases;
                 }
             }
         }
@@ -103,6 +116,7 @@ namespace Grimoire.Utils
 
                 UpdateAsset portable = null;
                 UpdateAsset installer = null;
+                UpdateAsset buildManifest = null;
                 JArray assets = releaseJson["assets"] as JArray;
                 if (assets != null)
                 {
@@ -122,6 +136,8 @@ namespace Grimoire.Utils
                         {
                             installer = asset;
                         }
+                        else if (asset.Name == "Grimoire-Exodus-Build-" + version.ToString(version.Revision > 0 ? 4 : 3) + ".json"
+                            && asset.Size <= MaximumBuildManifestBytes) buildManifest = asset;
                     }
                 }
 
@@ -136,7 +152,8 @@ namespace Grimoire.Utils
                     IsPrerelease = releaseJson.Value<bool?>("prerelease") == true,
                     HtmlUrl = releaseJson.Value<string>("html_url"),
                     PortableAsset = portable,
-                    InstallerAsset = installer
+                    InstallerAsset = installer,
+                    BuildManifestAsset = buildManifest
                 });
             }
 
@@ -227,6 +244,49 @@ namespace Grimoire.Utils
                 UpdaterPath = updaterCopy,
                 RequiresElevation = useInstaller || !CanWriteToDirectory(applicationDirectory)
             };
+        }
+
+        private static async Task CheckPrereleaseRefreshAsync(UpdateRelease release, CancellationToken token)
+        {
+            Directory.CreateDirectory(AppPaths.UpdatesDirectory);
+            string temporary = Path.Combine(AppPaths.UpdatesDirectory, "build-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                await DownloadAssetAsync(release.BuildManifestAsset, temporary, null, token, MaximumBuildManifestBytes);
+                await Task.Run(() =>
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!string.Equals(ComputeSha256(temporary), release.BuildManifestAsset.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("The build manifest failed SHA-256 verification.");
+                    ApplyBuildManifest(release, File.ReadAllText(temporary), AppPaths.ApplicationDirectory);
+                }, token);
+            }
+            finally { TryDeleteFile(temporary); }
+        }
+
+        private static void ApplyBuildManifest(UpdateRelease release, string json, string applicationDirectory)
+        {
+            if (!release.IsPrerelease || release.Version != CurrentVersion || json.Length > MaximumBuildManifestBytes)
+                throw new InvalidDataException("The build manifest does not describe this prerelease.");
+            JObject manifest = JObject.Parse(json);
+            Version version;
+            if (manifest.Value<int?>("schemaVersion") != 1 || !TryParseReleaseVersion(manifest.Value<string>("version"), out version)
+                || version != release.Version || release.PortableAsset == null || release.InstallerAsset == null
+                || !string.Equals(manifest.Value<string>("portableSha256"), release.PortableAsset.Sha256, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(manifest.Value<string>("installerSha256"), release.InstallerAsset.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The build manifest does not match the published packages.");
+            JObject files = manifest["files"] as JObject;
+            if (files == null || files.Count != RefreshFiles.Length || RefreshFiles.Any(name => files[name]?.Type != JTokenType.String
+                || files.Value<string>(name).Length != 64 || files.Value<string>(name).Any(character => !Uri.IsHexDigit(character))))
+                throw new InvalidDataException("The build manifest file hashes are invalid.");
+            // Hash only fixed application files. User accounts, bots and settings are never inspected.
+            bool changed = false;
+            foreach (string name in RefreshFiles)
+            {
+                string path = Path.Combine(applicationDirectory, name.Replace('/', Path.DirectorySeparatorChar));
+                if (!File.Exists(path) || !string.Equals(ComputeSha256(path), files.Value<string>(name), StringComparison.OrdinalIgnoreCase)) changed = true;
+            }
+            release.IsRefresh = changed;
         }
 
         private static string PreparePortablePayload(
@@ -380,7 +440,8 @@ namespace Grimoire.Utils
             UpdateAsset asset,
             string destination,
             IProgress<int> progress,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            long maximumBytes = MaximumAssetBytes)
         {
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, asset.DownloadUrl))
             using (HttpResponseMessage response = await Client.SendAsync(
@@ -397,7 +458,7 @@ namespace Grimoire.Utils
                     throw new InvalidDataException("GitHub redirected the update to an untrusted download host.");
                 }
                 long total = response.Content.Headers.ContentLength ?? asset.Size;
-                if (total <= 0L || total > MaximumAssetBytes)
+                if (asset.Size > maximumBytes || total <= 0L || total > maximumBytes)
                     throw new InvalidDataException("The update download has an invalid size.");
 
                 using (Stream input = await response.Content.ReadAsStreamAsync())
@@ -415,7 +476,7 @@ namespace Grimoire.Utils
                     while ((read = await input.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
                     {
                         received += read;
-                        if (received > MaximumAssetBytes)
+                        if (received > maximumBytes)
                             throw new InvalidDataException("The update download exceeded the allowed size.");
                         await output.WriteAsync(buffer, 0, read, cancellationToken);
                         progress?.Report((int)Math.Min(99L, received * 100L / total));
@@ -637,6 +698,8 @@ namespace Grimoire.Utils
         public string HtmlUrl { get; internal set; }
         public UpdateAsset PortableAsset { get; internal set; }
         public UpdateAsset InstallerAsset { get; internal set; }
+        public UpdateAsset BuildManifestAsset { get; internal set; }
+        public bool IsRefresh { get; internal set; }
     }
 
     public sealed class UpdateAsset

@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using Newtonsoft.Json.Linq;
+using System.Security.Cryptography;
 
 internal static class UpdateServiceSmoke
 {
@@ -56,6 +58,7 @@ internal static class UpdateServiceSmoke
             }
 
             VerifyVersionAwarePayloadValidation();
+            VerifyPrereleaseRefresh();
 
             Console.WriteLine("GitHub release selection and validation passed.");
             return 0;
@@ -99,6 +102,70 @@ internal static class UpdateServiceSmoke
         {
             Directory.Delete(directory, true);
         }
+    }
+
+    private static void VerifyPrereleaseRefresh()
+    {
+        string directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "refresh-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(directory, "Resources", "Shell"));
+        try
+        {
+            string version = UpdateService.CurrentDisplayVersion;
+            JObject releaseJson = JObject.Parse(Release("v" + version, "Grimoire-Exodus-Portable-" + version + ".zip",
+                "Grimoire-Exodus-Portable-" + version + ".zip", Digest, false));
+            releaseJson["prerelease"] = true;
+            var assets = (JArray)releaseJson["assets"];
+            foreach (string name in new[] { "Grimoire-Exodus-Setup-" + version + ".msi", "Grimoire-Exodus-Build-" + version + ".json" })
+            {
+                JObject asset = (JObject)assets[0].DeepClone();
+                asset["name"] = name;
+                asset["browser_download_url"] = "https://github.com/UnknownSecurity/grimoire-exodus/releases/download/v" + version + "/" + name;
+                assets.Add(asset);
+            }
+            string json = new JArray(releaseJson).ToString();
+            var release = UpdateService.ParseAvailableReleases(json, true)[0];
+            if (release.BuildManifestAsset == null || !UpdateService.IsInstalledRelease(release)
+                || UpdateService.ParseAvailableReleases(json, false).Count != 0)
+                throw new Exception("An unverified equal-version prerelease bypassed installation or channel gating.");
+            var files = new JObject();
+            foreach (string name in new[] { "Grimoire Exodus.exe", "grimoire-exodus.swf", "Grimoire.PluginSdk.dll", "Resources/Shell/index.html" })
+            {
+                string path = Path.Combine(directory, name.Replace('/', Path.DirectorySeparatorChar));
+                File.WriteAllText(path, "synthetic-build");
+                using (var hash = SHA256.Create()) files[name] = BitConverter.ToString(hash.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
+            }
+            var manifest = JObject.FromObject(new { schemaVersion = 1, version = version,
+                portableSha256 = Digest, installerSha256 = Digest, files = files });
+            files = (JObject)manifest["files"];
+            MethodInfo apply = typeof(UpdateService).GetMethod("ApplyBuildManifest", BindingFlags.Static | BindingFlags.NonPublic);
+            Action verify = () => apply.Invoke(null, new object[] { release, manifest.ToString(), directory });
+            verify();
+            if (release.IsRefresh || !UpdateService.IsInstalledRelease(release)) throw new Exception("Matching build caused a refresh loop.");
+            foreach (var file in files.Properties())
+            {
+                string path = Path.Combine(directory, file.Name.Replace('/', Path.DirectorySeparatorChar));
+                File.WriteAllText(path, "synthetic-refreshed-build"); verify();
+                if (!release.IsRefresh || UpdateService.IsInstalledRelease(release)) throw new Exception("Changed application content remained blocked as installed.");
+                File.WriteAllText(path, "synthetic-build"); verify();
+                if (release.IsRefresh) throw new Exception("Refresh remained offered after installing matching content.");
+            }
+            Action reject = () =>
+            {
+                try { verify(); }
+                catch (TargetInvocationException exception) { if (exception.InnerException is InvalidDataException && !release.IsRefresh) return; throw; }
+                throw new Exception("Invalid build metadata authorized a refresh.");
+            };
+            manifest["portableSha256"] = new string('b', 64); reject(); manifest["portableSha256"] = Digest;
+            manifest["installerSha256"] = new string('b', 64); reject(); manifest["installerSha256"] = Digest;
+            manifest["version"] = "9.9.9"; reject(); manifest["version"] = version;
+            manifest["schemaVersion"] = 99; reject(); manifest["schemaVersion"] = 1;
+            files["../private.json"] = Digest; reject(); files.Remove("../private.json");
+            string saved = (string)files["Grimoire Exodus.exe"];
+            files["Grimoire Exodus.exe"] = "invalid"; reject(); files["Grimoire Exodus.exe"] = saved;
+            File.Delete(Path.Combine(directory, "grimoire-exodus.swf")); verify();
+            if (!release.IsRefresh) throw new Exception("Missing application file was not refreshable.");
+        }
+        finally { Directory.Delete(directory, true); }
     }
 
     private static string Release(

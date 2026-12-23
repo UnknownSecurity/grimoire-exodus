@@ -12,7 +12,7 @@ interface Preferences {
   ThrottleInactiveClients: boolean; InactiveClientFramesPerSecond: number;
 }
 interface Binding { action: number; label: string; key: number; modifiers: number; display: string; defaultKey: number }
-interface Release { tag: string; version: string; prerelease: boolean; current: boolean; canInstall: boolean }
+interface Release { tag: string; version: string; prerelease: boolean; refresh?: boolean; current: boolean; canInstall: boolean }
 const preferences = ref<Preferences>();
 const bindings = ref<Binding[]>([]);
 const currentVersion = ref("");
@@ -128,7 +128,7 @@ onMounted(() => void perform(async () => { await load(); if (props.tab === "logs
         <template v-else-if="tab === 'version'">
           <p>Installed version: <strong>{{ currentVersion }}</strong>. Select a verified official release to update or downgrade. Existing client-close confirmations and payload checks remain active.</p>
           <div class="workbench-actions"><button type="button" @click="perform(refreshReleases)">Refresh releases</button></div>
-          <div class="version-table-wrap"><table class="version-table" aria-label="Available versions"><thead><tr><th>Version</th><th>Channel</th><th>Status</th><th>Action</th></tr></thead><tbody><tr v-for="release in releases" :key="release.tag"><th scope="row">{{ release.version }}</th><td>{{ release.prerelease ? 'Experimental' : 'Stable' }}</td><td>{{ release.current ? 'Installed' : release.canInstall ? 'Available' : 'Unavailable' }}</td><td><button type="button" :aria-label="'Use version ' + release.version" :disabled="busy || release.current || !release.canInstall" @click="perform(async () => { notice = 'Downloading and verifying the selected release…'; const result = await operation<{installed: boolean}>('settings.install', { tag: release.tag }); notice = result.installed ? 'Release prepared.' : 'Installation cancelled.'; })">{{ release.current ? 'Installed' : 'Use selected version' }}</button></td></tr></tbody></table></div>
+          <div class="version-table-wrap"><table class="version-table" aria-label="Available versions"><thead><tr><th>Version</th><th>Channel</th><th>Status</th><th>Action</th></tr></thead><tbody><tr v-for="release in releases" :key="release.tag"><th scope="row">{{ release.version }}</th><td>{{ release.prerelease ? 'Experimental' : 'Stable' }}</td><td>{{ release.refresh ? 'Refreshed prerelease' : release.current ? 'Installed' : release.canInstall ? 'Available' : 'Unavailable' }}</td><td><button type="button" :aria-label="'Use version ' + release.version" :disabled="busy || release.current || !release.canInstall" @click="perform(async () => { notice = 'Downloading and verifying the selected release…'; const result = await operation<{installed: boolean}>('settings.install', { tag: release.tag }); notice = result.installed ? 'Release prepared.' : 'Installation cancelled.'; })">{{ release.refresh ? 'Refresh prerelease' : release.current ? 'Installed' : 'Use selected version' }}</button></td></tr></tbody></table></div>
           <p v-if="!busy && !releases.length">No verified versions are available. Refresh releases to retry.</p>
         </template>
       </fieldset>

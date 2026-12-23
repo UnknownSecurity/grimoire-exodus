@@ -74,7 +74,7 @@ test.beforeEach(async ({ page }) => {
         if (message.method === "workspace.operation" && new URLSearchParams(location.search).has("release-error") && message.params.operationId === "releases") { queueMicrotask(() => reply(undefined, "The public release feed is unavailable.")); return; }
         if (message.method === "workspace.operation") result = { complete: true, result: message.params.operationId === "check"
           ? { diagnostics: [] } : message.params.operationId === "versions" ? { releases: [
-            { tag: "v1.9.0", version: "1.9.0", current: true, prerelease: false, canInstall: true },
+            { tag: "v1.9.0", version: "1.9.0", current: !location.search.includes('refreshed'), refresh: location.search.includes('refreshed'), prerelease: location.search.includes('refreshed'), canInstall: true },
             { tag: "v1.8.0", version: "1.8.0", current: false, prerelease: false, canInstall: true },
             { tag: "v2.0.0", version: "2.0.0", current: false, prerelease: true, canInstall: true }
           ] } : message.params.operationId === "install" ? { installed: false } : { releases: [release], source: "https://github.com/UnknownSecurity/grimoire-exodus/releases", fetchedAt: "2026-12-21T00:00:00Z", hasMore: false } };
@@ -379,4 +379,17 @@ test("hero transitions animate normally and respect reduced motion",async({page}
   await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0.25s, 0.25s, 0.25s");
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0s");
+});
+
+
+test("same-version refreshed prerelease can be selected for installation", async ({page}) => {
+  await page.setViewportSize({width:960,height:620});
+  await page.goto("/?refreshed");
+  await page.getByRole("button",{name:"Open settings",exact:true}).click();
+  await page.getByRole("navigation",{name:"Settings actions"}).getByRole("button",{name:"Version",exact:true}).click();
+  const row=page.getByRole("table",{name:"Available versions"}).getByRole("row").filter({hasText:"1.9.0"});
+  await expect(row).toContainText("Refreshed prerelease");
+  await expect(row.getByRole("button",{name:"Use version 1.9.0",exact:true})).toBeEnabled();
+  await row.getByRole("button",{name:"Use version 1.9.0",exact:true}).click();
+  expect(await page.evaluate(()=>(window as any).nativeRequests.some((request:any)=>request.method==="settings.install"&&request.params.tag==="v1.9.0"))).toBe(true);
 });

@@ -31,7 +31,7 @@ foreach ($requiredPath in @($compiler, $source, $grimoireAssembly)) {
     }
 }
 
-& $compiler /nologo /target:exe /platform:x86 "/reference:$grimoireAssembly" "/out:$smokeExecutable" $source
+& $compiler /nologo /target:exe /platform:x86 "/reference:$grimoireAssembly" "/reference:$(Join-Path $outputDirectory 'Newtonsoft.Json.dll')" "/out:$smokeExecutable" $source
 if ($LASTEXITCODE -ne 0) {
     throw "Compiling the update-service test failed with exit code $LASTEXITCODE."
 }

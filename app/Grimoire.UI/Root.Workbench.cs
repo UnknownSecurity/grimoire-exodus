@@ -97,7 +97,7 @@ namespace Grimoire.UI
                         return new JObject { ["releases"] = new JArray(settingsReleases.Select(release => new JObject
                         {
                             ["tag"] = release.TagName, ["version"] = release.Version.ToString(3),
-                            ["prerelease"] = release.IsPrerelease, ["current"] = UpdateService.IsInstalledRelease(release),
+                            ["prerelease"] = release.IsPrerelease, ["refresh"] = release.IsRefresh, ["current"] = UpdateService.IsInstalledRelease(release),
                             ["canInstall"] = !UpdateService.IsInstalledRelease(release)
                                 && (release.Version >= UpdateService.CurrentVersion || release.PortableAsset != null)
                         })) };

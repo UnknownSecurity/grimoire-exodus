@@ -302,6 +302,7 @@ internal static class LegionnaireSmoke
             var master = new ClientSession("Synthetic master", masterBridge);
             var supporter = new ClientSession("Synthetic supporter", supportBridge);
             manager.Add(master); manager.Add(supporter); Set(root, "clientSessions", manager);
+            supporter.MarkInitializing();
             masterBridge.LoadMovie(null); supportBridge.LoadMovie(null);
             master.GameState.IsLoggedIn = supporter.GameState.IsLoggedIn = true;
             supporter.GameState.MapArea = "training-12345";
@@ -313,7 +314,8 @@ internal static class LegionnaireSmoke
             workspaceType.GetField("Session").SetValue(workspace, supporter); workspaces.Add(supporter, workspace);
             policy.Invoke(root, new object[] { supporter });
             Check(!supportBridge.WorldVisible && !supportBridge.Animations && supportBridge.Rate == 15,
-                "Support did not suppress world rendering, animations and FPS.");
+                "Support did not suppress world rendering, animations and FPS (ready=" + supporter.IsReady
+                + ", world=" + supportBridge.WorldVisible + ", animations=" + supportBridge.Animations + ", fps=" + supportBridge.Rate + ").");
             Check(!supporter.OptionState.LagKiller && !supporter.OptionState.DisableAnimations
                 && supporter.OptionState.DesiredFramesPerSecond == 60, "Support overwrote saved rendering preferences.");
             int writes = supportBridge.VisualWrites;
