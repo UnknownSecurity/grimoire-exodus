@@ -67,8 +67,17 @@ internal static class HotStateBridgeSmoke
                         bridge.Call<object>("FixtureTarget", "17");
                         Assert(bridge.CallWithStringArguments<string>("GetSupportTarget") == "17", "Master target instance was not captured.");
                         Assert(bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18") && bridge.CallWithStringArguments<string>("GetSupportTarget") == "18", "Support selected the wrong duplicate-name monster or failed to switch.");
+                        Assert(bridge.CallWithStringArguments<int>("UseSupportSkills", "1") == 4, "Support did not skip locked and unaffordable skills.");
+                        Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0", "Support did not cast a class skill before auto attack.");
+                        Assert(bridge.CallWithStringArguments<int>("UseSupportSkills", "4") == 1, "Support did not rotate through available class skills.");
+                        Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support reset auto attack or failed to cast the next class skill.");
+                        bridge.Call<object>("FixtureSkillCooldown");
+                        bridge.CallWithStringArguments<int>("UseSupportSkills", "1");
+                        Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support bypassed the global cooldown.");
                         bridge.Call<object>("FixtureTargetDead");
                         Assert(string.IsNullOrEmpty(bridge.CallWithStringArguments<string>("GetSupportTarget")) && !bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18"), "Support accepted a defeated target.");
+                        bridge.CallWithStringArguments<int>("UseSupportSkills", "1");
+                        Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support cast skills on a defeated target.");
                         Assert(!bridge.CallWithStringArguments<bool>("AttackSupportTarget", "99"), "Support accepted a monster missing from the cell.");
                         bridge.Call<object>("FixtureTarget", "");
                         Assert(string.IsNullOrEmpty(bridge.CallWithStringArguments<string>("GetSupportTarget")), "Clearing the master target retained a combat request.");

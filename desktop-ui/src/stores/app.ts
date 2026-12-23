@@ -55,9 +55,9 @@ export interface UpdateSnapshot {
 }
 
 export interface LegionnaireSnapshot {
-  enabled: boolean; supportType: string; roomId: number; master: string | null;
+  enabled: boolean; supportType: string; roomId: number; freshJoinRetries?: boolean; master: string | null;
   canSummon: boolean; hasCharacters: boolean;
-  slots: { index: number; accountId: string | null; enabled: boolean; status: string; previewStatus?: string }[];
+  slots: { index: number; accountId: string | null; enabled: boolean; status: string; canSummon?: boolean; previewStatus?: string }[];
 }
 
 export interface AppSnapshot {

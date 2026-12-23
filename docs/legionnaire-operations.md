@@ -1,0 +1,55 @@
+# Legionnaire combat, travel and recovery
+
+Enabled supporters assist the master's live monster instance in its server,
+room ID, map and cell. The synchronous `UseSupportSkills` bridge chooses one
+available class skill (indices 1–4) with a rotating starting point, checks the
+normal cooldown/mana/lock rules, then maintains auto attack. Missing targets,
+loading and death prevent skill use. GBot skill settings remain independent.
+
+The experimental Fresh join retries option is saved with support settings.
+Travel first requests the exact destination. Failed travel retries after ten
+seconds through Yulgar, waits for that join to finish, then uses GoTo for the
+master's actual username. If it is unavailable, the exact map is requested.
+When GoTo fails while already in the configured Yulgar room, the adjacent room
+number is used for the next reset, ensuring a fresh join. The supporter stays
+after the correct room and cell are confirmed. Cell mismatches get Jump attempts
+before fresh retries. Direct retries also remain bounded when the experiment is
+off. Access restrictions cannot be bypassed by this behavior.
+
+An individual summon button beside each account's edit/reload controls selects
+only that enabled, online supporter. Bulk summon uses the same eligibility
+checks. Paused, dead, restarting, failed-recovery and bot-running clients are
+excluded. Commands still require a logged-in master.
+
+Map loading lasting 45 seconds, a faulted bridge, failed travel, or an initial
+bootstrap/login exceeding three minutes can recreate only the support client.
+Its role and summon intent survive; the fresh client logs into the master's
+server using the existing vault path. Automatic recovery is limited to two
+attempts per ten minutes. Exhaustion reports RECOVERY FAILED; the account's
+confirmed reload action resets the budget and retries. Paused supporters and
+running bots are not restarted. Ordinary disconnects remain OFFLINE for review.
+
+The existing reversible world hiding, animation suppression and 15 FPS cap are
+retained. Idle supporters drop to 5 FPS; combat and loading return to 15 FPS,
+bounded by the original frame-rate preference. Pausing restores normal rendering
+and preferences, including after loading completes. Repeated idle cancellation
+calls and connection polling while all supporters are paused are avoided. These
+changes reduce scheduled work; real-world CPU or crowded-room gains have not
+been measured.
+
+Validation uses synthetic sessions and a compiled ActionScript fixture on both
+ActiveX and Ruffle. It covers skill selection and ordering, defeated targets,
+room mismatch, fresh retry cycles, stopping after arrival, isolated loading
+recovery, bounded retries, frame-rate restoration and individual summon.
+Accounts browser checks cover 960×620, theme preferences and saved retry settings.
+Authenticated gameplay and real inaccessible/stuck maps are not automated.
+
+Checks completed: frontend build, 27 frontend unit checks and 63 browser checks;
+Debug/Release builds; Legionnaire, ClientSessionIsolation, ModernUiProtocol,
+LegacyGbotCompatibility (`app/Bot`), UpdateService, StartupDiagnostics,
+UpdaterMerge, FlashActivation, HotStatePolling, BootstrapReadiness, AsyncGameUi
+and HotStateBridge in Release. The compiled skill fixture also passed in Debug
+on ActiveX and Ruffle, including temporary cooldown overrides and the global
+cooldown. The runtime SWF was rebuilt and its build pin updated. Screenshots were
+reviewed at 960×620. MSI installation and live gameplay remain untested; the local
+installer uses the existing ICE-validation fallback when WiX exits with 204.

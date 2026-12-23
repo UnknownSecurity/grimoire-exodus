@@ -42,7 +42,7 @@ foreach ($file in $script:RufflePackage.files.PSObject.Properties) {
 if ($script:RuffleRuntimeFiles.Count -lt 4 -or -not $script:RuffleRuntimeFiles.Contains('ruffle.js') -or
     -not $script:RuffleRuntimeFiles.Contains('LICENSE_MIT') -or -not $script:RuffleRuntimeFiles.Contains('LICENSE_APACHE')) { throw 'Incomplete pinned Ruffle package.' }
 $script:DesktopSwfPath = Join-Path $script:RootDirectory "game-client\grimoire-exodus.swf"
-$script:DesktopSwfHash = "038AC716164493E9B172E40E19C58EC9F7FDE68C67799A68C5CB28011D6AA3E4"
+$script:DesktopSwfHash = "4FB579EF9A9BD2E992107431552405737A0A69C871DE87A06F0A52C1DD64BA2C"
 $script:WixUrl = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
 $script:WixArchiveHash = "6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31"
 

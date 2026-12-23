@@ -28,7 +28,7 @@ package grimoire.game
 		}
 
 		// This function returns a boolean whether the corresponding skill is available or not.
-		private static function skillAvailability(skill:*):Boolean
+		private static function skillAvailability(skill:*, consumeCooldown:Boolean = true):Boolean
         {
             var _local_4:int;
             var _local_2:Number = new Date().getTime();
@@ -55,7 +55,7 @@ package grimoire.game
             };
             if ((_local_2 - skill.ts) >= _local_4)
             {
-                delete skill.OldCD;
+                if (consumeCooldown) delete skill.OldCD;
                 return (true);
             };
             return (false);
@@ -90,6 +90,36 @@ package grimoire.game
         }
 
 		// This function executes the corresponding skill.
+        // Support selects a ready class skill in one synchronous bridge turn.
+        // Never let auto attack consume the turn before a usable class skill.
+        public static function supportSkills(start:String):int
+        {
+            var cursor:int = int(start);
+            if (cursor < 1 || cursor > 4) cursor = 1;
+            try
+            {
+                if (!game.sfc.isConnected || game.world.mapLoadInProgress
+                    || game.world.myAvatar.dataLeaf.intState <= 0 || game.world.myAvatar.target == null
+                    || game.world.myAvatar.target.dataLeaf.intHP <= 0) return cursor;
+                for (var offset:int = 0; offset < 4; offset++)
+                {
+                    var index:int = ((cursor - 1 + offset) % 4) + 1;
+                    var skill:Object = game.world.actions.active[index];
+                    var button:Object = game.ui.mcInterface.actBar.getChildByName("i" + (index + 1));
+                    if (skill == null || button == null || !skill.isOK || game.world.myAvatar.dataLeaf.intMP < skill.mp
+                        || button.actObj.skillLock || !skillAvailability(skill, false)) continue;
+                    skillAction(String(index));
+                    cursor = (index % 4) + 1;
+                    break;
+                }
+                // Auto attack has its own timer; the normal action path still checks
+                // availability, mana and locks, including for unusual class layouts.
+                if (game.world.actions.active[0] != null) skillAction("0");
+            }
+            catch (error:Error) { } // Skills/UI can be absent during class or map loading.
+            return cursor;
+        }
+
 		public static function skillAction(index:String):void
 		{
 			var skill:Object = game.world.actions.active[parseInt(index)];

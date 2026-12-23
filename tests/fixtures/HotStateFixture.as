@@ -5,6 +5,7 @@ package
     import grimoire.Root;
     import grimoire.HostBridge;
     import grimoire.game.Player;
+    import grimoire.game.Skill;
     import grimoire.tools.HotState;
 
     public class HotStateFixture extends MovieClip
@@ -19,6 +20,9 @@ package
             HostBridge.addCallback("HealthMax", Player.maxHealth);
             HostBridge.addCallback("GetSupportTarget", Player.supportTarget);
             HostBridge.addCallback("AttackSupportTarget", Player.attackSupportTarget);
+            HostBridge.addCallback("UseSupportSkills", Skill.supportSkills);
+            HostBridge.addCallback("FixtureSkillCalls", function():String { return JSON.stringify(game.world.skillCalls.join(",")); });
+            HostBridge.addCallback("FixtureSkillCooldown", function():void { game.world.GCD = 600000; game.world.GCDTS = new Date().getTime(); });
             HostBridge.addCallback("FixtureTarget", function(id:String):void {
                 game.world.myAvatar.dataLeaf.intState = 2;
                 game.world.myAvatar.target = id == "17" ? game.world.monsters[0] : id == "18" ? game.world.monsters[1] : null;
@@ -49,12 +53,23 @@ dynamic class FixtureGame extends MovieClip
     public var userPreference:Object = {data:{}};
     public var mcExtSWF:MovieClip = new MovieClip();
     public var mcConnDetail:Object = {};
+    public var ui:Object = {mcInterface:{actBar:{getChildByName:function(name:String):Object { return {actObj:{skillLock:false}}; }}}};
     public function FixtureGame() { addChild(world); addChild(mcExtSWF); }
 }
 dynamic class FixtureWorld extends MovieClip
 {
     public function FixtureWorld() { }
-    public var myAvatar:Object = {dataLeaf:{intHP:70,intHPMax:100,intMP:50,intMPMax:60,intState:1},target:null};
+    public var myAvatar:Object = {dataLeaf:{intHP:70,intHPMax:100,intMP:50,intMPMax:60,intState:1,sta:{$tha:0}},target:null};
+    public var actions:Object = {active:[
+        {index:0,auto:true,tgt:"h",mp:0,isOK:true,cd:0,ts:0},
+        {index:1,auto:false,tgt:"h",mp:0,isOK:false,cd:0,ts:0},
+        {index:2,auto:false,tgt:"h",mp:1000,isOK:true,cd:0,ts:0},
+        {index:3,auto:false,tgt:"h",mp:5,isOK:true,cd:600000,OldCD:0,ts:new Date().getTime()},
+        {index:4,auto:false,tgt:"h",mp:5,isOK:true,cd:0,ts:0}]};
+    public var GCDTS:Number = 0, GCD:Number = 0;
+    public var autoActionTimer:Object = {running:false};
+    public var skillCalls:Array = [];
+    public function testAction(skill:Object):void { skillCalls.push(skill.index); if (skill.auto) autoActionTimer.running = true; }
     public var monsters:Array = [
         {uid:17,objData:{strMonName:"Duplicate"},dataLeaf:{intHP:100,intState:1},pMC:{}},
         {uid:18,objData:{strMonName:"Duplicate"},dataLeaf:{intHP:100,intState:1},pMC:{}}

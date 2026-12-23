@@ -193,6 +193,7 @@
             this.addCallback("AllSkillsAvailable", Skill.allSkillsAvailable);
             this.addCallback("SkillAvailable", Skill.isSkillReady);
             this.addCallback("UseSkill", Skill.skillAction);
+            this.addCallback("UseSupportSkills", Skill.supportSkills);
 			this.addCallback("getRange", Skill.getRange);
 			///
 			/// Aura

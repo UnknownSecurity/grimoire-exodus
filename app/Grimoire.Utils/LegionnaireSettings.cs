@@ -9,6 +9,7 @@ namespace Grimoire.Utils
     internal sealed class LegionnaireSettings
     {
         internal bool Enabled;
+        internal bool FreshJoinRetries = true;
         internal string SupportType = "requested";
         internal int RoomId = new Random().Next(10000, 99999);
         internal readonly string[] AccountIds = new string[4];
@@ -27,6 +28,7 @@ namespace Grimoire.Utils
                 int room = json.Value<int?>("roomId") ?? 0;
                 if ((type != "requested" && type != "follow") || room < 1 || room > 999999) return settings;
                 settings.Enabled = json.Value<bool?>("enabled") ?? false;
+                settings.FreshJoinRetries = json.Value<bool?>("freshJoinRetries") ?? true;
                 settings.SupportType = type; settings.RoomId = room;
                 JArray slots = json["slots"] as JArray;
                 if (slots == null || slots.Count > 4) return new LegionnaireSettings();
@@ -51,7 +53,7 @@ namespace Grimoire.Utils
             var slots = new JArray();
             for (int i = 0; i < 4; i++) slots.Add(new JObject { ["accountId"] = AccountIds[i], ["enabled"] = SlotEnabled[i] });
             AtomicFile.WriteAllText(path, new JObject { ["version"] = 1, ["enabled"] = Enabled,
-                ["supportType"] = SupportType, ["roomId"] = RoomId, ["slots"] = slots }.ToString());
+                ["supportType"] = SupportType, ["freshJoinRetries"] = FreshJoinRetries, ["roomId"] = RoomId, ["slots"] = slots }.ToString());
         }
     }
 }

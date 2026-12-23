@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
     const listeners: ((event: { data: unknown }) => void)[] = [];
     const loggedIn = !new URLSearchParams(location.search).has("logged-out");
     const support = { enabled: false, supportType: "requested", roomId: 12345, master: "Master", canSummon: false, hasCharacters: false,
-      slots: Array.from({ length: 4 }, (_, index) => ({ index, accountId: null as string | null, enabled: false, status: "EMPTY" })) };
+      slots: Array.from({ length: 4 }, (_, index) => ({ index, accountId: null as string | null, enabled: false, canSummon: false, status: "EMPTY" })) };
     let accounts = Array.from({ length: 7 }, (_, index) => ({ id: `account-${index}`, label: index ? `Character ${index}` : "Master", username: `synthetic-${index}`, characterClass: "Test class", characterLevel: 100, active: index === 0 }));
     const saved = localStorage.getItem("test-accounts");
     if (saved) { const data = JSON.parse(saved); accounts = data.accounts; Object.assign(support, data.support); }
@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
     if (new URLSearchParams(location.search).has("no-master")) { snapshot.accountsRuntime = []; snapshot.sessions = []; }
     Object.assign(snapshot.accountsRuntime[0] ?? {}, { server: "Synthetic server", map: "training", room: "12345" });
     host.requests = []; host.rejectNext = false;
-    const publish = () => listeners.forEach(listener => listener({ data: { protocol: "1.0", event: "app.stateChanged", sequence: 1, payload: structuredClone(snapshot) } }));
+    const publish = () => { support.slots.forEach(slot => slot.canSummon = support.enabled && loggedIn && Boolean(slot.accountId) && slot.enabled); listeners.forEach(listener => listener({ data: { protocol: "1.0", event: "app.stateChanged", sequence: 1, payload: structuredClone(snapshot) } })); };
     (host as any).showGame=()=>{snapshot.homeVisible=false;snapshot.workspace=null;publish();};
     (host as any).setSupportOnline=(online:boolean)=>{support.canSummon=online&&support.slots.some(slot=>slot.enabled&&slot.accountId);publish();};
     Object.defineProperty(window, "chrome", { value: { webview: {
@@ -86,7 +86,7 @@ test.beforeEach(async ({ page }) => {
               support.slots.filter(slot => slot.accountId).forEach(slot => slot.status = support.enabled ? loggedIn ? "IDLE" : "WAITING FOR MASTER" : "DISABLED");
             }
             if (message.method === "accounts.recall") { support.supportType = "requested"; support.slots.filter(slot => slot.accountId).forEach(slot => slot.status = "IDLE"); }
-            if (message.method === "accounts.summon") support.slots.filter(slot => slot.enabled).forEach(slot => slot.status = "SUPPORTING");
+            if (message.method === "accounts.summon") support.slots.filter(slot => slot.enabled && (!params.id || slot.accountId === params.id)).forEach(slot => slot.status = "SUPPORTING");
             support.hasCharacters = support.slots.some(slot => slot.accountId); support.canSummon = loggedIn && support.slots.some(slot=>slot.accountId&&slot.enabled);
             localStorage.setItem("test-accounts", JSON.stringify({ accounts, support }));
             result = { accounts, support };
@@ -292,4 +292,18 @@ test("supporter tabs lock, pause for manual control, and lock again on resume",a
   await page.evaluate(()=>(window as any).showGame()); await expect(tab).toBeDisabled();
   await page.evaluate(()=>(window as any).setSupportOnline(false));
   await expect(page.getByRole("button",{name:"Summon Legionnaire",exact:true})).toHaveCount(0);
+});
+
+
+test("individual summon selects only that supporter and fresh retry setting persists", async ({page}) => {
+  await page.setViewportSize({width:960,height:620}); await page.goto("/"); await openAccounts(page);
+  await page.getByRole("switch",{name:"Support with Character 1",exact:true}).click();
+  await page.getByRole("button",{name:"Enable Support and multi-client",exact:true}).click();
+  await page.getByRole("switch",{name:"Support with Character 2",exact:true}).click();
+  await page.getByRole("button",{name:"Summon Character 1",exact:true}).click();
+  await expect(page.locator(".account-card").nth(1).locator(".account-status")).toHaveText("SUPPORTING");
+  await expect(page.locator(".account-card").nth(2).locator(".account-status")).toHaveText("IDLE");
+  await expect(page.getByRole("button",{name:"Summon Master",exact:true})).toBeDisabled();
+  const retries=page.getByRole("checkbox",{name:"Fresh join retries",exact:true});
+  await retries.uncheck(); await page.reload(); await openAccounts(page); await expect(retries).not.toBeChecked();
 });

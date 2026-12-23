@@ -177,6 +177,12 @@ namespace Grimoire.UI
         private void RestartSavedAccount(AccountSummary account)
         {
             var session = FindAccountSession(account);
+            var slot = legionnaireSlots.FirstOrDefault(item => item?.AccountId == account.Id);
+            if (slot != null && legionnaireEnabled && slot.Enabled && session?.BotEngine?.IsRunning != true)
+            {
+                slot.RecoveryAttempts = 0; slot.RecoveryWindow = DateTime.UtcNow;
+                RecoverLegionnaire(slot); return;
+            }
             ValidateAccountRestart(session);
             RestartAccountSession(session, AccountVault.GetCredentials(account.Id));
         }
@@ -250,6 +256,11 @@ namespace Grimoire.UI
                     return BuildAccountsState();
                 }
                 if (method == "accounts.previews") return UpdateLegionnairePreviews(parameters);
+                if (method == "accounts.summon" && parameters["id"] != null)
+                {
+                    SummonLegionnaireAccount(parameters.Value<string>("id"));
+                    modernShellHost?.RequestStatePublication(); return BuildAccountsState();
+                }
                 if (method == "accounts.configure" || method == "accounts.summon" || method == "accounts.recall" || method == "accounts.toggle")
                 {
                     InvokeLegionnaire("legionnaire." + method.Substring("accounts.".Length), parameters);

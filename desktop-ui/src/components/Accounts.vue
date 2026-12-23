@@ -22,6 +22,7 @@ const editTarget = ref<Account | null>(null);
 const pendingSupport = ref<Account | null>(null);
 const label = ref(""); const username = ref(""); const password = ref("");
 const enabled = ref(false); const room = ref(10000); const supportType = ref("requested");
+const freshJoinRetries = ref(true);
 const support = computed(() => store.snapshot.legionnaire);
 const slots = computed(() => support.value?.slots ?? []);
 const pages = computed(() => Math.max(1, Math.ceil(accounts.value.length / 4)));
@@ -44,8 +45,8 @@ async function action(method: string, params: Record<string, unknown> = {}) {
   finally { busy.value = false; loading.value = false; }
 }
 async function configure(confirmedMultiClient = false) {
-  const saved = await action("configure", { enabled: enabled.value, roomId: Number(room.value), supportType: supportType.value, confirmedMultiClient });
-  if (!saved) enabled.value = support.value?.enabled ?? false;
+  const saved = await action("configure", { enabled: enabled.value, roomId: Number(room.value), supportType: supportType.value, freshJoinRetries: freshJoinRetries.value, confirmedMultiClient });
+  if (!saved) { enabled.value = support.value?.enabled ?? false; freshJoinRetries.value = support.value?.freshJoinRetries ?? true; }
   return saved;
 }
 function toggleSupport(value: boolean) { pendingSupport.value = null; if (value) modal.value = "support"; else { enabled.value = false; void configure(); } }
@@ -62,9 +63,10 @@ async function enableSupport() {
 }
 function openAdd() { editTarget.value = null; label.value = ""; username.value = ""; password.value = ""; modal.value = "add"; }
 function edit(account: Account) { editTarget.value = account; label.value = account.label; username.value = account.username; password.value = ""; modal.value = "edit"; }
-watch(() => `${support.value?.enabled}:${support.value?.roomId}:${support.value?.supportType}`, () => {
+watch(() => `${support.value?.enabled}:${support.value?.roomId}:${support.value?.supportType}:${support.value?.freshJoinRetries}`, () => {
   if (!support.value) return;
   enabled.value = support.value.enabled; room.value = support.value.roomId; supportType.value = support.value.supportType;
+  freshJoinRetries.value = support.value.freshJoinRetries ?? true;
 }, { immediate: true });
 function closeDialog() { if (busy.value) return; modal.value = null; password.value = ""; pendingSupport.value = null; error.value = ""; }
 async function save() {
@@ -137,14 +139,15 @@ onBeforeUnmount(() => {
       <SquishSwitch :checked="enabled" label="Support enabled" aria-label="Support enabled" :width="30" :height="18" :disabled="busy" @change="toggleSupport" />
       <label>Support type<select v-model="supportType" :disabled="busy" @change="configure()"><option value="requested">When Requested</option><option value="follow">Auto Follow</option></select></label>
       <label>Yulgar room ID<span class="account-room"><input v-model="room" aria-label="Yulgar room ID" type="number" min="1" max="999999" required /><button type="button" aria-label="Randomize room ID" title="Randomize room ID" :disabled="busy" @click="room = Math.floor(Math.random() * 90000) + 10000"><RefreshCw :size="13" /></button></span></label>
-      <button type="submit" :disabled="busy">Apply room</button><span class="account-master">Master <strong>{{ masterName }}</strong></span>
+      <button type="submit" :disabled="busy">Apply room</button><label class="account-travel" title="Experimental: retry through Yulgar only when travel fails, then stay with the master.">Fresh join retries<input v-model="freshJoinRetries" type="checkbox" :disabled="busy" @change="configure()" /></label><span class="account-master">Master <strong>{{ masterName }}</strong></span>
     </form>
     <p v-if="error && !modal" role="alert" class="account-error">{{ error }}</p>
-    <p class="account-help">{{ supportType === 'follow' ? 'Enabled supporters follow the master’s room and cell and assist their target.' : 'Supporters wait in Yulgar until summoned. You can select supporters before logging in.' }}</p>
+
+    <p class="account-help">{{ supportType === 'follow' ? 'Enabled supporters follow the master’s room and cell and assist their target.' : 'Supporters wait in Yulgar until summoned. You can select supporters before logging in.' }} Available class skills are used automatically.</p>
     <div class="accounts-gallery" :aria-busy="loading">
       <SpotlightCard v-for="(account, index) in cards" :key="account?.id || `empty-${index}`" class="account-card" style="padding:0" :intensity="0.07" :border-glow="0.25" :proximity="0" :smoothing="0" :flare="false" spotlight-color="var(--accent)">
         <template v-if="account">
-          <header><span>{{ role(account) }}</span><div class="account-actions"><button type="button" :disabled="busy" :aria-label="`Edit ${account.label || account.username}`" title="Edit saved account" @click="edit(account)"><Pencil :size="13" /></button><button type="button" :disabled="busy || !sessionFor(account) || sessionFor(account)?.restarting" :aria-label="`Restart ${account.label || account.username}`" title="Log out and log in again" @click="editTarget = account; modal = 'restart'"><RotateCcw :size="13" /></button><button type="button" :disabled="busy || inUse(account)" :aria-label="`Delete ${account.label || account.username}`" :title="inUse(account) ? 'Remove support and close this client before deleting' : 'Delete saved account'" @click="deleteTarget = account; modal = 'delete'"><Trash2 :size="14" /></button></div></header>
+          <header><span>{{ role(account) }}</span><div class="account-actions"><button type="button" :disabled="busy || !enabled || !slotFor(account)?.canSummon" :aria-label="`Summon ${account.label || account.username}`" title="Summon this supporter" @click="action('summon', { id: account.id })"><Users :size="13" /></button><button type="button" :disabled="busy" :aria-label="`Edit ${account.label || account.username}`" title="Edit saved account" @click="edit(account)"><Pencil :size="13" /></button><button type="button" :disabled="busy || (!sessionFor(account) && !(enabled && slotFor(account)?.enabled)) || sessionFor(account)?.restarting" :aria-label="`Restart ${account.label || account.username}`" title="Log out and log in again" @click="editTarget = account; modal = 'restart'"><RotateCcw :size="13" /></button><button type="button" :disabled="busy || inUse(account)" :aria-label="`Delete ${account.label || account.username}`" :title="inUse(account) ? 'Remove support and close this client before deleting' : 'Delete saved account'" @click="deleteTarget = account; modal = 'delete'"><Trash2 :size="14" /></button></div></header>
           <div class="account-preview" :data-index="index" :data-id="account.id" :aria-label="`Character preview for ${account.label || account.username}`"><img v-if="account.portraitDataUri" :src="account.portraitDataUri" alt="" /><ShieldCheck v-else :size="40" /><small v-if="store.snapshot.accountPreviews?.[account.id] !== 'READY'">{{ store.snapshot.accountPreviews?.[account.id] === 'UNAVAILABLE' ? 'Character preview unavailable' : 'Loading character…' }}</small><button v-if="store.snapshot.accountPreviews?.[account.id] === 'UNAVAILABLE'" type="button" @click="syncPreviews(true, index)">Retry preview</button></div>
           <div class="account-character"><strong :title="account.characterName || account.username">{{ account.label || account.characterName || account.username }}</strong><small>{{ account.characterClass || 'Class unavailable' }}<template v-if="account.characterLevel"> · Lv {{ account.characterLevel }}</template></small><span class="account-status" :data-status="status(account)" role="status">{{ status(account) }}</span></div>
           <div class="account-location" :aria-label="`Location for ${account.label || account.username}`"><span>{{ sessionFor(account)?.loggedIn ? sessionFor(account)?.server || 'Server unavailable' : 'Offline' }}</span><small>{{ sessionFor(account)?.loggedIn ? sessionFor(account)?.map || 'Map unavailable' : 'No live location' }}<template v-if="sessionFor(account)?.loggedIn && sessionFor(account)?.room"> · Room {{ sessionFor(account)?.room }}</template></small></div>
@@ -173,12 +176,13 @@ onBeforeUnmount(() => {
 .account-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding-bottom:10px; border-bottom:1px solid var(--border); }
 .account-controls label { display:grid; gap:4px; color:var(--muted); font-size:10px; } .account-room { display:flex; gap:4px; } .account-room input { width:100px; }
 .account-master { margin-left:auto; display:grid; gap:4px; color:var(--muted); font-size:10px; } .account-master strong { color:var(--text); }
+.account-travel { display:flex; align-items:center; flex-wrap:wrap; gap:5px; font-size:11px; } .account-travel input { margin:0; accent-color:var(--accent); } .account-travel small { color:var(--muted); font-size:10px; }
 .account-help { margin:0; color:var(--muted); font-size:11px; line-height:1.4; }
 .accounts-gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:minmax(300px,1fr); flex:1; min-height:300px; gap:10px; }
 .account-card { display:flex; flex-direction:column; min-width:0; overflow:hidden; padding:0; border:1px solid var(--border); border-radius:9px; background:var(--surface-2); box-shadow:none; }
 .account-card header { display:flex; justify-content:space-between; align-items:center; height:32px; padding:6px 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.7px; font-size:9px; } .account-card header button { border:0; padding:3px; } .account-actions { display:flex; gap:2px; }
 .account-preview { flex:1; min-height:120px; margin:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; border-radius:6px; overflow:hidden; background:var(--surface-1); } .account-preview img { max-width:100%; max-height:140px; object-fit:contain; } .account-preview small { font-size:10px; color:var(--muted); text-align:center; }
-.account-character { padding:9px 10px 5px; display:grid; gap:4px; min-width:0; } .account-character strong { font-size:13px; overflow-wrap:anywhere; } .account-character small { font-size:10px; color:var(--muted); } .account-status { font-size:9px; font-weight:700; letter-spacing:.5px; } .account-status[data-status="ONLINE"], .account-status[data-status="IDLE"] { color:#36b983; } .account-status[data-status="DEAD"], .account-error { color:#e25e6d; }
+.account-character { padding:9px 10px 5px; display:grid; gap:4px; min-width:0; } .account-character strong { font-size:13px; overflow-wrap:anywhere; } .account-character small { font-size:10px; color:var(--muted); } .account-status { font-size:9px; font-weight:700; letter-spacing:.5px; } .account-status[data-status="ONLINE"], .account-status[data-status="IDLE"] { color:#36b983; } .account-status[data-status="DEAD"], .account-status[data-status="RECOVERY FAILED"], .account-error { color:#e25e6d; }
 .account-location { padding:2px 10px 5px; display:grid; gap:3px; min-width:0; font-size:10px; } .account-location span, .account-location small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .account-location small { color:var(--muted); font-size:9px; }
 .account-use { margin:4px 9px 8px; } .account-card footer { display:flex; align-items:center; justify-content:space-between; gap:4px; padding:8px 9px; border-top:1px solid var(--border); } .account-card footer .pause-support { padding:3px; font-size:10px; border:0; }
 .account-empty { flex:1; flex-direction:column; gap:10px; border:0; background:transparent; padding:10px; } .account-empty small { color:var(--muted); font-size:10px; }
