@@ -20,7 +20,7 @@ namespace Grimoire.UI
             internal string Status = "LOGGING IN";
             internal DateTime Started = DateTime.UtcNow, NextMove, NextConnect;
             internal int Skill;
-            internal int TravelStage, TravelAttempts, RecoveryAttempts;
+            internal int TravelStage, TravelAttempts, CellAttempts, RecoveryAttempts;
             internal string Destination, ResetMap;
             internal bool CombatActive;
             internal DateTime LoadingSince, RecoveryWindow;
@@ -315,7 +315,7 @@ namespace Grimoire.UI
 
         private static void ResetLegionnaireTravel(LegionnaireSlot slot)
         {
-            slot.TravelStage = slot.TravelAttempts = 0; slot.Destination = slot.ResetMap = null; slot.NextMove = DateTime.MinValue;
+            slot.TravelStage = slot.TravelAttempts = slot.CellAttempts = 0; slot.Destination = slot.ResetMap = null; slot.NextMove = DateTime.MinValue;
         }
 
         private void RecoverLegionnaire(LegionnaireSlot slot)
@@ -455,7 +455,8 @@ namespace Grimoire.UI
                             pad = Player.Pad;
                             target = Flash.Call<string>("GetSupportTarget");
                             legionnaireMasterRoom = Flash.Call<string>("RoomId");
-                            if (string.IsNullOrWhiteSpace(legionnaireMasterRoom) || string.IsNullOrWhiteSpace(legionnaireMasterServer)) map = null;
+                            if (string.IsNullOrWhiteSpace(legionnaireMasterRoom) || string.IsNullOrWhiteSpace(legionnaireMasterServer) || string.IsNullOrWhiteSpace(cell)) map = null;
+                            if (string.IsNullOrWhiteSpace(pad)) pad = "Spawn";
                         }
                     }
                 }
@@ -536,15 +537,21 @@ namespace Grimoire.UI
                 {
                     slot.CombatActive = false;
                     slot.Status = support ? "FOLLOWING" : "RETURNING";
-                    if (support && slot.TravelStage == 1 && string.Equals(session.GameState.MapArea, slot.ResetMap, StringComparison.OrdinalIgnoreCase))
+                    if (sameMap && slot.TravelStage != 0)
+                    {
+                        // GoTo may arrive at Enter. Confirmed room arrival ends the
+                        // join phase; try Jump before considering another fresh join.
+                        slot.TravelStage = slot.CellAttempts = 0; slot.NextMove = DateTime.MinValue;
+                    }
+                    if (support && legionnaireFreshJoinRetries && slot.TravelStage == 1 && string.Equals(session.GameState.MapArea, slot.ResetMap, StringComparison.OrdinalIgnoreCase))
                         slot.NextMove = DateTime.MinValue;
                     if (DateTime.UtcNow >= slot.NextMove)
                     {
                         Player.CancelAutoAttack(); Player.CancelTarget();
                         string key = destination + "|" + destinationCell;
                         if (slot.Destination != key) { ResetLegionnaireTravel(slot); slot.Destination = key; }
-                        if (slot.TravelAttempts > 5) { RecoverLegionnaire(slot); return; }
-                        if (support && legionnaireFreshJoinRetries && slot.TravelAttempts > 0 && (!sameMap || slot.TravelAttempts >= 2))
+                        if (slot.TravelAttempts > 5 || slot.CellAttempts > 5) { RecoverLegionnaire(slot); return; }
+                        if (support && legionnaireFreshJoinRetries && (sameMap ? slot.CellAttempts >= 2 : slot.TravelAttempts > 0))
                         {
                             if (slot.TravelStage == 1 && string.Equals(session.GameState.MapArea, slot.ResetMap, StringComparison.OrdinalIgnoreCase))
                             {
@@ -567,7 +574,7 @@ namespace Grimoire.UI
                             slot.Status = "RETRYING TRAVEL";
                         }
                         else if (!sameMap) { Player.JoinMap(destination, destinationCell, destinationPad); slot.TravelAttempts++; }
-                        else { Flash.Call("Jump", destinationCell, destinationPad); slot.TravelAttempts++; }
+                        else { Flash.Call("Jump", destinationCell, destinationPad); slot.CellAttempts++; }
                         slot.NextMove = DateTime.UtcNow.AddSeconds(10);
                     }
                     return;

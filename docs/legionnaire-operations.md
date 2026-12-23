@@ -16,6 +16,10 @@ after the correct room and cell are confirmed. Cell mismatches get Jump attempts
 before fresh retries. Direct retries also remain bounded when the experiment is
 off. Access restrictions cannot be bypassed by this behavior.
 
+A GoTo arrival at Enter clears the join delay and tries Jump to the master's
+cell immediately. Cell-attempt counts are separate from room joins; repeated
+unreachable cells cannot reset the overall retry budget indefinitely.
+
 An individual summon button beside each account's edit/reload controls selects
 only that enabled, online supporter. Bulk summon uses the same eligibility
 checks. Paused, dead, restarting, failed-recovery and bot-running clients are

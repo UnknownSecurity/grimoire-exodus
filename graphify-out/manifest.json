@@ -3342,9 +3342,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.Legionnaire.cs": {
-    "mtime": 1798034142.561967,
-    "seen": 1798034367.0690167,
-    "ast_hash": "967b0e2447064b26d9f1382a5f4a8d0d",
+    "mtime": 1798034856.2709618,
+    "seen": 1798035000.080802,
+    "ast_hash": "c687b67eb2b75721cf3b5baaeff8517d",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/BotRepositoryReports.vue": {
@@ -3354,9 +3354,9 @@
     "semantic_hash": ""
   },
   "tests/LegionnaireSmoke.cs": {
-    "mtime": 1798033882.8926353,
-    "seen": 1798034367.070025,
-    "ast_hash": "dd190a8a7e4eb4a04384ce43d6d8bf23",
+    "mtime": 1798034808.3859878,
+    "seen": 1798035000.080802,
+    "ast_hash": "8839d1e46a25983086ab772dba2f160c",
     "semantic_hash": ""
   },
   "tests/Test-Legionnaire.ps1": {
@@ -3630,9 +3630,9 @@
     "semantic_hash": ""
   },
   "docs/legionnaire-operations.md": {
-    "mtime": 1798034528.7676964,
-    "seen": 1798034534.7993913,
-    "ast_hash": "5e7cc4da2accbf8083dadcf59fe7ef52",
+    "mtime": 1798034993.091501,
+    "seen": 1798035000.080802,
+    "ast_hash": "2acf4a91a1200a9345bb1521be31b8de",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {

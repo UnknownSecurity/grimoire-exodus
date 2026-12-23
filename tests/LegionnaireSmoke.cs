@@ -320,7 +320,10 @@ internal static class LegionnaireSmoke
             Set(slot, "NextMove", DateTime.MinValue); step();
             Check(supportBridge.Calls.Contains("Join:yulgar-12346,Enter,Spawn"), "A failed goto repeated the same Yulgar room without a fresh join.");
             supporter.GameState.MapArea = "yulgar-12346"; step();
-            supporter.GameState.MapArea = "training-99999"; supportBridge.RoomId = "expected-room"; step();
+            supporter.GameState.MapArea = "training-99999"; supportBridge.RoomId = "expected-room"; supportBridge.Cell = "Enter";
+            supportBridge.Calls.Clear(); step();
+            Check(supportBridge.Calls.Contains("Jump:Arena,Spawn") && !supportBridge.Calls.Any(call => call.StartsWith("Join:") || call.StartsWith("UseSupportSkills:")), "GoTo arrival at Enter restarted travel instead of jumping to the master cell.");
+            supportBridge.Cell = "Arena"; step();
             supportBridge.Calls.Clear(); step();
             Check(!supportBridge.Calls.Any(call => call.StartsWith("Join:") || call.StartsWith("GoTo:")) && supportBridge.Calls.Any(call => call.StartsWith("UseSupportSkills:")), "Successful travel kept cycling instead of assisting.");
             supportBridge.MapReady = false; Set(slot, "LoadingSince", DateTime.UtcNow.AddSeconds(-46)); step();
@@ -338,6 +341,19 @@ internal static class LegionnaireSmoke
             Set(root, "legionnaireEnabled", false); masterBridge.Calls.Clear(); secondBridge.Calls.Clear();
             typeof(Root).GetMethod("TickLegionnaire", Hidden).Invoke(root, null);
             Check(masterBridge.Calls.Count == 0 && secondBridge.Calls.Count == 0, "Disabled Support kept polling game connections.");
+            Set(root, "legionnaireEnabled", true); Set(slot, "Enabled", true); Set(slot, "Status", "FOLLOWING");
+            var blockedBridge = new FakeBridge { Cell = "Enter", RoomId = "expected-room" };
+            var blocked = new ClientSession("Synthetic blocked cell", blockedBridge); manager.Add(blocked); blockedBridge.LoadMovie(null);
+            blocked.GameState.IsLoggedIn = true; blocked.GameState.MapArea = "training-99999";
+            Set(slot, "Session", blocked); Set(slot, "RecoveryAttempts", 0); Set(slot, "RecoveryWindow", DateTime.UtcNow);
+            for (int i = 0; i < 20 && !blocked.IsDisposed; i++)
+            {
+                int phase = (int)slotType.GetField("TravelStage", Hidden).GetValue(slot);
+                if (phase == 1) { blocked.GameState.MapArea = (string)slotType.GetField("ResetMap", Hidden).GetValue(slot); blockedBridge.RoomId = "reset-room"; }
+                else if (phase == 2) { blocked.GameState.MapArea = "training-99999"; blockedBridge.RoomId = "expected-room"; }
+                Set(slot, "NextMove", DateTime.MinValue); step();
+            }
+            Check(blocked.IsDisposed && (string)slotType.GetField("Status", Hidden).GetValue(slot) == "RECOVERING", "Repeated unreachable cells reset the retry budget forever.");
             Check(masterBridge.Calls.Count == 0 && ClientSessionContext.Current == null, "Support recovery leaked bridge/session actions to the master.");
         }
     }
