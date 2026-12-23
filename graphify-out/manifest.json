@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "exodus.ps1": {
-    "mtime": 1798034110.995333,
-    "seen": 1798034367.070025,
-    "ast_hash": "96d0a134893e5b2775c7124db31030a6",
+    "mtime": 1798035985.2546806,
+    "seen": 1798036462.55642,
+    "ast_hash": "a836978646b3913c82e4c0a2000e6102",
     "semantic_hash": ""
   },
   "package.json": {
@@ -3102,9 +3102,9 @@
     "semantic_hash": ""
   },
   "tests/HotStateBridgeSmoke.cs": {
-    "mtime": 1798034207.4766746,
-    "seen": 1798034367.070025,
-    "ast_hash": "19bd46853913a9e23000eae7178c55ff",
+    "mtime": 1798036090.0983367,
+    "seen": 1798036462.55642,
+    "ast_hash": "4e6d5e052e4ae5e6d98d97ae3dd7dfe2",
     "semantic_hash": ""
   },
   "tests/HotStatePollingSmoke.cs": {
@@ -3342,9 +3342,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.Legionnaire.cs": {
-    "mtime": 1798034856.2709618,
-    "seen": 1798035000.080802,
-    "ast_hash": "c687b67eb2b75721cf3b5baaeff8517d",
+    "mtime": 1798035977.7034397,
+    "seen": 1798036462.55642,
+    "ast_hash": "bc502b95efaf30a1b1874f28da630bcf",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/BotRepositoryReports.vue": {
@@ -3354,9 +3354,9 @@
     "semantic_hash": ""
   },
   "tests/LegionnaireSmoke.cs": {
-    "mtime": 1798034808.3859878,
-    "seen": 1798035000.080802,
-    "ast_hash": "8839d1e46a25983086ab772dba2f160c",
+    "mtime": 1798035977.706441,
+    "seen": 1798036462.55642,
+    "ast_hash": "f4840ccaacf1170fc6e5a242e21a9a97",
     "semantic_hash": ""
   },
   "tests/Test-Legionnaire.ps1": {
@@ -3630,9 +3630,9 @@
     "semantic_hash": ""
   },
   "docs/legionnaire-operations.md": {
-    "mtime": 1798034993.091501,
-    "seen": 1798035000.080802,
-    "ast_hash": "2acf4a91a1200a9345bb1521be31b8de",
+    "mtime": 1798036090.1013374,
+    "seen": 1798036462.55642,
+    "ast_hash": "e6ad730e0f8132a5091e240f575d3806",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {

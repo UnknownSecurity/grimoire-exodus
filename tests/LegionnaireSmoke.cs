@@ -602,7 +602,7 @@ internal static class LegionnaireSmoke
             if (name == "ApplyHotOption")
             {
                 string option = (string)args[0]; bool value = (bool)args[1]; VisualWrites++;
-                if (option == "worldVisible") WorldVisible = value; else Animations = !value;
+                if (option == "worldVisible" || option == "supportWorldVisible") WorldVisible = value; else Animations = !value;
                 return (T)(object)new Newtonsoft.Json.Linq.JObject(
                     new Newtonsoft.Json.Linq.JProperty("protocol", 1), new Newtonsoft.Json.Linq.JProperty("applied", true),
                     new Newtonsoft.Json.Linq.JProperty("option", option), new Newtonsoft.Json.Linq.JProperty("value", value),

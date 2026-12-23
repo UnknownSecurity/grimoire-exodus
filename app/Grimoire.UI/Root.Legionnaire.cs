@@ -141,11 +141,12 @@ namespace Grimoire.UI
         {
             try
             {
-                string response = session.FlashBridge.Call<string>("ApplyHotOption", option, value);
+                string bridgeOption = option == "worldVisible" ? "supportWorldVisible" : option;
+                string response = session.FlashBridge.Call<string>("ApplyHotOption", bridgeOption, value);
                 if (string.IsNullOrEmpty(response) || response.Length > 512) return false;
                 var result = JObject.Parse(response);
                 return result.Value<int?>("protocol") == 1 && result.Value<bool?>("applied") == true
-                    && result.Value<string>("option") == option && result["value"]?.Type == JTokenType.Boolean
+                    && result.Value<string>("option") == bridgeOption && result["value"]?.Type == JTokenType.Boolean
                     && result.Value<bool>("value") == value;
             }
             catch { return false; } // Retry without surfacing private game/bridge data.

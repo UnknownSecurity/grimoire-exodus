@@ -51,6 +51,14 @@ package grimoire.tools
                         if (changed) Setting.toggleLagKiller(value);
                         if (game.world.visible != value || Setting._visibility != value) return null;
                         break;
+                    case "supportWorldVisible":
+                        if (typeof(value) != "boolean") return null;
+                        changed = game.world.visible != value || Setting._visibility != value;
+                        // Support clients are locked. A greedy Lag Killer warning
+                        // in their ModalStack cannot be dismissed by the operator.
+                        Setting._visibility = value;
+                        game.world.visible = value;
+                        break;
                     case "walkSpeed":
                         if (typeof(value) != "number" || !isFinite(Number(value)) || Number(value) != int(value)) return null;
                         changed = game.world.WALKSPEED != value;

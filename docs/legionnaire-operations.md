@@ -34,7 +34,9 @@ confirmed reload action resets the budget and retries. Paused supporters and
 running bots are not restarted. Ordinary disconnects remain OFFLINE for review.
 
 The existing reversible world hiding, animation suppression and 15 FPS cap are
-retained. Idle supporters drop to 5 FPS; combat and loading return to 15 FPS,
+retained. Support uses a silent world-visibility option so the legacy Lag Killer
+warning does not open a blocking modal inside a locked worker. Idle supporters
+drop to 5 FPS; combat and loading return to 15 FPS,
 bounded by the original frame-rate preference. Pausing restores normal rendering
 and preferences, including after loading completes. Repeated idle cancellation
 calls and connection polling while all supporters are paused are avoided. These

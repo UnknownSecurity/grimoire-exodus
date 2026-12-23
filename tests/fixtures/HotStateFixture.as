@@ -23,6 +23,8 @@ package
             HostBridge.addCallback("UseSupportSkills", Skill.supportSkills);
             HostBridge.addCallback("FixtureSkillCalls", function():String { return JSON.stringify(game.world.skillCalls.join(",")); });
             HostBridge.addCallback("FixtureSkillCooldown", function():void { game.world.GCD = 600000; game.world.GCDTS = new Date().getTime(); });
+            HostBridge.addCallback("FixtureModalCalls", function():int { return game.modalCalls; });
+            HostBridge.addCallback("FixtureWorldVisible", function():Boolean { return game.world.visible; });
             HostBridge.addCallback("FixtureTarget", function(id:String):void {
                 game.world.myAvatar.dataLeaf.intState = 2;
                 game.world.myAvatar.target = id == "17" ? game.world.monsters[0] : id == "18" ? game.world.monsters[1] : null;
@@ -53,6 +55,8 @@ dynamic class FixtureGame extends MovieClip
     public var userPreference:Object = {data:{}};
     public var mcExtSWF:MovieClip = new MovieClip();
     public var mcConnDetail:Object = {};
+    public var modalCalls:int;
+    public function showMessageBox(text:String, callback:Object):void { modalCalls++; }
     public var ui:Object = {mcInterface:{actBar:{getChildByName:function(name:String):Object { return {actObj:{skillLock:false}}; }}}};
     public function FixtureGame() { addChild(world); addChild(mcExtSWF); }
 }

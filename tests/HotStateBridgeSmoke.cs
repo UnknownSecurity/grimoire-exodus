@@ -59,11 +59,16 @@ internal static class HotStateBridgeSmoke
                         bridge.Call<string>("ApplyHotOption","walkSpeed",12); bridge.Call<string>("ApplyHotOption","walkSpeed",12);
                         var stats=JObject.Parse(bridge.Call<string>("FixtureStats"));
                         Assert(stats.Value<int>("animations")==1 && stats.Value<int>("speed")==1,"A duplicate option mutated the compiled game twice.");
+                        applied=JObject.Parse(bridge.Call<string>("ApplyHotOption","supportWorldVisible",false));
+                        Assert(applied.Value<bool>("applied") && !bridge.CallWithStringArguments<bool>("FixtureWorldVisible"),"Silent support rendering did not hide the world.");
+                        Assert(bridge.CallWithStringArguments<int>("FixtureModalCalls")==0,"Support rendering opened a blocking game modal.");
+                        bridge.Call<string>("ApplyHotOption","supportWorldVisible",true);
                         bridge.Call<object>("FixtureHideWorld");
                         applied=JObject.Parse(bridge.Call<string>("ApplyHotOption","worldVisible",true));
                         duplicate=JObject.Parse(bridge.Call<string>("ApplyHotOption","worldVisible",true));
                         Assert(applied.Value<bool>("changed") && !duplicate.Value<bool>("changed"),"World visibility did not reconcile only on a transition.");
                         Assert(string.IsNullOrEmpty(bridge.Call<string>("ApplyHotOption","unlisted",true)),"The scalar option allowlist accepted an unknown field.");
+                        bridge.Call<string>("ApplyHotOption","supportWorldVisible",false);
                         bridge.Call<object>("FixtureTarget", "17");
                         Assert(bridge.CallWithStringArguments<string>("GetSupportTarget") == "17", "Master target instance was not captured.");
                         Assert(bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18") && bridge.CallWithStringArguments<string>("GetSupportTarget") == "18", "Support selected the wrong duplicate-name monster or failed to switch.");
@@ -71,6 +76,7 @@ internal static class HotStateBridgeSmoke
                         Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0", "Support did not cast a class skill before auto attack.");
                         Assert(bridge.CallWithStringArguments<int>("UseSupportSkills", "4") == 1, "Support did not rotate through available class skills.");
                         Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support reset auto attack or failed to cast the next class skill.");
+                        Assert(!bridge.CallWithStringArguments<bool>("FixtureWorldVisible") && bridge.CallWithStringArguments<int>("FixtureModalCalls")==0,"Hidden support combat opened a modal or restored rendering.");
                         bridge.Call<object>("FixtureSkillCooldown");
                         bridge.CallWithStringArguments<int>("UseSupportSkills", "1");
                         Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support bypassed the global cooldown.");

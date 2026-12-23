@@ -1,7 +1,7 @@
 # Graph Report - GrimEx  (2026-12-23)
 
 ## Corpus Check
-- 596 files · ~369,682 words
+- 596 files · ~369,749 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 78 file(s) not represented in the graph (top: .as 24, .resx 22, .dll 9)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b0eeadcf`
+- Built from commit: `c35a88d7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1409,15 +1409,15 @@ Nodes (3): Compare a renderer pair, Requested versus observed, Ruffle renderer a
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Root` connect `Root` to `Bot Manager Editing`, `Root`, `Root.SetDRM`, `system_windows_forms`, `ClientSessionContext.Push`, `LegionnaireCharacterPreview`, `Root.InvokeWorkbench`, `Dictionary`, `Grimoire Exodus UI Modernization and Framework Migration Plan`, `ClientWorkspaceState`, `system`, `StartupDiagnostics`, `ClientSession`, `Travel`, `UpdateRelease`, `SettingsForm`, `CancellationToken`, `UltraKitSnapshot`, `PluginManager`, `PacketSpammer`, `Root.InvokeModernUiAction`, `ModernShellHost`, `TooltipWindow`, `Control`, `IRuffleFrame`, `PacketTamperer`, `Grabber`, `IBotEngine`, `Program.RunApplication`, `List`, `PreparedUpdate`, `Root.Root`, `SettingsScrollbarSmoke`, `PlayerInfo`, `PluginContext`, `ClientSessionContext.Resolve`, `JObject`, `GrimoireHomeBridge`, `GrimoireForm`, `CommandColorForm`, `BotJson.CreateSettings`, `StartupDiagnostics.RecordException`, `Flash`, `AutoRelogin`, `IEnumerable`, `Selected Ruffle WebView2 Adapter`, `Root.FallbackToLegacyShell`, `Skill`, `RepositoryJsonWriter`, `FakeBridge`?**
-  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+  _High betweenness centrality (0.125) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Root` (e.g. with `Program.RunApplication()` and `2.1 Application and UI foundation`) actually correct?**
   _`Root` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `Engine`, `Control`, `HostControl` to the rest of the system?**
   _1563 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Bot Manager Editing` be split into smaller, more focused modules?**
   _Cohesion score 0.025138068939249667 - nodes in this community are weakly interconnected._
-- **Why does `ClientSession` connect `ClientSession` to `Bot Manager Editing`, `Root`, `Root`, `system_linq`, `FakeBridge`, `Bot`, `IBotCommand`, `P1.4: async UI reads and bridge compatibility`, `GameSessionState`, `ActiveXFlashBridge`, `ClientSessionContext.Push`, `LegionnaireCharacterPreview`, `FakeFlashBridge`, `Dictionary`, `Grimoire Exodus UI Modernization and Framework Migration Plan`, `ClientWorkspaceState`, `Proxy`, `ClientOptionState`, `ClientOptionState`, `XtMessage`, `CancellationToken`, `UltraKitSnapshot`, `Spammer`, `MultiClientBotIsolationSmoke.Run`, `Root.InvokeModernUiAction`, `RuffleFlashBridge`, `PacketTamperer`, `UltraKitSmoke.VerifyFormAndSessionIsolation`, `IBotEngine`, `FakeBridge`, `ClientSessionState`, `BotDocumentState`, `ClientSessionIsolationSmoke.Run`, `PerformanceCapture`, `PlayerInfo`, `PluginContext`, `IFlashBridge`, `GrimoireForm`, `BotJson.CreateSettings`, `StartupDiagnostics.RecordException`, `UltraKitSnapshot`, `Flash`, `STAThread`, `AutoRelogin`, `ClientSession.ClientSession`, `9. Implementation phases and gates`, `ModernRuffleUiResponsivenessSmoke`, `IEnumerable`, `Skill`, `BotData`, `FakeBridge`, `RuffleInvocationQueue`?**
-  _High betweenness centrality (0.111) - this node is a cross-community bridge._
+- **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `NodeEditor`, `Server`, `Root.SetDRM`, `Configuration`, `system_windows_forms`, `ClientSessionContext.Push`, `LegionnaireCharacterPreview`, `Action`, `Dictionary`, `Quest`, `Grimoire Exodus UI Modernization and Framework Migration Plan`, `ClientOptionState`, `ClientSession`, `CmdLabel`, `Travel`, `SettingsForm`, `UltraKitSnapshot`, `PluginManager`, `PacketSpammer`, `QuickBotSelectorSmoke`, `TooltipWindow`, `Control`, `StatementCommand`, `PacketTamperer`, `Grabber`, `IBotEngine`, `List`, `BotDocumentState`, `LogForm`, `GrimoireForm`, `CommandColorForm`, `Loaders`, `Skill`, `BotData`, `FakeBridge`?**
+  _High betweenness centrality (0.110) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `BotManager` (e.g. with `4.6 Per-session bot model` and `2.4 Bot and legacy GBot boundaries`) actually correct?**
   _`BotManager` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Hotkeys` be split into smaller, more focused modules?**
