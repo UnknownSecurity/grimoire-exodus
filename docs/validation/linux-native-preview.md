@@ -8,6 +8,7 @@ pinned Ruffle runtime and SWF. Nothing in the Windows project is retargeted.
 
 ```bash
 npm ci --prefix linux-native
+npm run setup:electron --prefix linux-native
 npm run prepare:assets --prefix linux-native
 npm test --prefix linux-native
 npm run test:backend --prefix linux-native

@@ -57,6 +57,7 @@ repository root:
 
 ```bash
 npm ci --prefix linux-native
+npm run setup:electron --prefix linux-native
 npm run prepare:assets --prefix linux-native
 npm test --prefix linux-native
 npm run test:backend --prefix linux-native
@@ -65,7 +66,8 @@ npm run test:rpc --prefix linux-native
 npm start --prefix linux-native
 ```
 
-Asset preparation verifies the existing default Ruffle catalog and SWF pin. It
+Electron 45 downloads its pinned runtime through the explicit setup command rather
+than an npm postinstall hook. Asset preparation verifies the existing default Ruffle catalog and SWF pin. It
 builds a generated copy of Vue with separately installed, matching frontend
 dependencies into `linux-native/generated/shell`. The Windows frontend dependency
 directory and `app/Resources/Shell` stay untouched. Downloaded and generated files

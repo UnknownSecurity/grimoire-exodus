@@ -10,6 +10,7 @@
   "main": "src/main.mjs",
   "desktopName": "grimoire-exodus-native-preview.desktop",
   "scripts": {
+    "setup:electron": "node node_modules/electron/install.js",
     "prepare:assets": "node scripts/prepare.mjs",
     "build:backend": "node scripts/backend.mjs",
     "test:backend": "node scripts/backend.mjs --test",
