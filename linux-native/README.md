@@ -81,7 +81,8 @@ npm run pack:linux --prefix linux-native
 ```
 
 Packages use the distinct `grimoire-exodus-native-preview` identity and are
-written under `linux-native/release`. They are the only Linux packages published
+written under `linux-native/release` as `grimoire-exodus_<version>-1_amd64.deb`
+and `grimoire-exodus-<version>-1-x86_64.pkg.tar.zst`. They are the only Linux packages published
 with the Windows ZIP and MSI. Checksums are attached as `SHA256SUMS.txt`. Sandboxing,
 context isolation and browser security stay enabled. No `--no-sandbox` launch mode is provided.
 

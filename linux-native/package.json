@@ -41,7 +41,7 @@
       "target": ["deb", "pacman"],
       "icon": "generated/brand/grimoire-emblem.png"
     },
-    "deb": { "packageName": "grimoire-exodus-native-preview", "depends": ["libgtk-3-0 | libgtk-3-0t64", "libnss3", "libnspr4", "libasound2 | libasound2t64", "libgbm1", "libdrm2", "libxkbcommon0", "libx11-xcb1", "libxcomposite1", "libxdamage1", "libxfixes3", "libxrandr2", "libatk-bridge2.0-0 | libatk-bridge2.0-0t64", "libcups2 | libcups2t64", "libicu72 | libicu74 | libicu76 | libicu78", "libssl3 | libssl3t64", "libsecret-1-0", "ca-certificates", "xdg-utils"] },
-    "pacman": { "packageName": "grimoire-exodus-native-preview", "compression": "zstd", "artifactName": "grimoire-exodus-native-preview-${version}-1-x86_64.pkg.tar.zst", "depends": ["alsa-lib", "gtk3", "nss", "nspr", "libxss", "libxtst", "at-spi2-core", "libdrm", "libxkbcommon", "libxcomposite", "libxdamage", "libxrandr", "mesa", "dbus", "icu", "openssl", "libsecret", "gcc-libs", "zlib", "ca-certificates", "xdg-utils"] }
+    "deb": { "packageName": "grimoire-exodus-native-preview", "artifactName": "grimoire-exodus_${version}-1_amd64.deb", "depends": ["libgtk-3-0 | libgtk-3-0t64", "libnss3", "libnspr4", "libasound2 | libasound2t64", "libgbm1", "libdrm2", "libxkbcommon0", "libx11-xcb1", "libxcomposite1", "libxdamage1", "libxfixes3", "libxrandr2", "libatk-bridge2.0-0 | libatk-bridge2.0-0t64", "libcups2 | libcups2t64", "libicu72 | libicu74 | libicu76 | libicu78", "libssl3 | libssl3t64", "libsecret-1-0", "ca-certificates", "xdg-utils"] },
+    "pacman": { "packageName": "grimoire-exodus-native-preview", "compression": "zstd", "artifactName": "grimoire-exodus-${version}-1-x86_64.pkg.tar.zst", "depends": ["alsa-lib", "gtk3", "nss", "nspr", "libxss", "libxtst", "at-spi2-core", "libdrm", "libxkbcommon", "libxcomposite", "libxdamage", "libxrandr", "mesa", "dbus", "icu", "openssl", "libsecret", "gcc-libs", "zlib", "ca-certificates", "xdg-utils"] }
   }
 }

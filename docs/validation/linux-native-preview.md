@@ -71,7 +71,7 @@ and multi-client mode remain unavailable.
 
 Tagged publication now gates the combined release on the native workflow as well
 as Windows checks. Publication verifies package and metadata uploads against
-local SHA-256 digests and sizes before removing only the retired Wine/AppImage
-binaries. `SHA256SUMS.txt` and the Windows build manifest remain attached;
+local SHA-256 digests and sizes before removing retired AppImages and superseded
+Linux asset filenames. `SHA256SUMS.txt` and the Windows build manifest remain attached;
 assets display their versioned filenames. Native Linux remains beta, while the
 Windows release can be stable. Publication requires explicit release authorization.

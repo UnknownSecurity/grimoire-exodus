@@ -81,9 +81,9 @@ See the [native validation record](docs/validation/linux-native-preview.md).
 
 ```bash
 # Debian / Ubuntu
-sudo apt install ./grimoire-exodus-linux-native_1.9.0_amd64.deb
+sudo apt install ./grimoire-exodus_1.9.0-1_amd64.deb
 # Arch
-sudo pacman -U ./grimoire-exodus-native-preview-1.9.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./grimoire-exodus-1.9.0-1-x86_64.pkg.tar.zst
 ```
 
 Native build commands are documented in [linux-native/README.md](linux-native/README.md).

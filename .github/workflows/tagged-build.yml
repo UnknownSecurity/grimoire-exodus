@@ -143,7 +143,7 @@ jobs:
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
@@ -163,7 +163,7 @@ jobs:
             false) release_flags=(--prerelease=false --latest) ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
           files+=(SHA256SUMS.txt)
           packages=()
           for file in "${files[@]}"; do packages+=("dist/$file"); done
@@ -186,16 +186,9 @@ jobs:
           while read -r id; do
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" --input "$RUNNER_TEMP/asset-label.json" >/dev/null
           done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | .id' <<< "$metadata")
-          # Remove only the retired Wine/AppImage binaries. Preserve metadata.
-          obsolete="$(jq -nc --args '$ARGS.positional' "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")"
+          # Remove retired asset names only after verifying their replacements.
+          obsolete="$(jq -nc --args '$ARGS.positional' "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")"
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
           done < <(jq -r --argjson obsolete "$obsolete" '.assets[] | select(.name as $name | $obsolete | index($name)) | .id' <<< "$metadata")
-          release_notes="$RUNNER_TEMP/release-notes.md"
-          cat "$notes" > "$release_notes"
-          {
-            printf '\n\n## Package checksums (SHA-256)\n\nBuilt from [%s](https://github.com/%s/commit/%s).\n\n```text\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
-            cat dist/SHA256SUMS.txt
-            printf '```\n'
-          } >> "$release_notes"
-          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$release_notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
