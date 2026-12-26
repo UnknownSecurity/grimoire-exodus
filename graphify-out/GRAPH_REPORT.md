@@ -1,7 +1,7 @@
 # Graph Report - GrimEx  (2026-12-27)
 
 ## Corpus Check
-- 658 files · ~398,087 words
+- 658 files · ~398,040 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 78 file(s) not represented in the graph (top: .as 24, .resx 22, .dll 9)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e9359eb7`
+- Built from commit: `8900bc0a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -436,14 +436,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `Private Vulnerability Reporting` --semantically_similar_to--> `Private Security Reporting`  [INFERRED] [semantically similar]
   SECURITY.md → .github/ISSUE_TEMPLATE/config.yml
-- `Native Linux direction` --references--> `IFlashBridge`  [INFERRED]
-  linux/README.md → app/Grimoire.Clients/IFlashBridge.cs
 - `Phase 4 — isolate bot execution and options` --references--> `BotDocumentState`  [INFERRED]
   docs/desktop-multi-client-research-plan.md → app/Grimoire.Botting/BotDocumentState.cs
-- `4.2 `ClientSessionManager`` --references--> `ClientSessionManager`  [INFERRED]
-  docs/desktop-multi-client-research-plan.md → app/Grimoire.Clients/ClientSessionManager.cs
 - `Read contract` --references--> `Player`  [INFERRED]
   docs/ruffle-hot-state.md → app/Grimoire.Game/Player.cs
+- `4.2 `ClientSessionManager`` --references--> `ClientSessionManager`  [INFERRED]
+  docs/desktop-multi-client-research-plan.md → app/Grimoire.Clients/ClientSessionManager.cs
+- `Preferences and UI` --references--> `GameEngineKind`  [INFERRED]
+  docs/desktop-ruffle-engine-plan.md → app/Grimoire.Clients/GameEngineKind.cs
 
 ## Import Cycles
 - None detected.
@@ -1557,7 +1557,7 @@ Cohesion: 0.50
 Nodes (4): Report contents and interpretation, Ruffle / Flash benchmark captures (P0.3), Run a comparable pair, Validity gates before drawing a conclusion
 
 ## Knowledge Gaps
-- **1602 isolated node(s):** `Full`, `Item`, `Type`, `ActiveBotEngine`, `BoundSession` (+1597 more)
+- **1602 isolated node(s):** `Full`, `Item`, `Name`, `Type`, `ActiveBotEngine` (+1597 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3320 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **190 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1565,15 +1565,15 @@ Nodes (4): Report contents and interpretation, Ruffle / Flash benchmark captures
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ClientSession` connect `ClientSession` to `CancellationToken`, `Bot Manager Editing`, `Root`, `Root.UseSavedAccount`, `FakeBridge`, `Bot`, `GameSessionState`, `ActiveXFlashBridge`, `StartupDiagnostics.RecordException`, `ClientSessionManager`, `FakeFlashBridge`, `FakeFlashBridge`, `ClientOptionState`, `CancellationTokenSource`, `BotReliabilitySmoke`, `Proxy`, `AsyncGameUiSmoke.Run`, `OptionsManager`, `Travel`, `IDisposable`, `IFlashBridge`, `UltraKitForm`, `RuffleDiagnosticOptions`, `GameUiReadOperation`, `RuffleFlashBridge`, `ClientSessionContext.Push`, `Task`, `PacketTamperer`, `UltraKitSmoke.VerifyFormAndSessionIsolation`, `STAThread`, `RuffleInvocationQueue`, `FakeBridge`, `PluginContext`, `Flash`, `MultiClientBotIsolationSmoke.Run`, `Desktop Ruffle engine implementation plan`, `Grimoire.Networking`, `PlayerInfo`, `RepositoryAuthenticationService`, `PacketSpammer`, `RuffleBackgroundPolicy`, `ClientWorkspaceState`, `GrimoireForm`, `GrimoirePlugin`, `ModernRuffleUiResponsivenessSmoke`, `BotDocumentState`, `FakeBridge`, `BotDocumentState`, `BotData`, `ClientSessionIsolationSmoke.Run`, `Exception`?**
-  _High betweenness centrality (0.116) - this node is a cross-community bridge._
+  _High betweenness centrality (0.127) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `Root` (e.g. with `Program.RunApplication()` and `2.1 Application and UI foundation`) actually correct?**
   _`Root` has 5 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Full`, `Item`, `Type` to the rest of the system?**
+- **What connects `Full`, `Item`, `Name` to the rest of the system?**
   _1602 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Bot Manager Editing` be split into smaller, more focused modules?**
   _Cohesion score 0.023863323229539816 - nodes in this community are weakly interconnected._
 - **Why does `Root` connect `Root` to `CancellationToken`, `Root.InvokeWorkbench`, `Root.UseSavedAccount`, `system_linq`, `PurpleMenuRenderer`, `AxShockwaveFlash`, `system`, `StartupDiagnostics.RecordException`, `ClientSessionManager`, `CancellationTokenSource`, `Grimoire Exodus UI Modernization and Framework Migration Plan`, `TooltipWindow`, `QuickBotSelectorForm`, `Proxy`, `PacketSpammer`, `system`, `StartupDiagnostics`, `ClientSession`, `LegionnaireCharacterPreview`, `Travel`, `RuffleLocalHost`, `SettingsForm`, `AccountVault`, `UserFriendlyCommandEditor`, `SettingsScrollbarSmoke`, `GameUiReadOperation`, `ClientSessionContext.Push`, `Task`, `Grabber`, `SessionState`, `Program.RunApplication`, `STAThread`, `Run`, `RuffleInvocationQueue`, `Loaders`, `PluginContext`, `List`, `UpdateService.ParseAvailableReleases`, `ModernShellHost`, `PlayerInfo`, `DllImport`, `RepositoryAuthenticationService`, `GrimoireHomeBridge`, `Root.InstallApplicationReleaseAsync`, `Control`, `RepositoryJsonWriter`, `ResizableUserControl`, `CommandColorForm`, `ClientWorkspaceState`, `GrimoireForm`, `EyeDropper`, `GrimoirePlugin`, `IContainer`, `UltraKitForm`, `BotDocumentState`, `ModernUiProtocol`, `Root.CheckForApplicationUpdateAsync`, `StatusIcon`, `PreparedUpdate`?**
-  _High betweenness centrality (0.111) - this node is a cross-community bridge._
+  _High betweenness centrality (0.113) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `BotManager` (e.g. with `4.6 Per-session bot model` and `2.4 Bot and legacy GBot boundaries`) actually correct?**
   _`BotManager` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Hotkeys` be split into smaller, more focused modules?**

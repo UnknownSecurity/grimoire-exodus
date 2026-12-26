@@ -82,7 +82,7 @@ npm run pack:linux --prefix linux-native
 
 Packages use the distinct `grimoire-exodus-native-preview` identity and are
 written under `linux-native/release`. They are the only Linux packages published
-with the Windows ZIP and MSI. Checksums appear in the release notes. Sandboxing,
+with the Windows ZIP and MSI. Checksums are attached as `SHA256SUMS.txt`. Sandboxing,
 context isolation and browser security stay enabled. No `--no-sandbox` launch mode is provided.
 
 The Ruffle frame permits JavaScript function compilation for the emulator's

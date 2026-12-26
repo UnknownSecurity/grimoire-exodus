@@ -110,12 +110,14 @@ jobs:
           $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
           if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
           Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
+          .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-packages
           path: |
             dist/*.msi
             dist/*.zip
+            dist/Grimoire-Exodus-Build-*.json
           if-no-files-found: error
 
   linux-native:
@@ -135,18 +137,18 @@ jobs:
           pattern: "*-package*"
           merge-multiple: true
           path: dist
-      - name: Verify the four packages and generate checksums
+      - name: Verify packages and updater metadata and generate checksums
         shell: bash
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-      - name: Publish verified packages and remove obsolete assets
+      - name: Publish verified packages and updater metadata
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,7 +163,8 @@ jobs:
             false) release_flags=(--prerelease=false --latest) ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files+=(SHA256SUMS.txt)
           packages=()
           for file in "${files[@]}"; do packages+=("dist/$file"); done
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -178,20 +181,16 @@ jobs:
             test "$size" -eq "$(stat -c %s "dist/$file")"
           done
           allowed="$(jq -nc --args '$ARGS.positional' "${files[@]}")"
-          while IFS=$'\t' read -r id name; do
-            case "$name" in
-              *.msi) label="Windows installer (.msi)" ;;
-              *.zip) label="Windows portable (.zip)" ;;
-              *.deb) label="Native Linux beta - Debian / Ubuntu (.deb)" ;;
-              *.pkg.tar.zst) label="Native Linux beta - Arch (.pkg.tar.zst)" ;;
-            esac
-            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label" >/dev/null
-          done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | [.id, .name] | @tsv' <<< "$metadata")
-          # Replacements have all passed digest and size checks before cleanup.
+          # Display the canonical versioned filenames, as in previous releases.
+          printf '{"label":""}' > "$RUNNER_TEMP/asset-label.json"
+          while read -r id; do
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" --input "$RUNNER_TEMP/asset-label.json" >/dev/null
+          done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | .id' <<< "$metadata")
+          # Remove only the retired Wine/AppImage binaries. Preserve metadata.
+          obsolete="$(jq -nc --args '$ARGS.positional' "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")"
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-          done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name) | not) | .id' <<< "$metadata")
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets | length' | grep -qx 4
+          done < <(jq -r --argjson obsolete "$obsolete" '.assets[] | select(.name as $name | $obsolete | index($name)) | .id' <<< "$metadata")
           release_notes="$RUNNER_TEMP/release-notes.md"
           cat "$notes" > "$release_notes"
           {

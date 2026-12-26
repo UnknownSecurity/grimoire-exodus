@@ -6,7 +6,7 @@ Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It 
 
 Version **1.9.0** includes Home → Account for saved credentials and Bots → Legionnaire for up to four supporters, with four character previews per page. Support is optional; its client tabs stay visible and locked until support is paused. The Bot Repository includes account sign-in, protected Remember me, automatic local downloads, reviewed submissions, search, upvotes, reports and Contribution Points. Owners can immediately delete drafts and withdrawn versions, alongside seven-day automatic cleanup. The refreshed packages include the current Ruffle integration and diagnostics work; crowded-room animation performance gains remain unmeasured. See [release notes](docs/releases/v1.9.0.md) and [repository deletion validation](docs/validation/repository-deletion.md).
 
-Version **1.9.0** adds Release Notes, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics, animated documentation and practical examples; the reusable Plugin SDK 1.1; and modern sidebar Settings with version selection. The Windows release is stable; all Linux downloads are beta. Existing 1.9.0 users should download these same-version rebuilds manually; the four-package release does not publish optional [prerelease refresh metadata](docs/prerelease-refresh.md). The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
+Version **1.9.0** adds Release Notes, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics, animated documentation and practical examples; the reusable Plugin SDK 1.1; and modern sidebar Settings with version selection. The Windows release is stable; all Linux downloads are beta. Existing 1.9.0 users should download the refreshed packages manually because the numeric version is unchanged. [Same-version prerelease refresh detection](docs/prerelease-refresh.md) remains available for experimental releases. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -64,10 +64,12 @@ Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default out
 
 ## Linux packages
 
-Official releases contain exactly four package assets: a Windows portable `.zip`,
+Official releases contain four application packages: a Windows portable `.zip`,
 a Windows `.msi`, a native Debian/Ubuntu `.deb`, and a native Arch `.pkg.tar.zst`.
-Checksums are listed in the release notes. Wine packages and AppImages are no
-longer published.
+The established `SHA256SUMS.txt` checksum attachment and
+`Grimoire-Exodus-Build-<version>.json` updater manifest are published alongside
+the packages. Assets display their versioned filenames. Wine packages and
+AppImages are no longer published.
 
 The beta [native Linux client](linux-native/README.md) runs the Vue shell and
 Ruffle game client with native Electron and a self-contained .NET 10 backend.

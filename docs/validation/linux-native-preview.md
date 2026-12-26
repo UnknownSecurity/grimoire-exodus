@@ -70,7 +70,8 @@ live parity. Windows-dependent plugins, account portrait previews, Legionnaire
 and multi-client mode remain unavailable.
 
 Tagged publication now gates the combined release on the native workflow as well
-as Windows checks. Publication verifies the four uploaded packages against local
-SHA-256 digests and sizes before removing obsolete assets. Checksums are placed
-in the release notes rather than attached as an extra download. All Linux
-release assets are labelled beta, while the Windows release can be stable. Publication requires explicit release authorization.
+as Windows checks. Publication verifies package and metadata uploads against
+local SHA-256 digests and sizes before removing only the retired Wine/AppImage
+binaries. `SHA256SUMS.txt` and the Windows build manifest remain attached;
+assets display their versioned filenames. Native Linux remains beta, while the
+Windows release can be stable. Publication requires explicit release authorization.
