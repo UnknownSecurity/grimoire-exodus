@@ -670,7 +670,7 @@ namespace Grimoire.UI
             if (session == null || session.IsDisposed)
                 throw new ModernUiActionException("SESSION_NOT_FOUND", "That AQW client is no longer available.");
             if (IsSupportControlled(session))
-                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support for this account in Bots > Accounts before controlling it.");
+                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support for this account in Bots > Legionnaire before controlling it.");
             return session;
         }
 

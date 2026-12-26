@@ -206,7 +206,9 @@ if (($shellText -notmatch 'actionNotice') -or
     ($shellText -notmatch 'showActionNotice\("Bot started"\)') -or
     ($shellText -notmatch 'showActionNotice\("Bot stopped"\)') -or
     ($shellText -notmatch 'class="chrome-toasts"') -or
-    ($shellStylesText -notmatch '\.success-toast')) {
+    ($shellText -notmatch '<SwipeToast') -or
+    ($shellText -notmatch 'toastBottom') -or
+    ($shellStylesText -notmatch '\.chrome-toasts')) {
     throw "Modern option and bot lifecycle actions must show feedback in the native-viewport-safe chrome toast layer."
 }
 $topbarMarkup = [regex]::Match(
@@ -216,7 +218,7 @@ $topbarMarkup = [regex]::Match(
 if ($topbarMarkup -match 'class="chrome-toasts"') {
     throw "Modern toast feedback must be mounted in the workspace below the custom title bar."
 }
-if ($shellText -notmatch '<main class="workspace"[\s\S]{0,500}<div class="chrome-toasts"') {
+if ($shellText -notmatch '<main class="workspace"[\s\S]{0,500}<div[^>]*class="chrome-toasts"') {
     throw "Modern toast feedback is missing from the workspace above the AQW viewport."
 }
 if (($shellHostText -notmatch 'IRuffleFrameHost') -or
@@ -256,11 +258,11 @@ if (($shellText -notmatch 'document\.addEventListener\("scroll", revealScrollbar
 
 $accountsSource = Join-Path $rootDirectory "desktop-ui\src\components\Accounts.vue"
 $accountsText = Get-Content -LiteralPath $accountsSource -Raw
-if ($shellText -match 'class="home-panel account-locker"' -or $shellText -match 'id:\s*"legionnaire",\s*label:') {
-    throw "Modern accounts must use the dedicated Accounts workspace rather than a Home locker or top-level Legionnaire."
+if ($shellText -match 'class="home-panel account-locker"' -or $shellText -notmatch ':mode="route === ''legionnaire''') {
+    throw "Modern Account and Legionnaire must use distinct workspaces with explicit account-management and support modes."
 }
 if ($accountsText -notmatch 'accounts\.previews' -or $accountsText -notmatch "action\('use'" -or $accountsText -notmatch 'action\(["'']support["'']') {
-    throw "Accounts must expose use, support and previews for saved characters."
+    throw "The shared character gallery must preserve account use, Legionnaire support and previews."
 }
 
 $requiredHomeActions = @(
@@ -272,7 +274,7 @@ foreach ($action in $requiredHomeActions) {
     if ($rootShellText -notmatch ('case\s+"' + [regex]::Escape($action) + '"')) {
         throw "The native modern Home adapter is missing the '$action' action."
     }
-    # Credential editing moved to Home > Accounts; retain native legacy aliases.
+    # Credential editing lives in Home > Account; retain native legacy aliases.
     if (-not $action.StartsWith("home.accounts.") -and $shellText -notmatch ('["'']' + [regex]::Escape($action) + '["'']')) {
         throw "The Vue modern Home surface is missing the '$action' action."
     }

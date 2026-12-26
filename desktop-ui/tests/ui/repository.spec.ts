@@ -111,7 +111,7 @@ for (const colorScheme of ["dark", "light"] as const) {
   test(`repository registration and native session lifecycle at 960×620 (${colorScheme})`, async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 620 }); await page.emulateMedia({ colorScheme });
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+    await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
     const repository = page.locator(".bot-repository");
     await expect(repository.getByText("Coming soon", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Email", { exact: true })).toBeEnabled();
@@ -135,7 +135,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(page.locator('.repository-account')).toContainText('PreviewContributor');
     expect(await page.evaluate(() => (window as any).repositoryHost.passwordReceived)).toBe(true);
     await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true }).click();
-    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+    await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
     await expect(page.locator('.repository-account')).toContainText('PreviewContributor');
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page.getByLabel("Email", { exact: true })).toBeEnabled();
@@ -148,7 +148,7 @@ for (const colorScheme of ["dark", "light"] as const) {
 test("repository connection failure can be retried and login preserves no password", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => { (window as any).repositoryHost.failNext = true; });
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Could not connect");
   await page.getByRole("button", { name: "Retry connection", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -166,7 +166,7 @@ test("repository connection failure can be retried and login preserves no passwo
 async function openRepository(page: import('@playwright/test').Page, role='contributor') {
   await page.setViewportSize({width:960,height:620});await page.goto('/');
   await page.evaluate(role=>Object.assign((window as any).repositoryHost.state,{success:true,authenticated:true,displayName:'FixtureContributor',role}),role);
-  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Bots',exact:true}).click();
+  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await expect(page.getByRole('heading',{name:'Discover community bots',exact:true})).toBeVisible();
 }
 for(const colorScheme of ['dark','light'] as const) {
@@ -266,7 +266,7 @@ test('direct publish button requires the explicit owner capability',async({page}
   await expect(page.getByRole('button',{name:'Submit for review',exact:true})).toBeVisible();
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Home',exact:true}).click();
   await page.evaluate(()=>(window as any).repositoryHost.state.canSelfPublish=true);
-  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Bots',exact:true}).click();
+  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await page.getByRole('button',{name:'My submissions',exact:true}).click();
   await page.getByRole('button',{name:'Publish bot',exact:true}).click();
   await expect(page.locator('.repo-notice')).toContainText('now available in Discover');
@@ -427,7 +427,7 @@ test('moderators inspect exact reported versions, resolve with notes and browse 
 });
 
 test("Remember me restores email and uses a native saved password until forgotten",async({page})=>{
-  await page.goto("/"); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.goto("/"); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await page.getByLabel("Email",{exact:true}).fill("synthetic@example.test");
   await page.getByLabel("Password",{exact:true}).fill("Synthetic-pass-123");
   await page.getByLabel("Remember me",{exact:true}).check();
@@ -439,16 +439,16 @@ test("Remember me restores email and uses a native saved password until forgotte
   expect(alignment).toBeLessThanOrEqual(2);
   await page.getByRole("button",{name:"Log in",exact:true}).last().click();
   await expect(page.locator(".repository-account")).toBeVisible();
-  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await expect(page.getByLabel("Email",{exact:true})).toHaveValue("synthetic@example.test");
   await expect(page.getByLabel("Password",{exact:true})).toHaveValue("");
   await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder",/Saved password/);
   await page.getByRole("button",{name:"Log in",exact:true}).last().click();
   await expect(page.locator(".repository-account")).toBeVisible();
   expect(await page.evaluate(()=>(window as any).repositoryHost.usedRemembered)).toBe(true);
-  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await page.getByLabel("Remember me",{exact:true}).uncheck();
   await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder","Your password");
-  await page.reload(); await page.getByRole("navigation",{name:"Main navigation"}).getByRole("button",{name:"Bots",exact:true}).click();
+  await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await expect(page.getByLabel("Email",{exact:true})).toHaveValue("");
 });

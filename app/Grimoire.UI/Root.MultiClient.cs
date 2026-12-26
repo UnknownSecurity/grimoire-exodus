@@ -950,7 +950,7 @@ namespace Grimoire.UI
         private void RequestGameOpen(ClientSession session, AccountCredentials credentials, bool showWhileLoading)
         {
             if (IsSupportControlled(session))
-                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support in Accounts before controlling this client.");
+                throw new ModernUiActionException("SESSION_SUPPORT_CONTROLLED", "Turn off Support in Bots > Legionnaire before controlling this client.");
             if (session == null || session.IsDisposed || !clientWorkspaces.TryGetValue(session, out ClientWorkspaceState workspace))
                 return;
 

@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798030884.3547883,
-    "seen": 1798031058.5674603,
-    "ast_hash": "59c626386ac7d85a19185c871df404cf",
+    "mtime": 1798251133.7706416,
+    "seen": 1798251621.8324366,
+    "ast_hash": "5d23f17316d086ef156c0f33ed7d9dd0",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -2130,9 +2130,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.MultiClient.cs": {
-    "mtime": 1798030532.2813694,
-    "seen": 1798031058.5664618,
-    "ast_hash": "145ca2ebed0ef31d68d7c4b36594bcd0",
+    "mtime": 1798251357.4939306,
+    "seen": 1798251621.8324366,
+    "ast_hash": "09f857691a5b83fb9852c744fd2d051b",
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/SingleInstanceBroker.cs": {
@@ -2586,9 +2586,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.ModernShell.cs": {
-    "mtime": 1798030532.2803662,
-    "seen": 1798031058.5664618,
-    "ast_hash": "e3f0e13815a79c8b61511549d0b17cfa",
+    "mtime": 1798251357.486261,
+    "seen": 1798251621.8324366,
+    "ast_hash": "74fb4d63ee80ca30cc1c2ec26827243b",
     "semantic_hash": ""
   },
   "desktop-ui/package.json": {
@@ -2598,9 +2598,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/App.vue": {
-    "mtime": 1798030532.3038764,
-    "seen": 1798031058.5664618,
-    "ast_hash": "dad6422619b44a447615551fd99dc2b6",
+    "mtime": 1798251133.155038,
+    "seen": 1798251621.8324366,
+    "ast_hash": "f436f85dff2247811a4a2528032fa6c1",
     "semantic_hash": ""
   },
   "desktop-ui/src/bridge.ts": {
@@ -2640,15 +2640,15 @@
     "semantic_hash": ""
   },
   "tests/Test-ModernUiProtocol.ps1": {
-    "mtime": 1798030532.3692205,
-    "seen": 1798031058.5674603,
-    "ast_hash": "f3dad74591838a99f7ba5000ab09067b",
+    "mtime": 1798251172.6418357,
+    "seen": 1798251621.8324366,
+    "ast_hash": "8c7402dd9180c7261ac4c8e8596f7283",
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
-    "mtime": 1798033779.212598,
-    "seen": 1798034367.070025,
-    "ast_hash": "f663855a7630748672cf696a6dafab6c",
+    "mtime": 1798251484.0080361,
+    "seen": 1798251621.8324366,
+    "ast_hash": "b9b1d7772c791be75c42185c72366f3d",
     "semantic_hash": ""
   },
   "desktop-ui/README.md": {
@@ -2724,9 +2724,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/styles.css": {
-    "mtime": 1797957644.3051934,
-    "seen": 1798031058.5664618,
-    "ast_hash": "6c35e8e6965e50f4bb943cbc32e94f0e",
+    "mtime": 1798250812.7691178,
+    "seen": 1798251621.8324366,
+    "ast_hash": "15867b75910920ac007f9e1e60e202c5",
     "semantic_hash": ""
   },
   "linux/AppRun": {
@@ -2820,9 +2820,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/workspaceNavigation.ts": {
-    "mtime": 1797957644.3029938,
-    "seen": 1798031058.5664618,
-    "ast_hash": "be9bac14e4864674ba73f4a141c17fbc",
+    "mtime": 1798250651.4558547,
+    "seen": 1798251621.8324366,
+    "ast_hash": "26cd58bf94c28945ed008ebd16ea2b01",
     "semantic_hash": ""
   },
   "desktop-ui/tests/bridge.test.mjs": {
@@ -2832,9 +2832,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/workspaceNavigation.test.mjs": {
-    "mtime": 1797957644.3041492,
-    "seen": 1798031058.5664618,
-    "ast_hash": "0ad14dcb1cc23a0abd7ebc7bdbee5354",
+    "mtime": 1798250855.1530776,
+    "seen": 1798251621.8324366,
+    "ast_hash": "bc09c7d511d4b79d3ddca80dfbba4c92",
     "semantic_hash": ""
   },
   "tests/PluginStudioSmoke.cs": {
@@ -2916,9 +2916,9 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.9.0.md": {
-    "mtime": 1798033735.8198168,
-    "seen": 1798034367.070025,
-    "ast_hash": "b959a5a435209f8821a035d1b8e044be",
+    "mtime": 1798251462.1080816,
+    "seen": 1798251621.833436,
+    "ast_hash": "c0c78342032d63cc9cf1d656f98cf237",
     "semantic_hash": ""
   },
   "docs/validation/v1.9.0-prerelease.md": {
@@ -2946,9 +2946,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/home.spec.ts": {
-    "mtime": 1798031057.0364602,
-    "seen": 1798031058.5664618,
-    "ast_hash": "57dfe3dc6fb4a4b8ee66a379576610ee",
+    "mtime": 1798251133.7530863,
+    "seen": 1798251621.8324366,
+    "ast_hash": "b2d4d8121fd7dc779e93dcc3b6c3d1dc",
     "semantic_hash": ""
   },
   "docs/ruffle-performance-review.md": {
@@ -3204,9 +3204,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/repository.spec.ts": {
-    "mtime": 1797976094.829385,
-    "seen": 1798031058.5664618,
-    "ast_hash": "ba122583cb217cc91091977efd060b0e",
+    "mtime": 1798250856.0257266,
+    "seen": 1798251621.8324366,
+    "ast_hash": "7c211d47146eecde14ef4577ce48ad46",
     "semantic_hash": ""
   },
   "tests/RepositoryAuthenticationSmoke.cs": {
@@ -3342,9 +3342,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.Legionnaire.cs": {
-    "mtime": 1798035977.7034397,
-    "seen": 1798036462.55642,
-    "ast_hash": "bc502b95efaf30a1b1874f28da630bcf",
+    "mtime": 1798251357.4986064,
+    "seen": 1798251621.8324366,
+    "ast_hash": "bbdbbbf6e869887bd9112a4503e4c075",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/BotRepositoryReports.vue": {
@@ -3522,9 +3522,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/components/Accounts.vue": {
-    "mtime": 1798033735.8675706,
-    "seen": 1798034367.070025,
-    "ast_hash": "bde9991da65c05713535116f9113fa38",
+    "mtime": 1798250730.227399,
+    "seen": 1798251621.8324366,
+    "ast_hash": "933f0e953c527b47b464e92f08b08722",
     "semantic_hash": ""
   },
   "docs/sdk-expansion-plan.md": {
@@ -3558,9 +3558,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/accounts.spec.ts": {
-    "mtime": 1798033235.12369,
-    "seen": 1798034367.070025,
-    "ast_hash": "dd9c5761e284f2e617f72e44b6ca3be1",
+    "mtime": 1798251359.6392164,
+    "seen": 1798251621.8324366,
+    "ast_hash": "66a953e2b4fcf6807e07440da7d08fa8",
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/plugins.spec.ts": {
@@ -3630,9 +3630,21 @@
     "semantic_hash": ""
   },
   "docs/legionnaire-operations.md": {
-    "mtime": 1798036090.1013374,
-    "seen": 1798036462.55642,
-    "ast_hash": "e6ad730e0f8132a5091e240f575d3806",
+    "mtime": 1798251133.7731895,
+    "seen": 1798251621.8324366,
+    "ast_hash": "a0c468ed3a7774a69040f848ef6dc3e5",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/components/vue-bits/SwipeToast.vue": {
+    "mtime": 1798251359.643352,
+    "seen": 1798251621.8324366,
+    "ast_hash": "5343a515fd7a26a4097666f81be0bd27",
+    "semantic_hash": ""
+  },
+  "docs/validation/account-navigation-and-toasts.md": {
+    "mtime": 1798251675.164479,
+    "seen": 1798251683.4607518,
+    "ast_hash": "5faebb5194eb6e4d5ebe7eee535e8435",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {

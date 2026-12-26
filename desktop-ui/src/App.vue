@@ -63,6 +63,7 @@ import Accounts from "./components/Accounts.vue";
 import ModernSettings from "./components/ModernSettings.vue";
 const BotRepository = defineAsyncComponent(() => import("./components/BotRepository.vue"));
 import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
+import SwipeToast from "./components/vue-bits/SwipeToast.vue";
 import HomeFeed from "./components/HomeFeed.vue";
 import NewsCarousel from "./components/NewsCarousel.vue";
 import "./homeContent.css";
@@ -153,8 +154,9 @@ const homePanel = ref("news");
 const settingsPanel = ref("general");
 const studioVisited = ref(false);
 const settingsVisited = ref(false);
-const isWorkbench = computed(() => ["plugins", "settings", "repository", "accounts"].includes(route.value));
+const isWorkbench = computed(() => ["plugins", "settings", "repository", "accounts", "legionnaire"].includes(route.value));
 const gameSlot = ref<HTMLElement | null>(null);
+const toastLayer = ref<HTMLElement | null>(null);
 const ruffleFrames = ref<RuffleFrameSnapshot[]>([]);
 const gameViewportStyle = ref<Record<string, string>>({
   left: "0px",
@@ -170,6 +172,9 @@ const availablePadChoices = ref<string[]>([]);
 const openAccordion = ref<string | null>(null);
 const homeNotice = ref("");
 const actionNotice = ref("");
+const actionNoticeId = ref(0);
+const errorNoticeId = ref(0);
+watch(() => store.error, value => { if (value) errorNoticeId.value++; });
 const homeState = ref<HomeSnapshot>({
   success: true,
   accounts: [],
@@ -198,7 +203,6 @@ let autoLocationAttempts = 0;
 let autoLocationTimer = 0;
 let doctorPollTimer = 0;
 let reportPollTimer = 0;
-let actionNoticeTimer = 0;
 let scrollbarHideTimer = 0;
 let doctorPollCount = 0;
 let reportPollCount = 0;
@@ -229,7 +233,6 @@ const topRoutes = [
   { id: "home", label: "Home", icon: Home },
   { id: "bots", label: "Bots", icon: Bot },
   { id: "tools", label: "Tools", icon: Wrench },
-  { id: "packets", label: "Packets", icon: Radio },
   { id: "options", label: "Options", icon: SlidersHorizontal },
   { id: "plugins", label: "Plugins", icon: Plug }
 ];
@@ -249,11 +252,6 @@ const sections: Record<string, ShellSection> = {
     label: "Tools",
     description: "Every supported legacy utility remains available as a session-aware native window.",
     icon: Wrench
-  },
-  packets: {
-    label: "Packet tools",
-    description: "Open the logger, spammer, or tamperer for the currently selected client.",
-    icon: Radio
   },
   options: {
     label: "Client options",
@@ -275,6 +273,8 @@ const sections: Record<string, ShellSection> = {
 
 const homeActions: ShellAction[] = [
   { id: "news", label: "Release Notes", description: "Updates and your Home dashboard.", icon: Newspaper },
+  { id: "accounts", label: "Account", description: "Save, edit, and choose an account to use.", icon: Users },
+  { id: "bot-repository", label: "Bot Repository", description: "Browse and download community bots.", icon: Archive },
   { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
   { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
 ];
@@ -317,8 +317,7 @@ const settingsActions: ShellAction[] = [
 ];
 
 const botActions = computed<ShellAction[]>(() => [
-  { id: "accounts", label: "Accounts", description: "Save accounts, choose a master, and manage supporters.", icon: Users },
-  { id: "bot-repository", label: "Bot Repository", description: "Sign in, register, and manage your repository account.", icon: Archive },
+  { id: "legionnaire", label: "Legionnaire", description: "Select saved characters to support your active account.", icon: Users },
   { id: "bot-manager", label: "Bot Manager", description: "Edit commands, skills, quests, drops, and bot options.", icon: ListTree },
   { id: "load-bot", label: "Load Bot", description: "Choose a GBot through the native file picker.", icon: FolderOpen },
   { id: "start-bot", label: "Start Bot", description: "Start the loaded GBot for the active client.", icon: Play, kind: "bot-start", requiresSession: true },
@@ -339,14 +338,16 @@ const optionActions = computed<ShellAction[]>(() => [
   { id: "fast-walk", label: "Fast Walk Speed", description: "Use the legacy accelerated movement speed.", icon: Footprints, kind: "option", checked: store.snapshot.options.fastWalk, requiresSession: true }
 ]);
 
-const currentSection = computed(() => sections[route.value === "repository" || route.value === "accounts" ? "bots" : route.value] ?? sections.home);
+const sectionRoute = computed(() => ["accounts", "repository"].includes(route.value) ? "home" : route.value === "legionnaire" ? "bots" : route.value === "packets" ? "tools" : route.value);
+const currentSection = computed(() => sections[sectionRoute.value] ?? sections.home);
 const routeActions = computed<ShellAction[]>(() => {
   switch (route.value) {
     case "bots": return botActions.value;
-    case "accounts": return botActions.value;
-    case "repository": return botActions.value;
-    case "tools": return toolActions;
-    case "packets": return packetActions;
+    case "legionnaire": return botActions.value;
+    case "accounts": return homeActions;
+    case "repository": return homeActions;
+    case "tools":
+    case "packets": return [...toolActions, ...packetActions];
     case "options": return optionActions.value;
     case "plugins": return pluginActions;
     case "settings": return settingsActions;
@@ -369,11 +370,8 @@ async function invoke(method: string, params: Record<string, unknown> = {}) {
 }
 
 function showActionNotice(message: string) {
+  actionNoticeId.value++;
   actionNotice.value = message;
-  window.clearTimeout(actionNoticeTimer);
-  actionNoticeTimer = window.setTimeout(() => {
-    actionNotice.value = "";
-  }, 2200);
 }
 
 function revealScrollbars() {
@@ -385,9 +383,10 @@ function revealScrollbars() {
 }
 
 async function selectRoute(id: string) {
-  if (id === "bots" && !activeSession.value) id = "repository";
+  if (id === "packets") id = "tools";
+  if (id === "bots" && !activeSession.value) id = "legionnaire";
   route.value = id;
-  if (["plugins", "settings", "repository", "accounts"].includes(id)) await invoke("workspace.open", { workspace: id });
+  if (["plugins", "settings", "repository", "accounts", "legionnaire"].includes(id)) await invoke("workspace.open", { workspace: id });
   else await invoke(id === "home" ? "navigation.home" : "navigation.client");
   if (id === "home") await refreshHomeState();
 }
@@ -447,13 +446,15 @@ function isActionDisabled(action: ShellAction) {
 
 async function runShellAction(action: ShellAction) {
   if (action.id === "accounts") { await selectRoute("accounts"); return; }
-  if (route.value === "home") {
+  if (action.id === "legionnaire") { await selectRoute("legionnaire"); return; }
+  if (action.id === "bot-repository") { await selectRoute("repository"); return; }
+  if (sectionRoute.value === "home") {
+    if (route.value !== "home") await selectRoute("home");
     homePanel.value = action.id;
     return;
   }
   if (isActionDisabled(action)) return;
-  if (action.id === "bot-repository") { await selectRoute("repository"); return; }
-  if ((route.value === "repository" || route.value === "accounts") && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
+  if (route.value === "legionnaire" && action.id === "bot-manager" && activeSession.value) await selectRoute("bots");
   if (route.value === "plugins" && action.id !== "plugin-manager") { pluginPanel.value = action.id; return; }
   if (route.value === "settings") { settingsPanel.value = action.id; return; }
   const session = activeSession.value;
@@ -791,22 +792,27 @@ function reportViewport() {
   window.cancelAnimationFrame(viewportFrame);
   viewportFrame = window.requestAnimationFrame(() => {
     const rect = gameSlot.value!.getBoundingClientRect();
+    // ActiveX is a native sibling above the web surface. Reserve the toast's
+    // actual height rather than drawing an inaccessible notification over it.
+    const toastBottom = toastLayer.value?.childElementCount ? toastLayer.value.getBoundingClientRect().bottom + 6 : rect.top;
+    const top = Math.min(rect.bottom - 1, Math.max(rect.top, toastBottom));
+    const height = Math.max(1, rect.bottom - top);
     gameViewportStyle.value = {
       left: `${Math.round(rect.left)}px`,
-      top: `${Math.round(rect.top)}px`,
+      top: `${Math.round(top)}px`,
       width: `${Math.max(1, Math.round(rect.width))}px`,
-      height: `${Math.max(1, Math.round(rect.height))}px`
+      height: `${Math.round(height)}px`
     };
-    const values = [rect.left, rect.top, rect.width, rect.height, window.innerWidth, window.innerHeight]
+    const values = [rect.left, top, rect.width, height, window.innerWidth, window.innerHeight]
       .map((value) => Math.round(value));
     const viewportKey = values.join(":");
     if (viewportKey === lastViewportKey) return;
     lastViewportKey = viewportKey;
     void bridge.request("ui.setGameViewport", {
       x: rect.left,
-      y: rect.top,
+      y: top,
       width: rect.width,
-      height: rect.height,
+      height,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight
     }).catch(() => { lastViewportKey = ""; });
@@ -829,7 +835,7 @@ watch(route, value => {
   void bridge.request("workspace.focus", { editing: false }).catch(() => undefined);
 });
 watch(() => store.snapshot.workspace, value => {
-  if (value === "plugins" || value === "settings" || value === "repository" || value === "accounts") route.value = value;
+  if (value === "plugins" || value === "settings" || value === "repository" || value === "accounts" || value === "legionnaire") route.value = value;
 });
 watch(() => store.snapshot.hideDeviceStats, (hidden) => {
   if (hidden) statsVisible.value = false;
@@ -852,6 +858,7 @@ onMounted(async () => {
   removeBridgeListener = bridge.onEvent(handleBridgeEvent);
   resizeObserver = new ResizeObserver(reportViewport);
   if (gameSlot.value) resizeObserver.observe(gameSlot.value);
+  if (toastLayer.value) resizeObserver.observe(toastLayer.value);
   try {
     const snapshot = await bridge.request<AppSnapshot>("app.getBootstrap");
     store.apply(snapshot);
@@ -874,7 +881,6 @@ onBeforeUnmount(() => {
   window.clearTimeout(doctorPollTimer);
   window.clearTimeout(reportPollTimer);
   window.clearTimeout(autoLocationTimer);
-  window.clearTimeout(actionNoticeTimer);
   window.clearTimeout(scrollbarHideTimer);
   document.removeEventListener("scroll", revealScrollbars, true);
   window.removeEventListener("resize", refreshViewportAfterWindowChange);
@@ -900,9 +906,9 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ active: route === item.id || (item.id === 'bots' && (route === 'repository' || route === 'accounts')) }"
+          :class="{ active: sectionRoute === item.id }"
           :aria-label="item.label"
-          :aria-current="route === item.id || (item.id === 'bots' && (route === 'repository' || route === 'accounts')) ? 'page' : undefined"
+          :aria-current="sectionRoute === item.id ? 'page' : undefined"
           :aria-describedby="describedby"
           @click="selectRoute(item.id)"
         >
@@ -987,8 +993,8 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'accounts' && item.id === 'accounts') || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
-          :aria-current="(route === 'repository' && item.id === 'bot-repository') || (route === 'accounts' && item.id === 'accounts') ? 'page' : undefined"
+          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'accounts' && item.id === 'accounts') || (route === 'legionnaire' && item.id === 'legionnaire') || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
+          :aria-current="(route === 'repository' && item.id === 'bot-repository') || (route === 'accounts' && item.id === 'accounts') || (route === 'legionnaire' && item.id === 'legionnaire') ? 'page' : undefined"
           :disabled="isActionDisabled(item)"
           :aria-label="item.label"
           :aria-description="item.description"
@@ -1016,14 +1022,10 @@ onBeforeUnmount(() => {
       </section>
     </aside>
 
-    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'accounts' && store.snapshot.multiClientEnabled }">
-      <div class="chrome-toasts" aria-live="polite" aria-atomic="true">
-        <Transition name="toast">
-          <div v-if="store.error" class="error-toast" role="alert">{{ store.error }}</div>
-        </Transition>
-        <Transition name="toast">
-          <div v-if="actionNotice" class="success-toast" role="status">{{ actionNotice }}</div>
-        </Transition>
+    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
+      <div ref="toastLayer" class="chrome-toasts">
+        <SwipeToast v-if="store.error" :key="`error-${errorNoticeId}`" title="Action failed" :description="store.error" role="alert" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="#e25e6d" @close="store.error = ''"><template #icon><X :size="18" /></template></SwipeToast>
+        <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
       </div>
       <TransitionGroup v-if="store.snapshot.multiClientEnabled" class="client-tabs" name="client-tab" tag="section" aria-label="AQW clients">
         <button
@@ -1032,7 +1034,7 @@ onBeforeUnmount(() => {
           class="client-tab"
           :class="{ active: session.isActive && !store.snapshot.homeVisible }"
           :disabled="session.supportControlled"
-          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Bots > Accounts to control it.' : session.title"
+          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Bots > Legionnaire to control it.' : session.title"
           type="button"
           @click="activateSession(session.id)"
         >
@@ -1159,7 +1161,7 @@ onBeforeUnmount(() => {
       </section>
 
       <div v-show="isWorkbench" class="workbench-host">
-        <Accounts v-if="route === 'accounts'" />
+        <Accounts v-if="route === 'accounts' || route === 'legionnaire'" :key="route" :mode="route === 'legionnaire' ? 'legionnaire' : 'accounts'" @manage-accounts="selectRoute('accounts')" />
         <BotRepository v-if="route === 'repository'" />
         <PluginStudio v-if="studioVisited" v-show="route === 'plugins' && pluginPanel === 'plugin-studio'" />
         <PluginDocumentation v-if="route === 'plugins' && pluginPanel === 'plugin-documentation'" />
@@ -1231,7 +1233,7 @@ onBeforeUnmount(() => {
       >
         <Banknote :size="16" />
       </button>
-      <button v-if="store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
+      <button v-if="route !== 'accounts' && store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
       <div class="status-actions">
         <div v-if="store.snapshot.location.available" class="location-controls">
           <label title="Current cell"><span>Cell</span><select v-model="selectedCell" @focus="refreshLocation" @change="refreshPadsForCell"><option value="" disabled>Select cell</option><option v-for="cell in cellOptions" :key="cell" :value="cell">{{ cell }}</option></select></label>

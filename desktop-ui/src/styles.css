@@ -75,7 +75,8 @@ button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 
 .window-controls button { display: grid; width: 40px; height: 100%; place-items: center; color: #b9bec7; border: 0; background: transparent; cursor: pointer; }
 .window-controls button:hover { color: var(--text); background: #292d33; }
 .window-controls .window-close:hover { color: white; background: #c42b3a; }
-.chrome-toasts { position: absolute; top: 7px; left: 50%; z-index: 60; display: grid; width: min(380px, 38vw); pointer-events: none; transform: translateX(-50%); }
+.chrome-toasts { position:absolute; top:7px; right:12px; z-index:60; display:grid; gap:5px; width:min(356px,calc(100% - 24px)); pointer-events:none; }
+.chrome-toasts > * { pointer-events:auto; }
 
 .ruffle-frame-stack { position: fixed; z-index: 10; overflow: hidden; opacity: 0; pointer-events: none; border: 1px solid #4b3a61; border-radius: 10px; background: #050607; transition: opacity var(--motion-fast) ease; }
 .ruffle-frame-stack.visible { opacity: 1; pointer-events: auto; }
@@ -297,11 +298,6 @@ dt { color: var(--muted); } dd { margin: 0; color: var(--text); }
 .status-actions select:disabled { opacity: .42; }
 .status-actions .icon-status-button { display: grid; width: 24px; padding: 0; place-items: center; }
 
-.error-toast, .success-toast { width: 100%; padding: 10px 14px; border-radius: 9px; box-shadow: 0 12px 32px rgba(0,0,0,.35); font-size: 11px; text-align: center; }
-.error-toast { color: #ffd9df; border: 1px solid rgba(255,100,124,.45); background: rgba(73,22,35,.96); }
-.success-toast { color: #d8ffea; border: 1px solid rgba(56,217,139,.42); background: rgba(18,61,43,.96); }
-.toast-enter-active, .toast-leave-active { transition: opacity var(--motion-medium) ease, transform var(--motion-medium) var(--motion-ease), filter var(--motion-medium) ease; }
-.toast-enter-from, .toast-leave-to { opacity: 0; filter: blur(3px); transform: translateY(8px) scale(.98); }
 
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: transparent; }

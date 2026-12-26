@@ -78,6 +78,11 @@ test.beforeEach(async ({ page }) => {
             { tag: "v1.8.0", version: "1.8.0", current: false, prerelease: false, canInstall: true },
             { tag: "v2.0.0", version: "2.0.0", current: false, prerelease: true, canInstall: true }
           ] } : message.params.operationId === "install" ? { installed: false } : { releases: [release], source: "https://github.com/UnknownSecurity/grimoire-exodus/releases", fetchedAt: "2026-12-21T00:00:00Z", hasMore: false } };
+        if (message.method === "bots.start" || message.method === "bots.stop") {
+          if ((window as any).failNextAction) { (window as any).failNextAction = false; queueMicrotask(() => reply(undefined, "Synthetic action failure.")); return; }
+          snapshot.activeBot.running = message.method === "bots.start";
+          queueMicrotask(() => listeners.forEach(listener => listener({ data: { protocol: "1.0", event: "app.stateChanged", sequence: frameSequence++, payload: structuredClone(snapshot) } })));
+        }
         queueMicrotask(() => reply(result));
       }
     };
@@ -216,7 +221,7 @@ for (const width of [960, 1130]) {
     const tools = page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Tools", exact: true });
     await tools.focus(); await tools.press("Tab");
     const tooltip = page.getByRole("tooltip");
-    await expect(tooltip).toHaveText("Packets");
+    await expect(tooltip).toHaveText("Options");
     await expect(tooltip.locator('.wt-pop')).toHaveCSS('background-color', 'rgb(24, 27, 32)');
     await expect(tooltip.locator('.wt-pop')).toHaveCSS('color', 'rgb(244, 241, 251)');
     const bounds = await tooltip.boundingBox();
@@ -231,11 +236,11 @@ for (const width of [960, 1130]) {
     await page.evaluate(() => (window as any).activateNativeClient());
     const tools = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Tools', exact: true });
     await tools.focus(); await tools.press('Tab');
-    const tooltip = page.getByRole('tooltip'); await expect(tooltip).toHaveText('Packets');
+    const tooltip = page.getByRole('tooltip'); await expect(tooltip).toHaveText('Options');
     await expect(tooltip).toHaveAttribute('data-native', ''); await expect(tooltip).toHaveCSS('opacity', '0');
     await expect.poll(() => page.evaluate(() => (window as any).nativeRequests.filter((item: any) => item.method === 'ui.tooltip.show').length)).toBeGreaterThan(0);
     const request = await page.evaluate(() => (window as any).nativeRequests.filter((item: any) => item.method === 'ui.tooltip.show').at(-1).params);
-    expect(request.text).toBe('Packets'); expect(request.viewportWidth).toBe(width);
+    expect(request.text).toBe('Options'); expect(request.viewportWidth).toBe(width);
     expect(request.x).toBeGreaterThanOrEqual(0); expect(request.y).toBeGreaterThanOrEqual(0);
     expect(request.x + request.width).toBeLessThanOrEqual(width);
     await page.keyboard.press('Escape'); await expect(tooltip).toBeHidden();
@@ -248,7 +253,7 @@ test('native tooltip failure falls back to the themed HTML tooltip', async ({ pa
   await page.evaluate(() => { (window as any).rejectNativeTooltip = true; (window as any).activateNativeClient(); });
   const tools = page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Tools', exact: true });
   await tools.focus(); await tools.press('Tab');
-  const tooltip = page.getByRole('tooltip'); await expect(tooltip).toHaveText('Packets');
+  const tooltip = page.getByRole('tooltip'); await expect(tooltip).toHaveText('Options');
   await expect.poll(() => page.evaluate(() => (window as any).nativeRequests.filter((item: any) => item.method === 'ui.tooltip.show').length)).toBeGreaterThan(0);
   await expect(tooltip).not.toHaveAttribute('data-native'); await expect(tooltip).toHaveCSS('opacity', '1');
   await expect(tooltip.locator('.wt-pop')).toHaveCSS('background-color', 'rgb(24, 27, 32)');
@@ -392,4 +397,50 @@ test("same-version refreshed prerelease can be selected for installation", async
   await expect(row.getByRole("button",{name:"Use version 1.9.0",exact:true})).toBeEnabled();
   await row.getByRole("button",{name:"Use version 1.9.0",exact:true}).click();
   expect(await page.evaluate(()=>(window as any).nativeRequests.some((request:any)=>request.method==="settings.install"&&request.params.tag==="v1.9.0"))).toBe(true);
+});
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test(`action feedback uses SwipeToast with dismissal and paused countdown (${colorScheme})`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 960, height: 620 }); await page.emulateMedia({ colorScheme }); await page.goto("/");
+    await page.evaluate(() => (window as any).activateNativeClient());
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+    const controls = page.getByRole("navigation", { name: "Bot controls actions" });
+    await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
+    const toast = page.locator(".swipe-toast");
+    await expect(toast.getByRole("status")).toHaveText("Bot started");
+    await expect.poll(() => page.evaluate(() => {
+      const bottom = document.querySelector(".chrome-toasts")!.getBoundingClientRect().bottom;
+      const viewport = (window as any).nativeRequests.filter((r: any) => r.method === "ui.setGameViewport").at(-1)?.params;
+      return Boolean(viewport && viewport.y >= bottom);
+    })).toBe(true);
+    await toast.hover();
+    await expect.poll(() => toast.locator(".st-fuse").evaluate(element => element.getAnimations()[0]?.playState)).toBe("paused");
+    const box = await toast.boundingBox(); expect(box!.x + box!.width).toBeLessThanOrEqual(960);
+    await page.screenshot({ path: testInfo.outputPath(`swipe-toast-${colorScheme}.png`) });
+    await toast.getByRole("status").focus(); await page.keyboard.press("Escape"); await expect(toast).toHaveCount(0);
+    await controls.getByRole("button", { name: "Stop Bot", exact: true }).click();
+    await expect(toast.getByRole("status")).toHaveText("Bot stopped");
+    await toast.getByRole("button", { name: "Close notification", exact: true }).click(); await expect(toast).toHaveCount(0);
+    await page.evaluate(() => (window as any).failNextAction = true);
+    await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
+    await expect(toast.getByRole("alert")).toContainText("Synthetic action failure.");
+    await expect(toast).toHaveAttribute("data-fuse", "none");
+    await toast.getByRole("button", { name: "Close notification", exact: true }).click(); await expect(toast).toHaveCount(0);
+  });
+}
+
+test("swiping an old notification cannot close its replacement and the new fuse expires", async ({ page }) => {
+  await page.goto("/"); await page.evaluate(() => (window as any).activateNativeClient());
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+  const controls = page.getByRole("navigation", { name: "Bot controls actions" });
+  await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
+  const toast = page.locator(".swipe-toast"), card = toast.locator(".st-card");
+  await expect(card).toContainText("Bot started");
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + 50, box.y + 15); await page.mouse.down(); await page.mouse.move(box.x + 50, box.y + 80, { steps: 6 }); await page.mouse.up();
+  await controls.getByRole("button", { name: "Stop Bot", exact: true }).click();
+  await page.mouse.move(10, 10);
+  await expect(card).toContainText("Bot stopped");
+  await page.waitForTimeout(450); await expect(card).toContainText("Bot stopped");
+  await expect(toast).toHaveCount(0, { timeout: 7000 });
 });

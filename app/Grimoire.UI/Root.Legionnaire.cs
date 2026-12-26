@@ -384,7 +384,7 @@ namespace Grimoire.UI
                 {
                     AccountSummary account;
                     try { account = AccountVault.GetAccounts().FirstOrDefault(item => item.Id == parameters.Value<string>("accountId")); }
-                    catch { throw new ModernUiActionException("LEGIONNAIRE_LOCKER_UNAVAILABLE", "Saved accounts could not be read. Reopen Accounts and try again.", true); }
+                    catch { throw new ModernUiActionException("LEGIONNAIRE_LOCKER_UNAVAILABLE", "Saved accounts could not be read. Reopen Home > Account and try again.", true); }
                     AssignLegionnaireAccount(index, account);
                     EnsureLegionnaireTimer();
                 }

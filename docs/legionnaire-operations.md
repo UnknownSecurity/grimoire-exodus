@@ -1,5 +1,11 @@
 # Legionnaire combat, travel and recovery
 
+Save and edit characters in **Home → Account**, below Release Notes.
+**Bots → Legionnaire** selects those saved characters for support and keeps
+account creation, editing, deletion and account selection on the Account page.
+Both pages retain Flash character previews; existing saved accounts and support
+settings use the same storage without migration.
+
 Enabled supporters assist the master's live monster instance in its server,
 room ID, map and cell. The synchronous `UseSupportSkills` bridge chooses one
 available class skill (indices 1–4) with a rotating starting point, checks the
@@ -20,7 +26,7 @@ A GoTo arrival at Enter clears the join delay and tries Jump to the master's
 cell immediately. Cell-attempt counts are separate from room joins; repeated
 unreachable cells cannot reset the overall retry budget indefinitely.
 
-An individual summon button beside each account's edit/reload controls selects
+An individual summon button beside each assigned supporter's reload control selects
 only that enabled, online supporter. Bulk summon uses the same eligibility
 checks. Paused, dead, restarting, failed-recovery and bot-running clients are
 excluded. Commands still require a logged-in master.
@@ -47,7 +53,7 @@ Validation uses synthetic sessions and a compiled ActionScript fixture on both
 ActiveX and Ruffle. It covers skill selection and ordering, defeated targets,
 room mismatch, fresh retry cycles, stopping after arrival, isolated loading
 recovery, bounded retries, frame-rate restoration and individual summon.
-Accounts browser checks cover 960×620, theme preferences and saved retry settings.
+Account and Legionnaire browser checks cover 960×620, theme preferences and saved retry settings.
 Authenticated gameplay and real inaccessible/stuck maps are not automated.
 
 Checks completed: frontend build, 27 frontend unit checks and 63 browser checks;
