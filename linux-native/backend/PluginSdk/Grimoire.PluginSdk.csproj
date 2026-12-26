@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Grimoire.PluginSdk</AssemblyName>
+    <Version>1.1.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../app/Grimoire.PluginSdk/Plugin.cs" Link="Plugin.cs" />
+    <Compile Include="../../../app/Grimoire.PluginSdk/Services.cs" Link="Services.cs" />
+    <Compile Include="../../../app/Grimoire.PluginSdk/Automation.cs" Link="Automation.cs" />
+  </ItemGroup>
+</Project>

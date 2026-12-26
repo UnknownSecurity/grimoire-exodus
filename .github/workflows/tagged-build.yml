@@ -14,7 +14,7 @@ concurrency:
 
 env:
   # GitHub release status is independent of the numeric application version.
-  PUBLISH_PRERELEASE: "true"
+  PUBLISH_PRERELEASE: "false"
 
 jobs:
   build:
@@ -102,6 +102,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Linux Flash probe compilation failed.' }
           & $compiler /nologo /target:exe /platform:x86 "/reference:$payload/Grimoire Exodus.exe" "/reference:$payload/Newtonsoft.Json.dll" "/out:$probes/LegacyGbotCompatibilitySmoke.exe" (Join-Path $PWD 'tests/LegacyGbotCompatibilitySmoke.cs')
           if ($LASTEXITCODE -ne 0) { throw 'Linux GBot probe compilation failed.' }
+          & $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$probes/LinuxBrowserSmoke.exe" (Join-Path $PWD 'tests/LinuxBrowserSmoke.cs')
+          if ($LASTEXITCODE -ne 0) { throw 'Linux browser probe compilation failed.' }
       - uses: actions/upload-artifact@v4
         with:
           name: Linux-runtime-probes
@@ -125,7 +127,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Build and test Linux packages
+    name: Build and test Linux beta packages
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -161,6 +163,10 @@ jobs:
             dist/*.deb
             dist/*.pkg.tar.zst
           if-no-files-found: error
+
+  linux-native:
+    name: Build and test native Linux beta packages
+    uses: ./.github/workflows/linux-native-preview.yml
 
   linux-install:
     name: Install and test on ${{ matrix.distribution }}
@@ -224,6 +230,8 @@ jobs:
           timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/FlashActivationSmoke.exe"
           bot_path="$("$wine_runner" winepath -w "$payload/Bot")"
           timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/LegacyGbotCompatibilitySmoke.exe" "$bot_path"
+          home_path="$("$wine_runner" winepath -w "$payload/Resources/Home/index.html")"
+          timeout 2m xvfb-run -a "$wine_runner" wine "$probe_bin/LinuxBrowserSmoke.exe" "$home_path"
           timeout 2m "$wine_runner" wineserver -w
           touch "$test_data/preserve-on-uninstall"
           if [ "${{ matrix.format }}" = deb ]; then
@@ -236,7 +244,7 @@ jobs:
 
   release:
     name: Publish complete release
-    needs: [build, linux, linux-install]
+    needs: [build, linux, linux-install, linux-native]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -253,7 +261,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
@@ -273,7 +281,15 @@ jobs:
           esac
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
-            gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[] | select(.name | test("\\.(AppImage|deb|pkg\\.tar\\.zst)$")) | [.id, .name] | @tsv' |
+          while IFS=$'\t' read -r id name; do
+            case "$name" in
+              *native*) label="Linux beta - Native (without Wine) - $name" ;;
+              *) label="Linux beta - Wine compatibility - $name" ;;
+            esac
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label" >/dev/null
+          done
+          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"

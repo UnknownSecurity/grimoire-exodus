@@ -1,0 +1,46 @@
+{
+  "name": "grimoire-exodus-linux-native",
+  "version": "1.9.0",
+  "private": true,
+  "license": "CC0-1.0",
+  "description": "Experimental Linux host for Grimoire Exodus, without Wine",
+  "author": { "name": "Grimoire Exodus contributors", "email": "noreply@github.com" },
+  "homepage": "https://github.com/UnknownSecurity/grimoire-exodus",
+  "type": "module",
+  "main": "src/main.mjs",
+  "desktopName": "grimoire-exodus-native-preview.desktop",
+  "scripts": {
+    "prepare:assets": "node scripts/prepare.mjs",
+    "build:backend": "node scripts/backend.mjs",
+    "test:backend": "node scripts/backend.mjs --test",
+    "test:rpc": "node tests/backend-rpc.mjs",
+    "start": "electron .",
+    "test": "node --test tests/*.test.mjs",
+    "pack:dir": "electron-builder --linux dir --x64",
+    "pack:linux": "electron-builder --linux deb pacman --x64"
+  },
+  "dependencies": { "ws": "8.23.4", "tough-cookie": "6.1.1" },
+  "devDependencies": {
+    "electron": "45.8.2", "electron-builder": "26.18.0",
+    "@hugeicons/core-free-icons": "4.5.1", "@hugeicons/vue": "1.0.9", "@lucide/vue": "1.69.0",
+    "markdown-it": "15.1.1", "monaco-editor": "0.52.2", "motion": "14.9.1", "motion-v": "2.15.0",
+    "pinia": "2.3.1", "vue": "3.5.45", "vite": "6.4.5", "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.9.3", "vue-tsc": "3.3.14"
+  },
+  "build": {
+    "appId": "io.github.unknownsecurity.grimoire-exodus-native",
+    "productName": "Grimoire Exodus Native Preview",
+    "directories": { "output": "release" },
+    "files": ["src/**", "generated/shell/**", "generated/runtime/**", "generated/brand/**", "generated/home-images/**", "generated/licenses/**", "generated/backend/**", "generated/examples/**", "package.json"],
+    "asarUnpack": ["generated/runtime/**", "generated/backend/**"],
+    "linux": {
+      "executableName": "grimoire-exodus-native",
+      "syncDesktopName": true,
+      "category": "Game",
+      "target": ["deb", "pacman"],
+      "icon": "generated/brand/grimoire-emblem.png"
+    },
+    "deb": { "packageName": "grimoire-exodus-native-preview", "depends": ["libgtk-3-0 | libgtk-3-0t64", "libnss3", "libnspr4", "libasound2 | libasound2t64", "libgbm1", "libdrm2", "libxkbcommon0", "libx11-xcb1", "libxcomposite1", "libxdamage1", "libxfixes3", "libxrandr2", "libatk-bridge2.0-0 | libatk-bridge2.0-0t64", "libcups2 | libcups2t64", "libicu72 | libicu74 | libicu76 | libicu78", "libssl3 | libssl3t64", "libsecret-1-0", "ca-certificates", "xdg-utils"] },
+    "pacman": { "packageName": "grimoire-exodus-native-preview", "compression": "zstd", "artifactName": "grimoire-exodus-native-preview-${version}-1-x86_64.pkg.tar.zst", "depends": ["alsa-lib", "gtk3", "nss", "nspr", "libxss", "libxtst", "at-spi2-core", "libdrm", "libxkbcommon", "libxcomposite", "libxdamage", "libxrandr", "mesa", "dbus", "icu", "openssl", "libsecret", "gcc-libs", "zlib", "ca-certificates", "xdg-utils"] }
+  }
+}

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>linux-x64</RuntimeIdentifiers>
+    <AssemblyName>Grimoire</AssemblyName>
+    <Version>1.9.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../generated/backend-contracts/*.cs" />
+    <Compile Include="../../app/Grimoire.Botting/IBotCommand.cs" Link="IBotCommand.cs" />
+    <Compile Include="../../app/Grimoire.Botting/IBotEngine.cs" Link="IBotEngine.cs" />
+    <Compile Include="../../app/Grimoire.Game.Data/Faction.cs" Link="Faction.cs" />
+    <ProjectReference Include="PluginSdk/Grimoire.PluginSdk.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,31 @@
 # Linux package validation
 
+## Embedded browser repair, 2026-12-26
+
+A real WSL launch exposed a white Home panel that runtime version, .NET bootstrap,
+Flash activation, and window-construction checks had missed. An isolated WinForms
+WebBrowser could not load even plain HTML: its document stayed uninitialized and
+navigation reported `REGDB_E_CLASSNOTREG`. The 32-bit HTML MIME class registration
+was absent after native .NET setup.
+
+Installing the bundled x86/x64 Gecko MSI files and registering both MSHTML views
+restored plain HTML and packaged Home rendering. The restarted installed client
+displayed Home correctly. A synthetic host also verified a JavaScript-to-native
+Home action without logging in or accessing account data.
+
+The launcher now performs this browser repair after .NET setup, including for
+existing prefixes. It checks both HTML MIME registrations, marks success only
+after installation/registration complete, and prevents launch on repair failure.
+The shell regression test covers concurrent setup, cached readiness, failed MSI
+installation, failed registration, retry, and missing registration after caching.
+
+`tests/LinuxBrowserSmoke.cs` exercises real WinForms browser rendering of plain
+HTML and packaged Home plus a synthetic JavaScript/native action. Debian and Arch
+CI now run that probe after the existing Flash and GBot probes. The probe passed
+under WSL with the installed package; GPU access warnings caused software
+rendering fallback. Live game login, real account actions, and full interactive
+Linux parity remain unverified.
+
 The Linux client remains a Wine compatibility build. Debian and Arch packages
 improve installation and avoid extracting an AppImage on every no-FUSE launch;
 they do not make WinForms, .NET Framework, or the ActiveX bridge native to Linux.

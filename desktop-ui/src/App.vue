@@ -9,7 +9,6 @@ import {
   BookOpen,
   Bot,
   ChevronDown,
-  ChevronUp,
   CirclePlus,
   Crosshair,
   Download,
@@ -168,7 +167,6 @@ const gameViewportStyle = ref<Record<string, string>>({
   height: "1px"
 });
 const actionPending = ref(false);
-const statsVisible = ref(false);
 const selectedCell = ref("");
 const selectedPad = ref("");
 const availablePadChoices = ref<string[]>([]);
@@ -221,16 +219,10 @@ const nativeTooltipRenderer = createNativeTooltipRenderer();
 const tooltipRenderer = computed(() => store.snapshot.nativeTooltips && showGame.value && !showRuffleFrame.value ? nativeTooltipRenderer : undefined);
 const isFlashActive = computed(() => activeSession.value?.engine === "FlashActiveX");
 const isRuffleActive = computed(() => activeSession.value?.engine === "Ruffle");
-const showStatusCards = computed(() => !store.snapshot.hideDeviceStats && statsVisible.value);
 const isMaximized = computed(() => store.snapshot.windowState === "Maximized");
 const cellOptions = computed(() => uniqueChoices(store.snapshot.location.cells, store.snapshot.location.cell));
 const padOptions = computed(() => uniqueChoices(availablePadChoices.value, selectedPad.value));
 const reportFormValid = computed(() => reportSubject.value.trim().length >= 5 && reportDetails.value.trim().length >= 20);
-const botProgress = computed(() => {
-  const total = Math.max(0, store.snapshot.activeBot.commandCount);
-  if (!total) return "No actions loaded";
-  return `Action ${Math.min(total, store.snapshot.activeBot.index + 1)} of ${total}`;
-});
 
 const topRoutes = [
   { id: "home", label: "Home", icon: Home },
@@ -840,9 +832,6 @@ watch(route, value => {
 watch(() => store.snapshot.workspace, value => {
   if (value === "plugins" || value === "settings" || value === "repository" || value === "accounts" || value === "legionnaire") route.value = value;
 });
-watch(() => store.snapshot.hideDeviceStats, (hidden) => {
-  if (hidden) statsVisible.value = false;
-});
 watch(() => store.snapshot.onboardingRequired, required => {
   if (required) { onboardingOpen.value = true; route.value = "home"; }
 });
@@ -1038,7 +1027,7 @@ onBeforeUnmount(() => {
       </section>
     </aside>
 
-    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'stats-hidden': !showStatusCards, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
+    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
       <div ref="toastLayer" class="chrome-toasts">
         <SwipeToast v-if="store.error" :key="`error-${errorNoticeId}`" title="Action failed" :description="store.error" role="alert" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="#e25e6d" @close="store.error = ''"><template #icon><X :size="18" /></template></SwipeToast>
         <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
@@ -1187,32 +1176,6 @@ onBeforeUnmount(() => {
             <span v-else>Loading AQW {{ activeSession?.loadProgress ?? 0 }}%</span>
           </div>
         </section>
-
-        <Transition name="dock">
-          <section v-if="showStatusCards" class="operations-dock">
-            <article class="operation-card">
-              <header><span><Activity :size="17" />Bot Status</span><em :class="{ running: store.snapshot.activeBot.running }">{{ store.snapshot.activeBot.running ? "Running" : "Stopped" }}</em></header>
-              <dl>
-                <div><dt>Runtime</dt><dd>{{ store.snapshot.activeBot.runtime }}</dd></div>
-                <div><dt>Progress</dt><dd>{{ botProgress }}</dd></div>
-                <div><dt>Ping</dt><dd>{{ activeSession?.ping == null ? "--" : `${activeSession.ping} ms` }}</dd></div>
-              </dl>
-            </article>
-            <article class="operation-card active-script">
-              <header><span><ListTree :size="17" />Active Bot</span></header>
-              <div class="script-name">{{ store.snapshot.activeBot.name }}</div>
-              <p>{{ store.snapshot.activeBot.activeAction ?? "No action is currently executing." }}</p>
-              <button type="button" @click="openTool('bot-manager')"><Bot :size="16" />Manage Actions</button>
-            </article>
-            <article class="operation-card logs-preview">
-              <header><span><SquareTerminal :size="17" />Session</span></header>
-              <div class="log-line"><time>STATE</time><span>{{ activeSession?.state ?? "Unavailable" }}</span></div>
-              <div class="log-line"><time>ENGINE</time><span>{{ activeSession?.engine ?? "Unknown" }}</span></div>
-              <div class="log-line"><time>ACCOUNT</time><span>{{ activeSession?.isLoggedIn ? activeSession.title : "Not logged in" }}</span></div>
-              <button type="button" @click="openTool('packet-logger')"><Radio :size="16" />Packet Logger</button>
-            </article>
-          </section>
-        </Transition>
       </template>
 
     </main>
@@ -1221,18 +1184,6 @@ onBeforeUnmount(() => {
       <span><span class="status-dot online"></span>v{{ store.snapshot.version }}</span>
       <span v-if="!store.snapshot.hideDeviceStats"><Activity :size="15" />PING <strong>{{ activeSession?.ping == null ? "--" : `${activeSession.ping} ms` }}</strong></span>
       <div class="status-quick-actions">
-        <button
-          v-if="showGame && !store.snapshot.hideDeviceStats"
-          class="stats-toggle"
-          type="button"
-          :title="statsVisible ? 'Hide Bot Status, Active Bot, and Session cards' : 'Show Bot Status, Active Bot, and Session cards'"
-          :aria-label="statsVisible ? 'Hide status cards' : 'Show status cards'"
-          :aria-pressed="statsVisible"
-          @click="statsVisible = !statsVisible"
-        >
-          <ChevronDown v-if="statsVisible" :size="16" />
-          <ChevronUp v-else :size="16" />
-        </button>
         <button
           v-if="showGame"
           class="bank-quick"

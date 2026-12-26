@@ -1,6 +1,9 @@
-# Linux client packages
+# Linux beta client packages
 
-Linux currently runs the Windows client through pinned, bundled Wine and native
+These Wine compatibility builds are beta. Separate [native Linux beta builds](../linux-native/README.md)
+run without Wine and have their own package identity and feature limitations.
+
+This package runs the Windows client through pinned, bundled Wine and native
 Microsoft .NET Framework 4.8. These are Linux installation packages, not a native
 Linux port. The legacy WinForms shell and ActiveX Flash bridge are retained;
 WebView2 and the modern Windows shell are unavailable in this runtime.
@@ -36,6 +39,13 @@ launching the client; rerun to retry.
 Concurrent launches serialize setup. Readiness checks verify the x86 .NET
 release registry value before caching success; a Winetricks marker alone is
 insufficient. The threshold follows [Microsoft’s version detection guidance](https://learn.microsoft.com/en-us/dotnet/framework/install/how-to-determine-which-versions-are-installed). Later launches reuse the prefix.
+
+After .NET setup, the launcher installs both bundled Gecko components and
+restores HTML browser registration. Native .NET setup can remove that
+registration, leaving Home white even though the main window opens. Existing
+prefixes are repaired on launch; failed browser setup stops before opening the
+client and can be retried. A versioned readiness marker avoids reinstalling the
+components on every launch, while missing HTML registration triggers repair.
 
 Application state and the Wine prefix live under
 `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`. All formats share this state.

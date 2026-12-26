@@ -87,13 +87,14 @@ dotnet48_registered() {
 
 DOTNET48_MARKER="$WINEPREFIX/drive_c/windows/dotnet48.installed.workaround"
 VERIFIED_MARKER="$WINEPREFIX/.grimoire-dotnet48-verified"
+BROWSER_MARKER="$WINEPREFIX/.grimoire-browser-2.47.4-verified"
 # Winetricks can leave its marker after an incomplete installation. Verify the
 # x86 .NET 4.8 release before trusting an existing prefix, then cache readiness.
 if [[ ! -f "$VERIFIED_MARKER" && -f "$DOTNET48_MARKER" ]] && dotnet48_registered; then
   touch "$VERIFIED_MARKER"
 fi
 if [[ ! -f "$DOTNET48_MARKER" || ! -f "$VERIFIED_MARKER" ]]; then
-  rm -f -- "$DOTNET48_MARKER" "$VERIFIED_MARKER"
+  rm -f -- "$DOTNET48_MARKER" "$VERIFIED_MARKER" "$BROWSER_MARKER"
   # Winetricks may restart Wine internally. Wait for any existing applications
   # in this private prefix to exit before allowing setup to change it.
   env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -w
@@ -122,6 +123,35 @@ if [[ ! -f "$DOTNET48_MARKER" || ! -f "$VERIFIED_MARKER" ]]; then
   # Re-enter through the launcher after setup for all packaging formats.
   exec 9>&-
   exec "$APPDIR/AppRun" "$@"
+fi
+
+browser_registered() {
+  local architecture
+  for architecture in 32 64; do
+    if ! env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine reg query \
+      'HKCR\MIME\Database\Content Type\text/html' /v CLSID "/reg:$architecture" 2>/dev/null \
+      | grep -Fqi '{25336920-03F9-11CF-8FD0-00AA00686F13}'; then
+      return 1
+    fi
+  done
+}
+
+# Winetricks removes Gecko/HTML registrations while installing native .NET.
+# Bundled MSI files alone do not make the WinForms WebBrowser usable. Restore
+# both engines and HTML MIME registrations after .NET, including old prefixes.
+if [[ ! -f "$BROWSER_MARKER" ]] || ! browser_registered; then
+  printf 'Preparing the private Grimoire Exodus embedded browser...\n'
+  notify_setup 'Preparing the embedded Home browser.'
+  if ! env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine msiexec /i "$WINE_GECKO_X86" /qn /norestart \
+    || ! env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine msiexec /i "$WINE_GECKO_X64" /qn /norestart \
+    || ! env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine 'C:\windows\syswow64\regsvr32.exe' /s mshtml.dll \
+    || ! env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine 'C:\windows\system32\regsvr32.exe' /s mshtml.dll \
+    || ! browser_registered; then
+    printf 'Grimoire Exodus: embedded browser setup failed. Rerun the launcher to retry.\n' >&2
+    notify_setup 'Embedded browser setup failed. Rerun grimoire-exodus to retry.'
+    exit 1
+  fi
+  touch "$BROWSER_MARKER"
 fi
 
 exec 9>&-

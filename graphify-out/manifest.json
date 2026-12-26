@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1798286286.2476275,
-    "seen": 1798286513.19226,
-    "ast_hash": "014423270646e0ea0a9e3e908d82457a",
+    "mtime": 1798312624.9863677,
+    "seen": 1798312815.3459291,
+    "ast_hash": "b459127facd1ae8e8ab4bdc2fb78fa46",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798283649.979115,
-    "seen": 1798283687.3411398,
-    "ast_hash": "96d5fbc96714d1d5b74eeb416073240b",
+    "mtime": 1798312787.1277573,
+    "seen": 1798312815.347439,
+    "ast_hash": "e896817be8eabf935cead221396f8e93",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -2598,9 +2598,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/App.vue": {
-    "mtime": 1798283482.738335,
-    "seen": 1798283687.3411398,
-    "ast_hash": "834a04d8216cb099c1be70875517eded",
+    "mtime": 1798312152.1408296,
+    "seen": 1798312203.2224994,
+    "ast_hash": "bbf90a2f871e4e2d9924479aeb27596a",
     "semantic_hash": ""
   },
   "desktop-ui/src/bridge.ts": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
-    "mtime": 1798284494.3459692,
-    "seen": 1798284570.7174184,
-    "ast_hash": "a2bae67fb5aa2509ea076a20810dce4d",
+    "mtime": 1798312646.5441115,
+    "seen": 1798312815.347439,
+    "ast_hash": "698df8a85fe5e2df198e49a6e77acb61",
     "semantic_hash": ""
   },
   "desktop-ui/README.md": {
@@ -2724,15 +2724,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/styles.css": {
-    "mtime": 1798281747.1545775,
-    "seen": 1798281817.8561282,
-    "ast_hash": "8b08dd63d14a14eba46712db69790176",
+    "mtime": 1798312152.1438518,
+    "seen": 1798312203.2224994,
+    "ast_hash": "722dce1752c48b8f8025ad40a30951a6",
     "semantic_hash": ""
   },
   "linux/AppRun": {
-    "mtime": 1798254005.5003347,
-    "seen": 1798254484.747837,
-    "ast_hash": "5d6f369d62acb0754dd037323797881f",
+    "mtime": 1798292227.936309,
+    "seen": 1798292692.7240603,
+    "ast_hash": "4853832e92bfdb5c38fc66b892370b63",
     "semantic_hash": ""
   },
   "linux/build-appimage.sh": {
@@ -2748,9 +2748,9 @@
     "semantic_hash": ""
   },
   "linux/README.md": {
-    "mtime": 1798256416.0145097,
-    "seen": 1798256432.9501772,
-    "ast_hash": "38697093106c17f9a9060a31dd604460",
+    "mtime": 1798312591.9290822,
+    "seen": 1798312815.347439,
+    "ast_hash": "756fb3651cfe681508100b37db4f6ff2",
     "semantic_hash": ""
   },
   "docs/development-roadmap-research.md": {
@@ -2916,15 +2916,15 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.9.0.md": {
-    "mtime": 1798286401.5424926,
-    "seen": 1798286513.193259,
-    "ast_hash": "1a1ce2798c56e01a6c9c8961da0fd00c",
+    "mtime": 1798312582.1745043,
+    "seen": 1798312815.347439,
+    "ast_hash": "32c0120e9bbf780494d3b850dd395499",
     "semantic_hash": ""
   },
   "docs/validation/v1.9.0-prerelease.md": {
-    "mtime": 1798286503.8275967,
-    "seen": 1798286513.193259,
-    "ast_hash": "b1e70527824fc261c0dd33fec1edb515",
+    "mtime": 1798312787.129758,
+    "seen": 1798312815.347439,
+    "ast_hash": "eea92ee3306096d52b2e69814e3f2c51",
     "semantic_hash": ""
   },
   "desktop-ui/playwright.config.ts": {
@@ -3654,9 +3654,9 @@
     "semantic_hash": ""
   },
   "linux/tests/test-launcher.sh": {
-    "mtime": 1798254042.3923943,
-    "seen": 1798254484.747837,
-    "ast_hash": "ee9187dbf02afbcd0d29d140777a92f3",
+    "mtime": 1798292285.7388606,
+    "seen": 1798292692.7240603,
+    "ast_hash": "a1525cb49e44493fce2ea5e0acd6a749",
     "semantic_hash": ""
   },
   "docs/releases/TEMPLATE.md": {
@@ -3666,9 +3666,9 @@
     "semantic_hash": ""
   },
   "docs/validation/linux-packages.md": {
-    "mtime": 1798256416.0124924,
-    "seen": 1798256432.9501772,
-    "ast_hash": "7d11e03a3876f9c875f67f82ead79494",
+    "mtime": 1798292576.1936157,
+    "seen": 1798292692.725059,
+    "ast_hash": "3be0ede10a41decf7541c803a4c7af53",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/Onboarding.vue": {
@@ -3707,10 +3707,316 @@
     "ast_hash": "ba53a71da3a58e765e1c2d4e6d04cae2",
     "semantic_hash": ""
   },
+  "tests/LinuxBrowserSmoke.cs": {
+    "mtime": 1798292521.1363547,
+    "seen": 1798292692.7240603,
+    "ast_hash": "6080562779e81b99dc9c86725d793fda",
+    "semantic_hash": ""
+  },
+  ".github/workflows/linux-native-preview.yml": {
+    "mtime": 1798312624.9878743,
+    "seen": 1798312815.3449175,
+    "ast_hash": "1d22760bc4948e174b79379f325d85e9",
+    "semantic_hash": ""
+  },
+  "linux-native/package.json": {
+    "mtime": 1798311314.0405376,
+    "seen": 1798311922.883452,
+    "ast_hash": "fe6916406d3084f819763d93a3e7a905",
+    "semantic_hash": ""
+  },
+  "linux-native/scripts/prepare.mjs": {
+    "mtime": 1798297568.1015472,
+    "seen": 1798298248.556098,
+    "ast_hash": "cb40c62ff1de8dbbdeed8a584b0ae080",
+    "semantic_hash": ""
+  },
+  "linux-native/src/controller.mjs": {
+    "mtime": 1798311234.583861,
+    "seen": 1798311922.883452,
+    "ast_hash": "988122dc4839a590f26b6c8ee3d1d438",
+    "semantic_hash": ""
+  },
+  "linux-native/src/local-host.mjs": {
+    "mtime": 1798310382.2472496,
+    "seen": 1798311922.883452,
+    "ast_hash": "a61d28b0c02b684929e6e7eee401b0ef",
+    "semantic_hash": ""
+  },
+  "linux-native/src/main.mjs": {
+    "mtime": 1798310772.1939986,
+    "seen": 1798311922.883452,
+    "ast_hash": "66d28c2624b9529ee7742d48df769b4f",
+    "semantic_hash": ""
+  },
+  "linux-native/src/preload.cjs": {
+    "mtime": 1798310451.3618045,
+    "seen": 1798311922.883452,
+    "ast_hash": "c699c8006cf5f185c38e667125f3073d",
+    "semantic_hash": ""
+  },
+  "linux-native/src/security.mjs": {
+    "mtime": 1798295165.8175232,
+    "seen": 1798295944.194233,
+    "ast_hash": "7e0b08cc9d01c3921fe3ad35b8254ebf",
+    "semantic_hash": ""
+  },
+  "linux-native/src/session-cookies.mjs": {
+    "mtime": 1798295581.9244766,
+    "seen": 1798295944.194233,
+    "ast_hash": "c636918d152cfa6c528c7132fbb9993b",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/controller.test.mjs": {
+    "mtime": 1798293687.7598817,
+    "seen": 1798295944.194233,
+    "ast_hash": "e13b675e20ab23781369aea168c37a10",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/local-host.test.mjs": {
+    "mtime": 1798295406.9311182,
+    "seen": 1798295944.194233,
+    "ast_hash": "6947f1c0f2bcd6c54486f6c4045bb0ca",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/security.test.mjs": {
+    "mtime": 1798295165.8195107,
+    "seen": 1798295944.194233,
+    "ast_hash": "5e27fed355ebc0e825e0602ce208e9bf",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/session-cookies.test.mjs": {
+    "mtime": 1798295581.9298537,
+    "seen": 1798295944.194233,
+    "ast_hash": "a13bcf8818e0a6931c58118ab5b82d74",
+    "semantic_hash": ""
+  },
+  "docs/linux-native-plan.md": {
+    "mtime": 1798312591.9300816,
+    "seen": 1798312815.347439,
+    "ast_hash": "bc6fcac742c0f54c3d3717e88b908e51",
+    "semantic_hash": ""
+  },
+  "linux-native/README.md": {
+    "mtime": 1798312582.1780133,
+    "seen": 1798312815.347439,
+    "ast_hash": "00e43c71de490966d23f1f08676d639c",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/BotEngine.cs": {
+    "mtime": 1798311671.514435,
+    "seen": 1798311922.883452,
+    "ast_hash": "99808d4da60030d3ec236b0f980702bc",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/Grimoire.Native.csproj": {
+    "mtime": 1798310122.223833,
+    "seen": 1798311922.883452,
+    "ast_hash": "30e4041a96bd7cefba8b6144b2dc4e43",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/Models.cs": {
+    "mtime": 1798309673.357838,
+    "seen": 1798311922.883452,
+    "ast_hash": "6871ac8f2c45dfb81a54a80993a56b22",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/PluginCatalog.cs": {
+    "mtime": 1798298498.1184077,
+    "seen": 1798298580.5164714,
+    "ast_hash": "f1eb8bd825b25adafa85b9c47bd447f1",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/PluginHost.cs": {
+    "mtime": 1798298498.1184077,
+    "seen": 1798298580.5164714,
+    "ast_hash": "ac0c2044b1e7953446f499270fcd4ec3",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/PluginSdk/Grimoire.PluginSdk.csproj": {
+    "mtime": 1798296583.7016938,
+    "seen": 1798298248.556098,
+    "ast_hash": "d79429e6cf9d3e8115b043e1a08e9b58",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/Program.cs": {
+    "mtime": 1798310633.4946287,
+    "seen": 1798311922.883452,
+    "ast_hash": "2c1be0b036fea2016af16a293ed52865",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/SelfTest.cs": {
+    "mtime": 1798311837.02033,
+    "seen": 1798311922.883452,
+    "ast_hash": "91b8a34932052dd334f2c1cb24361297",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/packages.lock.json": {
+    "mtime": 1798297884.3531432,
+    "seen": 1798298248.556098,
+    "ast_hash": "f66484ad58c99b3a00dc8e5996983bb0",
+    "semantic_hash": ""
+  },
+  "linux-native/scripts/backend.mjs": {
+    "mtime": 1798310122.2248323,
+    "seen": 1798311922.883452,
+    "ast_hash": "778e3254d392127541a85157ce8a6143",
+    "semantic_hash": ""
+  },
+  "linux-native/src/account-vault.mjs": {
+    "mtime": 1798296921.3224895,
+    "seen": 1798298248.556098,
+    "ast_hash": "027d3dad3d669e904c9706dfb5fa9273",
+    "semantic_hash": ""
+  },
+  "linux-native/src/backend-client.mjs": {
+    "mtime": 1798310382.2432399,
+    "seen": 1798311922.883452,
+    "ast_hash": "050057cb2c3c7fd8901a031c470ce8ed",
+    "semantic_hash": ""
+  },
+  "linux-native/src/file-actions.mjs": {
+    "mtime": 1798310633.4976344,
+    "seen": 1798311922.883452,
+    "ast_hash": "9d5d5e96eaefb642c04faf9a5c525377",
+    "semantic_hash": ""
+  },
+  "linux-native/src/private-files.mjs": {
+    "mtime": 1798297189.9822402,
+    "seen": 1798298248.556098,
+    "ast_hash": "8baa8bf5e7fae7e9fa0c47eeee0b9f71",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/account-vault.test.mjs": {
+    "mtime": 1798297259.8591459,
+    "seen": 1798298248.556098,
+    "ast_hash": "4c1ff433c2e2a41526c1b038cafe42e0",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/keyring-smoke.mjs": {
+    "mtime": 1798297669.1760705,
+    "seen": 1798298248.556098,
+    "ast_hash": "ed37ebb326ff53e4708b8b52dc6500cc",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/keyring-smoke.sh": {
+    "mtime": 1798298199.7391236,
+    "seen": 1798298248.556098,
+    "ast_hash": "1951c02c7ca1e4749fe0965a3128d5a7",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/native-services.test.mjs": {
+    "mtime": 1798298760.1876864,
+    "seen": 1798298856.9081094,
+    "ast_hash": "6aef65a0d835442c5a8dac0ddbab547f",
+    "semantic_hash": ""
+  },
+  "linux-native/ui/NativeBots.vue": {
+    "mtime": 1798311837.0213294,
+    "seen": 1798311922.883452,
+    "ast_hash": "170a1143b460610b17b39986b9e51122",
+    "semantic_hash": ""
+  },
+  "linux-native/ui/NativePlugins.vue": {
+    "mtime": 1798297568.1005287,
+    "seen": 1798298248.556098,
+    "ast_hash": "1c22a01fb8785b09fbf2870a23537715",
+    "semantic_hash": ""
+  },
+  "docs/validation/linux-native-preview.md": {
+    "mtime": 1798312591.931082,
+    "seen": 1798312815.347439,
+    "ast_hash": "320424d49cb4fed0b16302087ffad0c4",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/CommandActions.cs": {
+    "mtime": 1798311672.0539002,
+    "seen": 1798311922.883452,
+    "ast_hash": "93389f6f11863c54d36f2d9470649750",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/FarmSelfTest.cs": {
+    "mtime": 1798311837.0193298,
+    "seen": 1798311922.883452,
+    "ast_hash": "811aaa8c9933495d2295debe397e506e",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/Farming.cs": {
+    "mtime": 1798311414.4817605,
+    "seen": 1798311922.883452,
+    "ast_hash": "cf880f00ecee8b641b74265fe48d71a6",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/GameData.cs": {
+    "mtime": 1798311414.479231,
+    "seen": 1798311922.883452,
+    "ast_hash": "d686b9338bc976daf006bec62c98287c",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/Statements.cs": {
+    "mtime": 1798310122.226843,
+    "seen": 1798311922.883452,
+    "ast_hash": "6acb9274d41920ace2a17a97948c1259",
+    "semantic_hash": ""
+  },
+  "linux-native/src/buyback.mjs": {
+    "mtime": 1798311592.4909596,
+    "seen": 1798311922.883452,
+    "ast_hash": "b0a7f60ba364dd538ad2e83460571704",
+    "semantic_hash": ""
+  },
+  "linux-native/src/farm-events.mjs": {
+    "mtime": 1798309871.2639174,
+    "seen": 1798311922.883452,
+    "ast_hash": "a99bc40beb3345279595dc8b083c5eed",
+    "semantic_hash": ""
+  },
+  "linux-native/src/game-admissions.mjs": {
+    "mtime": 1798310451.3618045,
+    "seen": 1798311922.883452,
+    "ast_hash": "a552069b4e06cff2769f5c4c3f88f422",
+    "semantic_hash": ""
+  },
+  "linux-native/src/game-methods.mjs": {
+    "mtime": 1798311957.2687213,
+    "seen": 1798312010.1131809,
+    "ast_hash": "f17db3b0211d6cf0e1aee9d5d1aa5734",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/backend-rpc.mjs": {
+    "mtime": 1798310545.0199814,
+    "seen": 1798311922.883452,
+    "ast_hash": "2329854d7e27b68885a65bc32ba539fe",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/buyback.test.mjs": {
+    "mtime": 1798310848.8745892,
+    "seen": 1798311922.883452,
+    "ast_hash": "10f00a2865e44038fb5aab6adea884f5",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/farming.test.mjs": {
+    "mtime": 1798311957.2717488,
+    "seen": 1798312010.1131809,
+    "ast_hash": "287c17809e8a57874bdb91007bc6f885",
+    "semantic_hash": ""
+  },
+  "docs/validation/v1.9.0-stable.md": {
+    "mtime": 1798312787.1309328,
+    "seen": 1798312815.347439,
+    "ast_hash": "898088dffcad8ba0e8c2bef86b57a1be",
+    "semantic_hash": ""
+  },
   "desktop-ui/package-lock.json": {
     "mtime": 1798283307.8353963,
     "seen": 1798283687.3411398,
     "ast_hash": "d2651e72b56e4c788a52cd6b6d423cf1",
+    "semantic_hash": ""
+  },
+  "linux-native/package-lock.json": {
+    "mtime": 1798295585.435401,
+    "seen": 1798295944.194233,
+    "ast_hash": "9376c1f8bbbc745a7b46ef7fd535d88c",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

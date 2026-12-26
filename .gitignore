@@ -16,6 +16,8 @@ plugin-workspaces/
 **/repository-login.json.tmp
 **/accounts.local.json
 **/credentials.local.json
+**/accounts.vault
+**/accounts.vault.*
 *.secrets.json
 .env
 .env.*
@@ -41,6 +43,8 @@ app/Runtime/Ruffle/*
 !app/Runtime/Ruffle/README.md
 installer/obj/
 dist/
+linux-native/generated/
+linux-native/release/
 
 # Graphify machine-specific state and generated caches
 graphify-out/.graphify_python
