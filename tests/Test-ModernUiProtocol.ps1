@@ -169,25 +169,23 @@ if ($shellText -match 'handleBridgeEvent[\s\S]{0,500}nextTick\(reportViewport\)'
 if ($shellText -match 'Native engine preserved') {
     throw "The modern status bar must not show the obsolete native-engine label."
 }
-if (($shellText -notmatch 'class="stats-toggle"') -or ($shellText -notmatch "'stats-hidden': !showStatusCards")) {
-    throw "The modern status bar must provide an arrow toggle for the operations cards."
+if (($shellText -match 'class="stats-toggle"|class="operations-dock"') -or
+    ($shellStylesText -match '\.operations-dock\s*\{')) {
+    throw "The modern game workspace must not retain the removed status-card dock or its toggle."
 }
 if (($shellText -notmatch 'class="bank-quick"') -or
     ($shellText -notmatch '<Banknote\s+:size="16"') -or
     ($shellText -notmatch '@click="openTool\(''bank''\)"') -or
-    ($shellStylesText -notmatch '\.statusbar \.stats-toggle,[\s\S]{0,100}\.statusbar \.bank-quick[\s\S]{0,180}border-color:\s*transparent')) {
-    throw "The modern status bar must expose borderless Bank and status-card icon actions."
+    ($shellStylesText -notmatch '\.statusbar \.bank-quick[\s\S]{0,180}border-color:\s*transparent')) {
+    throw "The modern status bar must expose the borderless Bank icon action."
 }
 if (($rootShellText -notmatch '\["hideDeviceStats"\]\s*=\s*GetDesktopPreferences\(\)\.HideDeviceStats') -or
     ($shellStoreText -notmatch 'hideDeviceStats:\s*boolean') -or
-    ($shellText -notmatch 'const\s+statsVisible\s*=\s*ref\(false\)') -or
-    ($shellText -notmatch 'v-if="showGame\s*&&\s*!store\.snapshot\.hideDeviceStats"') -or
-    ($shellText -notmatch 'v-if="showStatusCards"\s+class="operations-dock"')) {
-    throw "The modern status cards must start collapsed and honor the Hide Device Stats preference."
+    ($shellText -notmatch '<span\s+v-if="!store\.snapshot\.hideDeviceStats"')) {
+    throw "The modern status-bar metrics must honor the Hide Device Stats preference."
 }
 if (($shellText -notmatch 'from\s+"motion/mini"') -or
     ($shellPackageText -notmatch '"motion"\s*:') -or
-    ($shellText -notmatch '<Transition\s+name="dock"') -or
     ($shellText -notmatch '<Transition\s+name="accordion"') -or
     ($shellStylesText -notmatch '@media\s*\(prefers-reduced-motion:\s*reduce\)')) {
     throw "The modern shell must provide Motion-powered, reduced-motion-safe component transitions."

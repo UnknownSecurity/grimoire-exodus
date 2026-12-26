@@ -2640,9 +2640,9 @@
     "semantic_hash": ""
   },
   "tests/Test-ModernUiProtocol.ps1": {
-    "mtime": 1798251172.6418357,
-    "seen": 1798251621.8324366,
-    "ast_hash": "8c7402dd9180c7261ac4c8e8596f7283",
+    "mtime": 1798313568.1676028,
+    "seen": 1798313587.7454758,
+    "ast_hash": "24b3b9aeab64f2d412033f2eceb3be4a",
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
