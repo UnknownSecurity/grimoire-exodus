@@ -66,10 +66,10 @@ Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default out
 
 Official releases contain four application packages: a Windows portable `.zip`,
 a Windows `.msi`, a native Debian/Ubuntu `.deb`, and a native Arch `.pkg.tar.zst`.
-The established `SHA256SUMS.txt` checksum attachment and
-`Grimoire-Exodus-Build-<version>.json` updater manifest are published alongside
-the packages. Assets display their versioned filenames. Wine packages and
-AppImages are no longer published.
+The established `SHA256SUMS.txt` checksum attachment is published alongside
+the packages. Only prereleases also publish a `Grimoire-Exodus-Build-<version>.json`
+manifest for same-version refresh detection. Assets display their versioned
+filenames. Wine packages and AppImages are no longer published.
 
 The beta [native Linux client](linux-native/README.md) runs the Vue shell and
 Ruffle game client with native Electron and a self-contained .NET 10 backend.

@@ -6,10 +6,13 @@ Different application content offers a refresh through the existing download,
 SHA-256 verification, restart confirmation and updater flow. Matching content
 remains installed. Stable releases retain numeric-version comparison.
 
-The tagged workflow creates `Grimoire-Exodus-Build-<version>.json` after packaging
-Windows. It contains the version, both Windows package digests and hashes for the
-main executable, game bridge, plugin SDK and packaged Shell entry point. The
-manifest is included in the combined checksums and published beside the packages.
+For prereleases only (`PUBLISH_PRERELEASE=true`), the tagged workflow creates
+`Grimoire-Exodus-Build-<version>.json` after packaging Windows. The manifest
+contains the version, both Windows package digests and hashes for the main
+executable, game bridge, plugin SDK and packaged Shell entry point. It is included
+in the combined checksums and published beside the prerelease packages. Stable
+releases publish the four application packages and `SHA256SUMS.txt`, without a
+manifest.
 Only these fixed application files are read locally; account and bot data are
 outside the comparison. Local development builds may differ from published builds.
 

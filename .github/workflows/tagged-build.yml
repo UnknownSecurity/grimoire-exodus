@@ -110,7 +110,9 @@ jobs:
           $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
           if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
           Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
-          .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
+          if ($env:PUBLISH_PRERELEASE -eq 'true') {
+            .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-packages
@@ -143,7 +145,8 @@ jobs:
           set -euo pipefail
           version="${RELEASE_TAG#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
+          if [ "$PUBLISH_PRERELEASE" = true ]; then files+=("Grimoire-Exodus-Build-$version.json"); fi
           for file in "${files[@]}"; do test -s "$file"; done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
@@ -163,7 +166,8 @@ jobs:
             false) release_flags=(--prerelease=false --latest) ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
+          if [ "$PUBLISH_PRERELEASE" = true ]; then files+=("Grimoire-Exodus-Build-$version.json"); fi
           files+=(SHA256SUMS.txt)
           packages=()
           for file in "${files[@]}"; do packages+=("dist/$file"); done
@@ -187,7 +191,9 @@ jobs:
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" --input "$RUNNER_TEMP/asset-label.json" >/dev/null
           done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | .id' <<< "$metadata")
           # Remove retired asset names only after verifying their replacements.
-          obsolete="$(jq -nc --args '$ARGS.positional' "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")"
+          obsolete_files=("Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
+          if [ "$PUBLISH_PRERELEASE" = false ]; then obsolete_files+=("Grimoire-Exodus-Build-$version.json"); fi
+          obsolete="$(jq -nc --args '$ARGS.positional' "${obsolete_files[@]}")"
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
           done < <(jq -r --argjson obsolete "$obsolete" '.assets[] | select(.name as $name | $obsolete | index($name)) | .id' <<< "$metadata")

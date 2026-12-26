@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1798316910.2123492,
-    "seen": 1798317112.9458098,
-    "ast_hash": "9e96d86f46d09125b5e215fd77e45830",
+    "mtime": 1798317518.3079755,
+    "seen": 1798317707.4132485,
+    "ast_hash": "869776ba26407f22c4d98097aa36b472",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798316910.2133496,
-    "seen": 1798317112.9473507,
-    "ast_hash": "8bc20623735b439943a32c1b3be9058a",
+    "mtime": 1798317772.2229393,
+    "seen": 1798317782.0381978,
+    "ast_hash": "20d87d39ef437106cfd6155dba21cfb5",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -2916,9 +2916,9 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.9.0.md": {
-    "mtime": 1798316910.2143486,
-    "seen": 1798317112.9473507,
-    "ast_hash": "6b09198edbc41934a2f58d2f749b5958",
+    "mtime": 1798317772.2238593,
+    "seen": 1798317782.0381978,
+    "ast_hash": "c0950f94bea5dfbf93301b55765678c2",
     "semantic_hash": ""
   },
   "docs/validation/v1.9.0-prerelease.md": {
@@ -3624,9 +3624,9 @@
     "semantic_hash": ""
   },
   "docs/prerelease-refresh.md": {
-    "mtime": 1798316130.5571563,
-    "seen": 1798316225.1454635,
-    "ast_hash": "06be2d224ff645c86d38080a9f1becf3",
+    "mtime": 1798317772.2238593,
+    "seen": 1798317782.0381978,
+    "ast_hash": "db503d27ded7c2e118611d5f9cd0555b",
     "semantic_hash": ""
   },
   "docs/legionnaire-operations.md": {
@@ -3924,9 +3924,9 @@
     "semantic_hash": ""
   },
   "docs/validation/linux-native-preview.md": {
-    "mtime": 1798317100.856649,
-    "seen": 1798317112.9473507,
-    "ast_hash": "7000a05fe57a2bf23508d9412737d2e9",
+    "mtime": 1798317518.310975,
+    "seen": 1798317707.4142773,
+    "ast_hash": "3e578028b6090a3aba7ec620530f5668",
     "semantic_hash": ""
   },
   "linux-native/backend/CommandActions.cs": {
