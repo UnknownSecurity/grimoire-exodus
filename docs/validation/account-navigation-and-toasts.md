@@ -10,7 +10,7 @@ Packet Logger, Packet Spammer and Packet Tamperer are under Tools and retain
 their existing native action identifiers and session requirements.
 
 The Vue Bits SwipeToast source supplied for this change is adapted to scoped CSS
-and the existing Lucide icons and Motion dependencies. Success notifications have
+and the existing Lucide icons and Motion dependencies. Home feedback uses the same component. Success notifications have
 a four-second countdown; hovering, focusing, dragging or hiding the document
 pauses it. Errors do not auto-expire. Swipe, close and Escape dismiss feedback;
 replacing a notification cancels its pending timers and ignores stale animation
@@ -20,7 +20,7 @@ native ActiveX clients cannot cover or intercept the toast.
 Validation completed:
 
 - `npm run build` and `npm test` in `desktop-ui`: passed (27 unit checks).
-- `npm run test:ui` against the production build: passed (69 browser checks).
+- `npm run test:ui` against the production build: passed (70 browser checks).
   Synthetic fixtures cover account/support action separation, shared saved
   characters, persistence, four cards per row, preview paging and clipping,
   packet action dispatch, repository navigation, toast dismissal, countdown
@@ -35,8 +35,10 @@ Validation completed:
   hit the existing packet-spammer timing timeout during parallel validation;
   the final rebuilt Release suite passed unchanged.
 - `git diff --check`: passed.
-- The canonical installer build completed. WiX ICE validation returned 204;
-  the existing CLI fallback linked the same payload with ICE checks suppressed.
+- The initial canonical installer build completed using the existing fallback
+  after WiX ICE validation returned 204. A later local rebuild returned exit 1
+  after that fallback; the tagged Windows workflow builds the final installer
+  independently before publication.
 
 Tests use synthetic accounts and repository-controlled bot data. The running
 client was left untouched. Authenticated gameplay and an actual MSI installation

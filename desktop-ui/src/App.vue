@@ -1026,6 +1026,7 @@ onBeforeUnmount(() => {
       <div ref="toastLayer" class="chrome-toasts">
         <SwipeToast v-if="store.error" :key="`error-${errorNoticeId}`" title="Action failed" :description="store.error" role="alert" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="#e25e6d" @close="store.error = ''"><template #icon><X :size="18" /></template></SwipeToast>
         <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
+        <SwipeToast v-if="route === 'home' && homeNotice" :key="`home-${homeNotice}`" :title="homeNotice" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="homeNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
       </div>
       <TransitionGroup v-if="store.snapshot.multiClientEnabled" class="client-tabs" name="client-tab" tag="section" aria-label="AQW clients">
         <button
@@ -1068,13 +1069,6 @@ onBeforeUnmount(() => {
           <span class="android-promo-action">View Android release <ArrowRight :size="15" /></span>
         </button>
 
-
-        <Transition name="toast">
-          <div v-if="homeNotice" class="home-notice" role="status">
-            <span>{{ homeNotice }}</span>
-            <button type="button" aria-label="Dismiss message" @click="homeNotice = ''"><X :size="14" /></button>
-          </div>
-        </Transition>
 
         <div class="home-dashboard">
           <HomeFeed kind="releases" :current-version="store.snapshot.version" />

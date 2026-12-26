@@ -54,7 +54,7 @@ test.beforeEach(async ({ page }) => {
           result = { shown: true };
         }
         if (message.method === "app.getBootstrap") result = snapshot;
-        if (message.method === "home.getState") result = { success: true, accounts: [], quickBots: [], quickBotsLoading: false };
+        if (message.method === "home.getState") result = { success: true, accounts: [], quickBots: [], quickBotsLoading: false, message: location.search.includes("home-notice") ? "Synthetic Home feedback." : "" };
         if (message.method === "home.content.releases") result = { operationId: "releases" };
         if (message.method === "plugins.project") result = { name: "MyPlugin", source: "public class Preview { }" };
         if (message.method === "plugins.status") result = { state: "Idle", output: [] };
@@ -428,6 +428,15 @@ for (const colorScheme of ["dark", "light"] as const) {
     await toast.getByRole("button", { name: "Close notification", exact: true }).click(); await expect(toast).toHaveCount(0);
   });
 }
+
+test("Home feedback uses the same dismissible SwipeToast", async ({ page }) => {
+  await page.goto("/?home-notice");
+  const toast = page.locator(".swipe-toast");
+  await expect(toast.getByRole("status")).toHaveText("Synthetic Home feedback.");
+  await expect(page.locator(".home-notice")).toHaveCount(0);
+  await toast.getByRole("button", { name: "Close notification", exact: true }).click();
+  await expect(toast).toHaveCount(0);
+});
 
 test("swiping an old notification cannot close its replacement and the new fuse expires", async ({ page }) => {
   await page.goto("/"); await page.evaluate(() => (window as any).activateNativeClient());
