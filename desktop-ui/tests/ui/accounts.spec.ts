@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
     const support = { enabled: false, supportType: "requested", roomId: 12345, master: "Master", canSummon: false, hasCharacters: false,
       slots: Array.from({ length: 4 }, (_, index) => ({ index, accountId: null as string | null, enabled: false, canSummon: false, status: "EMPTY" })) };
     let accounts = Array.from({ length: 7 }, (_, index) => ({ id: `account-${index}`, label: index ? `Character ${index}` : "Master", username: `synthetic-${index}`, characterClass: "Test class", characterLevel: 100, active: index === 0 }));
+    if (new URLSearchParams(location.search).has("long-label")) Object.assign(accounts[1], { label: "A long saved character label that would otherwise wrap over several lines", characterClass: "A long character class name that would otherwise wrap" });
     const saved = localStorage.getItem("test-accounts");
     if (saved) { const data = JSON.parse(saved); accounts = data.accounts; Object.assign(support, data.support); }
     else if (new URLSearchParams(location.search).has("migrated")) { Object.assign(support.slots[0], { accountId: "account-1", enabled: false, status: "DISABLED" }); support.roomId = 54321; support.supportType = "follow"; support.hasCharacters = true; }
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page }) => {
       sessions: [makeSession("master")], accountsRuntime: [{ sessionId: "master", accountId: "account-0", username: "synthetic-0", loggedIn, active: true, support: false, master: true, state: "Ready" }], accountPreviews: {} as Record<string, string>,
       activeBot: { running: false, name: "Untitled Bot", index: 0, commandCount: 0, activeAction: null, runtime: "00:00:00" }, update: {}, location: { available: false }, options: {}, legionnaire: support };
     const host = window as unknown as { requests: { method: string; params: Record<string, unknown> }[]; rejectNext: boolean };
+    snapshot.multiClientEnabled = new URLSearchParams(location.search).has("multi-client");
     (host as any).previewReplies = []; (host as any).delayPreviews = false;
     if (new URLSearchParams(location.search).has("no-master")) { snapshot.accountsRuntime = []; snapshot.sessions = []; }
     Object.assign(snapshot.accountsRuntime[0] ?? {}, { server: "Synthetic server", map: "training", room: "12345" });
@@ -73,9 +75,14 @@ test.beforeEach(async ({ page }) => {
               const slot = support.slots.find(slot => slot.accountId === account.id);
               if (slot) Object.assign(slot, { accountId: null, enabled: false, status: "EMPTY" });
               for (const session of snapshot.accountsRuntime) { session.master = false; session.active = false; }
-              const id = `client-${account.id}`;
-              snapshot.accountsRuntime.push({ sessionId: id, accountId: account.id, username: account.username, loggedIn: true, active: true, support: false, master: true, state: "Ready" });
-              snapshot.sessions.push({ ...makeSession(id), title: account.label, isLoggedIn: true });
+              const existing = snapshot.accountsRuntime.find(session => session.accountId === account.id);
+              const id = existing?.sessionId ?? `client-${account.id}`;
+              if (existing) Object.assign(existing, { active: true, master: true });
+              else {
+                snapshot.accountsRuntime.push({ sessionId: id, accountId: account.id, username: account.username, loggedIn: true, active: true, support: false, master: true, state: "Ready" });
+                snapshot.sessions.push({ ...makeSession(id), title: account.label, isLoggedIn: true });
+              }
+              snapshot.sessions.forEach(session => session.isActive = session.id === id);
               snapshot.activeSessionId = id; snapshot.workspace = null; snapshot.homeVisible = false; support.master = account.label;
             }
             if (message.method === "accounts.remove") accounts = accounts.filter(account => account.id !== params.id);
@@ -118,7 +125,8 @@ test("offline previous master does not prevent choosing any saved account", asyn
   await expect(page.getByRole("button", {name:"Use account",exact:true})).toHaveCount(4);
   await page.locator(".account-card").nth(2).getByRole("button",{name:"Use account",exact:true}).click();
   await openAccounts(page);
-  await expect(page.getByRole("button",{name:"Use account",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Use account",exact:true})).toHaveCount(3);
+  for (const button of await page.getByRole("button", { name: "Use account", exact: true }).all()) await expect(button).toBeDisabled();
   await expect(page.locator(".account-card").nth(2).locator(".account-status")).toHaveText("ONLINE");
 });
 test("preview scrolling coalesces slow native updates and clips without resizing", async ({page}) => {
@@ -145,7 +153,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".account-card")).toHaveCount(4);
     await expect(page.locator(".account-preview")).toHaveCount(4);
-    await expect(page.getByRole("button", { name: "Using account", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Using account", exact: true })).toBeDisabled();
     await expect(page.getByRole("switch")).toHaveCount(0);
     expect(await page.locator(".account-card").evaluateAll(elements => new Set(elements.map(element => Math.round(element.getBoundingClientRect().top))).size)).toBe(1);
     for (const card of await page.locator(".account-card").all()) { const box = await card.boundingBox(); expect(box!.height).toBeGreaterThanOrEqual(300); expect(box!.x + box!.width).toBeLessThanOrEqual(960); expect(box!.y + box!.height).toBeLessThanOrEqual(590); }
@@ -177,7 +185,7 @@ test("Use account is available when there is no master and returns to the game",
   await card.getByRole("button", { name: "Use account", exact: true }).click();
   await expect(page.getByRole("region", { name: "Account", exact: true })).toHaveCount(0);
   await openAccounts(page);
-  await expect(card.getByRole("button", { name: "Using account", exact: true })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Using account", exact: true })).toBeDisabled();
   await expect(page.getByRole("switch")).toHaveCount(0);
 });
 test("add and delete accounts share one page and pause native previews for dialogs", async ({ page }) => {
@@ -222,9 +230,13 @@ test("Support starts off and requires confirmation before enabling multi-client"
   expect(await page.evaluate(() => (window as any).requests.some((request: any) => request.method === "accounts.configure" && request.params.confirmedMultiClient === true))).toBe(true);
   await page.reload(); await openLegionnaire(page); await expect(toggle).toBeChecked();
 });
-test("existing master hides other Use buttons and accounts show scoped locations", async ({ page }) => {
+test("single-client mode shows disabled Use buttons and accounts show scoped locations", async ({ page }) => {
   await page.goto("/"); await openAccounts(page);
-  await expect(page.getByRole("button", { name: "Use account", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use account", exact: true })).toHaveCount(3);
+  for (const button of await page.getByRole("button", { name: "Use account", exact: true }).all()) {
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("title", /Enable multi-client mode/);
+  }
   await expect(page.getByLabel("Location for Master", { exact: true })).toContainText("Synthetic server");
   await expect(page.getByLabel("Location for Master", { exact: true })).toContainText("training · Room 12345");
   await expect(page.getByLabel("Location for Character 1", { exact: true })).toContainText("Offline");
@@ -233,6 +245,42 @@ test("existing master hides other Use buttons and accounts show scoped locations
     expect(outer!.width - preview!.width).toBeLessThanOrEqual(3);
   }
 });
+
+test("multi-client mode opens another saved account in a tab and reuses existing tabs", async ({ page }) => {
+  await page.goto("/?multi-client"); await openAccounts(page);
+  const second = page.locator(".account-card").nth(1);
+  await expect(second.getByRole("button", { name: "Use account", exact: true })).toBeEnabled();
+  await second.getByRole("button", { name: "Use account", exact: true }).click();
+  const tabs = page.locator(".client-tabs");
+  await expect(tabs.getByRole("button", { name: "Master", exact: true })).toBeVisible();
+  await expect(tabs.getByRole("button", { name: "Character 1", exact: true })).toBeVisible();
+  await openAccounts(page);
+  await expect(page.locator(".account-status").nth(0)).toHaveText("ONLINE");
+  await expect(page.locator(".account-status").nth(1)).toHaveText("ONLINE");
+  await page.locator(".account-card").nth(0).getByRole("button", { name: "Use account", exact: true }).click();
+  await expect(tabs.getByRole("button", { name: "Master", exact: true })).toHaveClass(/active/);
+  expect(await page.evaluate(() => (window as any).requests.filter((request: any) => request.method === "accounts.use").length)).toBe(2);
+  await expect(tabs.getByRole("button", { name: "Master", exact: true })).toHaveCount(1);
+  await expect(tabs.getByRole("button", { name: "Character 1", exact: true })).toHaveCount(1);
+});
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test(`preview heights stay aligned with long labels and account actions (${colorScheme})`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme }); await page.setViewportSize({ width: 960, height: 620 });
+    await page.goto("/?long-label"); await openAccounts(page);
+    const previews = await page.locator(".account-preview").evaluateAll(elements => elements.map(element => {
+      const rect = element.getBoundingClientRect(); return { top: rect.top, bottom: rect.bottom, height: rect.height };
+    }));
+    expect(new Set(previews.map(rect => rect.top)).size).toBe(1);
+    expect(new Set(previews.map(rect => rect.bottom)).size).toBe(1);
+    expect(previews[0].height).toBeGreaterThanOrEqual(120);
+    for (const card of await page.locator(".account-card").all()) {
+      const outer = await card.boundingBox(), action = await card.locator(".account-use").boundingBox();
+      expect(action!.y + action!.height).toBeLessThanOrEqual(outer!.y + outer!.height);
+    }
+    await page.screenshot({ path: testInfo.outputPath(`account-preview-height-${colorScheme}.png`) });
+  });
+}
 test("edit preserves an empty password and restart asks before logging out", async ({ page }) => {
   await page.goto("/"); await openAccounts(page);
   await page.getByRole("button", { name: "Edit Character 1", exact: true }).click();

@@ -84,6 +84,24 @@ namespace Grimoire.UI
                 case "plugins.exportSdk":
                     return ExportPluginFile("Grimoire.PluginSdk.dll", File.ReadAllBytes(typeof(Grimoire.PluginSdk.IPlugin).Assembly.Location));
                 case "settings.load": return BuildSettingsState();
+                case "settings.onboarding.load":
+                    return new JObject { ["preferences"] = JObject.FromObject(AppPreferences.LoadForOnboarding()) };
+                case "settings.onboarding.complete": return CompleteOnboarding(parameters);
+                case "settings.onboarding.reset":
+                    AppPreferences.ResetOnboarding();
+                    modernWorkspace = null;
+                    ShowHome();
+                    RequestModernUiStateRefresh();
+                    return Accepted();
+                case "settings.onboarding.restart":
+                    if (AppPreferences.IsOnboardingRequired || AppPreferences.Load().InterfaceMode != UserInterfaceMode.Legacy)
+                        throw new InvalidOperationException("Complete setup with Legacy UI selected before restarting.");
+                    if ((HasRunningBots() || HasLoggedInClients())
+                        && !ConfirmWorkbench("Restart Grimoire?", "Restarting closes active clients and stops running bots. Restart now?"))
+                        return new JObject { ["cancelled"] = true };
+                    // Do not use the full-reset shutdown path: normal cleanup still applies.
+                    BeginInvoke(new Action(Application.Restart));
+                    return Accepted();
                 case "settings.save": return SaveModernSettings(parameters);
                 case "settings.logs":
                     string debugSnapshot = LogForm.Instance.GetDebugLogSnapshot(64000);
@@ -140,6 +158,42 @@ namespace Grimoire.UI
         {
             return !ClientSessions.Sessions.Any(session => session.BotEngine?.IsRunning == true || session.GameState.IsLoggedIn)
                 || ConfirmWorkbench("Close active clients?", "Reset will close the active clients and bots. Continue?");
+        }
+
+        private JObject CompleteOnboarding(JObject parameters)
+        {
+            if (!AppPreferences.IsOnboardingRequired)
+                throw new InvalidOperationException("Use Redo onboarding in Settings to start setup again.");
+            foreach (string field in new[] { "interfaceMode", "gameEngine", "renderingProfile" })
+                if (parameters[field]?.Type != JTokenType.Integer)
+                    throw new ArgumentException("Choose an interface, engine and rendering profile.");
+            foreach (string field in new[] { "enableMultiClient", "usePrereleaseUpdates" })
+                if (parameters[field]?.Type != JTokenType.Boolean)
+                    throw new ArgumentException("Choose whether to enable each experimental option.");
+
+            // Merge only onboarding choices into the latest settings; retain all other preferences.
+            AppPreferenceSnapshot preferences = AppPreferences.Load();
+            preferences.InterfaceMode = (UserInterfaceMode)parameters.Value<int>("interfaceMode");
+            preferences.GameEngine = (GameEngineKind)parameters.Value<int>("gameEngine");
+            preferences.RenderingProfile = (FlashRenderingProfile)parameters.Value<int>("renderingProfile");
+            preferences.EnableMultiClient = parameters.Value<bool>("enableMultiClient");
+            preferences.UsePrereleaseUpdates = parameters.Value<bool>("usePrereleaseUpdates");
+            if (!preferences.EnableMultiClient)
+            {
+                if (OpenClientCount > 1)
+                    throw new InvalidOperationException("Close additional clients before disabling multi-client mode.");
+                preferences.AllowUnlimitedClients = false;
+            }
+            ValidateModernPreferences(preferences);
+            AppPreferences.Save(preferences, completeOnboarding: true);
+            ApplyPreferences();
+            if (startupComplete && primarySession == null)
+            {
+                var failures = new List<string>();
+                InitializeStartupClient(failures);
+            }
+            RequestModernUiStateRefresh();
+            return new JObject { ["saved"] = true, ["restartRequired"] = preferences.InterfaceMode == UserInterfaceMode.Legacy };
         }
 
         private JObject BeginWorkbenchOperation(Func<Task<JToken>> action)

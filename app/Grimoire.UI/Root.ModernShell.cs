@@ -237,6 +237,8 @@ namespace Grimoire.UI
             UpdateClientSurfaceVisibility();
             RestoreWorkspaceZOrder();
             CompleteModernStartupPresentation();
+            if (startupComplete && primarySession == null && !IsDisposed && !Disposing)
+                InitializeStartupClient(new List<string>());
         }
 
         private void CompleteModernStartupPresentation()
@@ -421,6 +423,7 @@ namespace Grimoire.UI
             return new JObject
             {
                 ["version"] = AppVersion,
+                ["onboardingRequired"] = AppPreferences.IsOnboardingRequired,
                 ["nativeTooltips"] = true,
                 ["workspace"] = modernWorkspace,
                 ["legionnaire"] = BuildLegionnaireState(),

@@ -1357,6 +1357,7 @@ namespace Grimoire.UI
             bool hasExplicitFrameRate = options.UseCustomFrameRate;
             bool throttle = !isActive
                 && !botRunning
+                && !IsSupportControlled(session)
                 && preferences.ThrottleInactiveClients;
             bool useActiveClientFrameRate = isActive
                 && !hasExplicitFrameRate

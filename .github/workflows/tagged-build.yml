@@ -68,6 +68,8 @@ jobs:
           .\tests\Test-PluginStudio.ps1 -Configuration Release
           .\tests\Test-HomeContent.ps1 -Configuration Release
           .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release -BotDirectory .\app\Bot
+          .\tests\Test-BotReliability.ps1 -Configuration Release
+          .\tests\Test-MultiClientBotIsolation.ps1 -Configuration Release
           .\tests\Test-KillForRecovery.ps1 -Configuration Release
           .\tests\Test-PingMetric.ps1 -Configuration Release
           .\tests\Test-UpdateService.ps1 -Configuration Release
@@ -89,6 +91,22 @@ jobs:
           .\tests\Test-ClientSessionIsolation.ps1 -Configuration Release
           .\tests\Test-PluginSdk.ps1 -Configuration Release
           .\tests\Test-RuffleRuntimeCatalog.ps1
+      - name: Compile Linux runtime probes
+        shell: pwsh
+        run: |
+          $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
+          $payload = Join-Path $PWD 'app/bin/Release'
+          $probes = Join-Path $PWD '.tools/linux-runtime-probes'
+          New-Item -ItemType Directory -Path $probes -Force | Out-Null
+          & $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll "/reference:$payload/AxInterop.ShockwaveFlashObjects.dll" "/reference:$payload/Interop.ShockwaveFlashObjects.dll" "/win32manifest:$(Join-Path $PWD 'app/Grimoire.manifest')" "/out:$probes/FlashActivationSmoke.exe" (Join-Path $PWD 'tests/FlashActivationSmoke.cs')
+          if ($LASTEXITCODE -ne 0) { throw 'Linux Flash probe compilation failed.' }
+          & $compiler /nologo /target:exe /platform:x86 "/reference:$payload/Grimoire Exodus.exe" "/reference:$payload/Newtonsoft.Json.dll" "/out:$probes/LegacyGbotCompatibilitySmoke.exe" (Join-Path $PWD 'tests/LegacyGbotCompatibilitySmoke.cs')
+          if ($LASTEXITCODE -ne 0) { throw 'Linux GBot probe compilation failed.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Linux-runtime-probes
+          path: .tools/linux-runtime-probes/*.exe
+          if-no-files-found: error
       - name: Package portable payload
         shell: pwsh
         run: |
@@ -106,8 +124,8 @@ jobs:
             dist/Grimoire-Exodus-Build-*.json
           if-no-files-found: error
 
-  appimage:
-    name: Build and test Linux AppImage
+  linux:
+    name: Build and test Linux packages
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -120,14 +138,16 @@ jobs:
       - name: Install packaging and headless-test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install --yes xvfb xauth file desktop-file-utils appstream
-      - name: Build and smoke-test AppImage
+          sudo apt-get install --yes xvfb xauth file desktop-file-utils appstream libarchive-tools zstd shellcheck
+      - name: Build and smoke-test Linux packages
         shell: bash
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           unzip -q "windows-release/Grimoire-Exodus-Portable-$version.zip" -d payload
-          bash linux/build-appimage.sh payload "$version" dist
+          shellcheck linux/*.sh linux/AppRun linux/tests/*.sh
+          bash linux/tests/test-launcher.sh
+          bash linux/build-packages.sh payload "$version" dist all
           package="dist/Grimoire-Exodus-$version-x86_64.AppImage"
           "$package" --exodus-smoke-test
           test_data="$(mktemp -d -t grimoire-exodus-bootstrap.XXXXXX)"
@@ -136,12 +156,87 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Linux-package
-          path: dist/*.AppImage
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.pkg.tar.zst
           if-no-files-found: error
+
+  linux-install:
+    name: Install and test on ${{ matrix.distribution }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distribution: Debian 12
+            image: debian:bookworm
+            format: deb
+          - distribution: Arch Linux
+            image: archlinux:base
+            format: arch
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install desktop test dependencies
+        shell: bash
+        run: |
+          if [ "${{ matrix.format }}" = deb ]; then
+            apt-get update
+            apt-get install -y ca-certificates xvfb xauth
+          else
+            pacman -Syu --noconfirm --needed ca-certificates xorg-server-xvfb xorg-xauth
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: Linux-package
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: Linux-runtime-probes
+          path: probes
+      - name: Install, initialize, and remove the package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.format }}" = deb ]; then
+            apt-get install -y ./packages/*.deb
+          else
+            pacman -U --noconfirm packages/*.pkg.tar.zst
+          fi
+          test_data="$(mktemp -d)"
+          probe_bin="$(mktemp -d)"
+          trap 'rm -rf -- "$test_data" "$probe_bin"' EXIT
+          export XDG_DATA_HOME="$test_data"
+          grimoire-exodus --exodus-smoke-test
+          timeout 30m xvfb-run -a grimoire-exodus --exodus-bootstrap-test
+          # A second launch must reuse the prepared prefix.
+          timeout 2m xvfb-run -a grimoire-exodus --exodus-bootstrap-test
+          # Exercise the actual x86 CLR, app-local ActiveX, and GBot binder.
+          payload=/opt/grimoire-exodus/usr/lib/grimoire-exodus
+          wine_runner=/opt/grimoire-exodus/usr/libexec/wine-runtime/AppRun
+          cp probes/*.exe "$probe_bin/"
+          cp "$payload"/*.dll "$probe_bin/"
+          cp "$payload/Flash.ocx" "$probe_bin/"
+          cp "$payload/Grimoire Exodus.exe" "$probe_bin/Grimoire.exe"
+          export WINEPREFIX="$test_data/grimoire-exodus/wine-prefix" WINEDEBUG=-all
+          timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/FlashActivationSmoke.exe"
+          bot_path="$("$wine_runner" winepath -w "$payload/Bot")"
+          timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/LegacyGbotCompatibilitySmoke.exe" "$bot_path"
+          timeout 2m "$wine_runner" wineserver -w
+          touch "$test_data/preserve-on-uninstall"
+          if [ "${{ matrix.format }}" = deb ]; then
+            dpkg --remove grimoire-exodus
+          else
+            pacman -R --noconfirm grimoire-exodus
+          fi
+          test -f "$test_data/preserve-on-uninstall"
+          test -d "$test_data/grimoire-exodus/wine-prefix"
 
   release:
     name: Publish complete release
-    needs: [build, appimage]
+    needs: [build, linux, linux-install]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -158,7 +253,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
@@ -177,8 +272,8 @@ jobs:
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" "${release_flags[@]}" --verify-tag --repo "$GITHUB_REPOSITORY"
           fi

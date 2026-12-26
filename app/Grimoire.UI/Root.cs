@@ -1191,7 +1191,7 @@ namespace Grimoire.UI
             startupComplete = false;
             List<string> failures = new List<string>();
             AppPreferenceSnapshot startupPreferences = AppPreferences.Load();
-            if (startupPreferences.SkipHomePage)
+            if (startupPreferences.SkipHomePage && !AppPreferences.IsOnboardingRequired)
             {
                 homeBrowser.Visible = false;
             }
@@ -1223,7 +1223,7 @@ namespace Grimoire.UI
             }, failures);
             RunStartupStage("Home", delegate
             {
-                if (startupPreferences.SkipHomePage)
+                if (startupPreferences.SkipHomePage && !AppPreferences.IsOnboardingRequired)
                 {
                     homeBrowser.Visible = false;
                     RequestGameOpen(null);
@@ -1233,22 +1233,10 @@ namespace Grimoire.UI
                     ShowHome();
                 }
             }, failures);
-            RunStartupStage("Flash", InitializeGame, failures);
-            ClientSession proxySession = clientSessions.ActiveSession;
-            bool proxyReady = RunStartupStage("Proxy handlers", delegate
-            {
-                if (proxySession == null)
-                    throw new InvalidOperationException("The packet proxy cannot start without an initialized client session.");
-
-                InitializeClientProxy(proxySession);
-            }, failures);
-            if (proxyReady)
-            {
-                RunStartupStage("Proxy client", delegate
-                {
-                    StartClientProxy(proxySession);
-                }, failures);
-            }
+            // The first client must use the choices made in onboarding. Recovery
+            // through --legacy-ui or a failed WebView still retains normal startup.
+            if (!AppPreferences.IsOnboardingRequired || !IsModernShellActive)
+                InitializeStartupClient(failures);
 
             startupComplete = true;
             ProcessPendingAdditionalLaunchRequest();
@@ -1269,6 +1257,27 @@ namespace Grimoire.UI
                         MessageBoxIcon.Warning);
                 }));
             }
+        }
+
+        private void InitializeStartupClient(ICollection<string> failures)
+        {
+            RunStartupStage("Flash", InitializeGame, failures);
+            ClientSession proxySession = clientSessions.ActiveSession;
+            bool proxyReady = RunStartupStage("Proxy handlers", delegate
+            {
+                if (proxySession == null)
+                    throw new InvalidOperationException("The packet proxy cannot start without an initialized client session.");
+
+                InitializeClientProxy(proxySession);
+            }, failures);
+            if (proxyReady)
+            {
+                RunStartupStage("Proxy client", delegate
+                {
+                    StartClientProxy(proxySession);
+                }, failures);
+            }
+
         }
 
         private static bool RunStartupStage(string stage, Action action, ICollection<string> failures)

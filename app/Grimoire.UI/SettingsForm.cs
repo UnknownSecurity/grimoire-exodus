@@ -349,12 +349,13 @@ namespace Grimoire.UI
                 ColumnCount = 2,
                 Dock = DockStyle.Fill,
                 Padding = new Padding(18),
-                RowCount = 6
+                RowCount = 7
             };
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70F));
             content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30F));
             content.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
             content.RowStyles.Add(new RowStyle(SizeType.Absolute, 76F));
+            content.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
             content.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
             content.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
             content.RowStyles.Add(new RowStyle(SizeType.Absolute, 92F));
@@ -399,6 +400,15 @@ namespace Grimoire.UI
                 "Checks the selected stable or experimental GitHub release channel and shows the update icon when a newer version is available.",
                 "Check now",
                 CheckForUpdate_Click);
+
+            AddAdvancedAction(content, 5, "Redo onboarding",
+                "Opens setup in the Modern UI on your next launch. Saved settings are kept until you finish setup.",
+                "Reset onboarding", delegate
+                {
+                    AppPreferences.ResetOnboarding();
+                    DarkMessageBox.Show(this, "Onboarding will open in the Modern UI the next time you launch Grimoire.",
+                        "Onboarding reset", MessageBoxIcon.Information);
+                });
 
             page.Controls.Add(CreateThemedScrollHost(content));
             return page;

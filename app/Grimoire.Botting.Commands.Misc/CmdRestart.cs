@@ -4,10 +4,10 @@ namespace Grimoire.Botting.Commands.Misc
 {
     public class CmdRestart : IBotCommand
     {
-        public async Task Execute(IBotEngine instance)
+        public Task Execute(IBotEngine instance)
         {
-            instance.Index = 0;
-            return;
+            instance.Index = -1;
+            return Task.CompletedTask;
         }
 
         public override string ToString()

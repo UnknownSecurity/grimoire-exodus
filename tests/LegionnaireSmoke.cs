@@ -358,6 +358,68 @@ internal static class LegionnaireSmoke
         }
     }
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static void TestPauseResumeAndLoadingPolicy()
+    {
+        var root = (Root)FormatterServices.GetUninitializedObject(typeof(Root));
+        Type slotType = typeof(Root).GetNestedType("LegionnaireSlot", BindingFlags.NonPublic);
+        Type workspaceType = typeof(Root).GetNestedType("ClientWorkspaceState", BindingFlags.NonPublic);
+        Array slots = Array.CreateInstance(slotType, 4); Set(root, "legionnaireSlots", slots);
+        var field = typeof(Root).GetField("clientWorkspaces", Hidden);
+        var workspaces = (System.Collections.IDictionary)Activator.CreateInstance(field.FieldType);
+        field.SetValue(root, workspaces);
+        Set(root, "desktopPreferences", new Grimoire.Utils.AppPreferenceSnapshot
+        { ThrottleInactiveClients = true, InactiveClientFramesPerSecond = 1 });
+        using (var manager = new ClientSessionManager(5))
+        {
+            var master = new ClientSession("Synthetic master", new FakeBridge());
+            var bridge = new RenderingBridge();
+            var supporter = new ClientSession("Synthetic pending supporter", bridge);
+            manager.Add(master); manager.Add(supporter); Set(root, "clientSessions", manager);
+            Set(root, "legionnaireMaster", master); Set(root, "legionnaireEnabled", true);
+            object slot = Activator.CreateInstance(slotType, true); Set(slot, "Session", supporter); slots.SetValue(slot, 0);
+            object workspace = Activator.CreateInstance(workspaceType, true);
+            workspaceType.GetField("Session").SetValue(workspace, supporter);
+            workspaceType.GetField("OpenRequested").SetValue(workspace, true); workspaces.Add(supporter, workspace);
+            var toggle = typeof(Root).GetMethod("SetSupportEnabled", Hidden);
+            toggle.Invoke(root, new object[] { slot, false });
+            Check(!(bool)workspaceType.GetField("OpenRequested").GetValue(workspace), "Paused bootstrap could submit credentials after gameReady.");
+            toggle.Invoke(root, new object[] { slot, true });
+            Check(supporter.IsDisposed && slotType.GetField("Session", Hidden).GetValue(slot) == null,
+                "Resuming a cancelled login did not schedule a fresh support login.");
+            Check((int)slotType.GetField("RecoveryAttempts", Hidden).GetValue(slot) == 0,
+                "Manual pause/resume exhausted the automatic failure budget.");
+
+            var ready = new ClientSession("Synthetic login screen", bridge = new RenderingBridge()); manager.Add(ready);
+            ready.MarkInitializing(); bridge.LoadMovie(null); Set(slot, "Session", ready);
+            typeof(Root).GetMethod("ApplyClientFrameRatePolicy", Hidden).Invoke(root, new object[] { ready });
+            Check(bridge.Rate > 1, "Support login inherited the inactive client's 1 FPS cap.");
+            ready.GameState.IsLoggedIn = true;
+            toggle.Invoke(root, new object[] { slot, false });
+            Set(slot, "LoadingSince", DateTime.UtcNow.AddMinutes(-5));
+            Set(slot, "NextConnect", DateTime.UtcNow.AddMinutes(5));
+            toggle.Invoke(root, new object[] { slot, true });
+            Check(!ready.IsDisposed && (DateTime)slotType.GetField("LoadingSince", Hidden).GetValue(slot) == DateTime.MinValue
+                && (DateTime)slotType.GetField("NextConnect", Hidden).GetValue(slot) == DateTime.MinValue,
+                "Resume reused a stale loader timeout or login cooldown.");
+
+            var bot = new SyntheticBot { IsRunning = true };
+            var botBridge = new FakeBridge { MapReady = false };
+            var botSession = new ClientSession("Synthetic bot owner", botBridge, bot); manager.Add(botSession); botBridge.LoadMovie(null);
+            botSession.GameState.IsLoggedIn = true; Set(slot, "Session", botSession);
+            Set(slot, "LoadingSince", DateTime.UtcNow.AddMinutes(-5)); botBridge.Calls.Clear();
+            typeof(Root).GetMethod("TickLegionnaireSlot", Hidden).Invoke(root, new object[] { slot, null, null, null, null });
+            Check(!botSession.IsDisposed && (string)slotType.GetField("Status", Hidden).GetValue(slot) == "BOT RUNNING"
+                && botBridge.Calls.Count == 0, "Support loading checks interfered with a running bot.");
+            typeof(Root).GetMethod("PauseSupportActions", Hidden).Invoke(root, new object[] { slot });
+            Check(botBridge.Calls.Count == 0, "Pausing Support cancelled actions owned by a running bot.");
+            object paused = Activator.CreateInstance(slotType, true);
+            Set(paused, "Session", ready); Set(paused, "Enabled", false); slots.SetValue(paused, 1);
+            bridge.ConnectionReads = botBridge.ConnectionReads = 0;
+            typeof(Root).GetMethod("TickLegionnaire", Hidden).Invoke(root, null);
+            Check(bridge.ConnectionReads == 0 && botBridge.ConnectionReads == 0,
+                "An enabled slot kept polling paused supporters or clients owned by a bot.");
+        }
+    }
     private static void TestSupportRenderingRestoration()
     {
         var root = (Root)FormatterServices.GetUninitializedObject(typeof(Root));
@@ -461,15 +523,37 @@ internal static class LegionnaireSmoke
             bridge.LoadMovie(null); onlineBridge.LoadMovie(null);
             pending.AssignAccount("pending-reference", "synthetic-pending");
             online.AssignAccount("online-reference", "synthetic-online"); online.GameState.IsLoggedIn = true;
-            typeof(Root).GetMethod("ClearPendingAccountsLogins", Hidden).Invoke(root, null);
+            var clear = typeof(Root).GetMethod("ClearPendingAccountsLogins", Hidden);
+            clear.Invoke(root, new object[] { online });
+            Check(pending.IsAssignedToAccount("pending-reference", "synthetic-pending") && !bridge.Calls.Contains("Logout:"), "Opening another client cleared an unrelated pending login.");
+            clear.Invoke(root, new object[] { null });
             Check(!pending.IsAssignedToAccount("pending-reference", "synthetic-pending") && bridge.Calls.Contains("Logout:"), "An unfinished login was not cleared for the new master choice.");
             Check(online.IsAssignedToAccount("online-reference", "synthetic-online") && !onlineBridge.Calls.Contains("Logout:"), "Clearing pending logins disturbed an online character.");
+        }
+    }
+    private static void TestSingleClientAccountUseGuard()
+    {
+        var root = (Root)FormatterServices.GetUninitializedObject(typeof(Root));
+        Type slots = typeof(Root).GetNestedType("LegionnaireSlot", BindingFlags.NonPublic);
+        Set(root, "legionnaireSlots", Array.CreateInstance(slots, 4));
+        Set(root, "desktopPreferences", new Grimoire.Utils.AppPreferenceSnapshot { EnableMultiClient = false });
+        using (var manager = new ClientSessionManager(1))
+        {
+            var bridge = new FakeBridge { ConnectionValue = "True" };
+            var current = new ClientSession("Synthetic current client", bridge);
+            manager.Add(current); Set(root, "clientSessions", manager); bridge.LoadMovie(null);
+            current.AssignAccount("current-reference", "synthetic-current"); current.GameState.IsLoggedIn = true;
+            bool blocked = false;
+            try { typeof(Root).GetMethod("UseSavedAccount", Hidden).Invoke(root, new object[] { new AccountSummary { Id = "other-reference", Username = "synthetic-other" } }); }
+            catch (TargetInvocationException exception) { blocked = exception.InnerException.GetType().Name == "ModernUiActionException"
+                && (string)exception.InnerException.GetType().GetProperty("Code").GetValue(exception.InnerException, null) == "ACCOUNTS_MASTER_IN_USE"; }
+            Check(blocked && manager.Sessions.Count == 1 && !bridge.Calls.Contains("Logout:"), "Single-client mode changed an online account or allowed another client.");
         }
     }
     [STAThread]
     private static int Main(string[] args)
     {
-        try { TestTravelRecoveryAndIndividualSummon(); TestSupportRenderingRestoration(); TestStablePreviewOrder(); TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); Run(); Console.WriteLine("PASS: support rendering restoration, stable previews, settings, account roles, travel, exact support targets and session isolation."); return 0; }
+        try { TestPauseResumeAndLoadingPolicy(); TestTravelRecoveryAndIndividualSummon(); TestSupportRenderingRestoration(); TestStablePreviewOrder(); TestPersistence(args[0]); TestPreviewInputs(); TestAssignBeforeMasterLogin(); TestUnifiedAccountsRoles(); TestMissedLoginNotification(); TestSummonAfterMissedLogin(); TestAccountLocationAndRestart(); TestPendingLoginReplacement(); TestSingleClientAccountUseGuard(); Run(); Console.WriteLine("PASS: support pause/resume, loading policy, rendering restoration, stable previews, settings, account roles, travel, exact support targets and session isolation."); return 0; }
         catch (Exception exception) { Console.Error.WriteLine(exception); return 1; }
     }
     private static void Check(bool value, string message) { if (!value) throw new Exception(message); }
@@ -520,6 +604,10 @@ internal static class LegionnaireSmoke
             supportBridge.TargetAvailable = false; supportBridge.Calls.Clear(); step();
             Check(supportBridge.Calls.Contains("CancelTarget:") && !supportBridge.Calls.Any(call => call.StartsWith("UseSupportSkills:")), "Missing master target left support attacking another monster.");
             supportBridge.TargetAvailable = true; step(); supportBridge.Calls.Clear();
+            Set(slot, "NextMove", DateTime.UtcNow.AddSeconds(10));
+            tick.Invoke(root, new object[] { slot, "training-54321", "Arena", "Spawn", "18" });
+            Check(supportBridge.Calls.Contains("Join:training-54321,Arena,Spawn"), "A new destination retained the previous room's travel cooldown.");
+            supportBridge.Calls.Clear();
             tick.Invoke(root, new object[] { slot, "training-12345", "Arena", "Spawn", null });
             Check(supportBridge.Calls.Contains("CancelTarget:") && !supportBridge.Calls.Any(call => call.StartsWith("AttackSupportTarget:")), "Support kept attacking after the master stopped.");
             Check(!supporter.GameState.ShouldUseSkill, "Support changed the GBot skill configuration.");
@@ -545,10 +633,28 @@ internal static class LegionnaireSmoke
             Check(ClientSessionContext.Current == null, "Session context escaped a support tick.");
         }
     }
+    private sealed class SyntheticBot : Grimoire.Botting.IBotEngine
+    {
+        public bool IsRunning { get; set; }
+        public int Index { get; set; }
+        public int CurrentConfiguration { get; set; }
+        public Grimoire.Botting.Configuration Configuration { get; set; }
+        public event Action<bool> IsRunningChanged;
+        public event Action<int> IndexChanged;
+        public event Action<Grimoire.Botting.Configuration> ConfigurationChanged;
+        public bool IsVar(string value) { return false; }
+        public string GetVar(string value) { return null; }
+        public string Value(string value) { return value; }
+        public void Start(Grimoire.Botting.Configuration configuration) { }
+        public void Resume(Grimoire.Botting.Configuration configuration) { }
+        public void Stop() { IsRunning = false; }
+        public void Pause() { }
+    }
     private class FakeBridge : IFlashBridge
     {
         internal readonly List<string> Calls = new List<string>();
         internal string Cell = "Enter"; internal int State = 1; internal string ConnectionValue;
+        internal int ConnectionReads;
         internal bool LoginReady;
         internal bool TargetAvailable = true, MapReady = true;
         internal string RoomId = "synthetic-room";
@@ -561,6 +667,7 @@ internal static class LegionnaireSmoke
         public virtual void LoadMovie(byte[] bytes) { if (SwfLoadProgress != null) SwfLoadProgress(100); }
         public virtual T Call<T>(string name, params object[] args)
         {
+            if (name == "IsLoggedIn") ConnectionReads++;
             if (name == "UseSupportSkills") { Calls.Add(name + ":" + Convert.ToString(args[0])); return (T)(object)2; }
             if (name == "RoomId") return (T)(object)RoomId;
             if (name == "MapLoadComplete") return (T)(object)MapReady;

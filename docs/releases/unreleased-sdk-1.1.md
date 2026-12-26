@@ -1,15 +1,17 @@
-# SDK 1.1 (unreleased source changes)
+# Grimoire Exodus SDK 1.1 — Unreleased
 
-- Added optional cached game-state and plugin text-storage services while keeping
-  the existing SDK interfaces and assembly identity unchanged.
-- Added cancellation-aware bot observation and finite waits for bot/game conditions.
-- Bot snapshots include readiness and observation time. Plugin delays and simulated
-  operations now honor host lifetime cancellation.
-- Plugin Studio includes a Bot Run Monitor example, self-test, SDK 1.1 completion
-  suggestions and API documentation. The monitor reports suspected stalls and
-  saves count summaries without changing the bot state.
-- Legacy command types, GBot serialization, command ordering, bot lifecycle and
-  native DLL plugin contracts are unchanged. No release or application version
-  change is made by this SDK update.
+This SDK update makes bot activity easier to observe and adds tools for monitoring progress without changing the running bot.
 
-See [plugin development](../plugin-development.md) for API contracts and use.
+## Highlights
+
+- **Game snapshots:** Read recent game-state observations with readiness and timing information.
+- **Progress observation:** Watch bot activity and wait for game conditions with cancellation and time limits.
+- **Plugin storage:** Save plugin-owned text data for use across sessions.
+- **Bot Run Monitor:** Try an example that flags suspected stalls and saves activity summaries without changing bot state.
+- **Plugin Studio guidance:** Explore SDK 1.1 suggestions, examples, documentation, and a self-test.
+
+## Before updating
+
+These changes are unreleased and do not represent a new application release.
+
+[Plugin documentation](../plugin-development.md)

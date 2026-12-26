@@ -72,6 +72,7 @@ namespace Grimoire.Utils
     public static class AppPreferences
     {
         private const string InterfaceModeKey = "settings.interfaceMode";
+        private const string OnboardingCompletedKey = "onboarding.completed";
         private const string SkipHomePageKey = "settings.skipHomePage";
         private const string HideDeviceStatsKey = "settings.hideDeviceStats";
         private const string ConfirmOnCloseKey = "settings.confirmOnClose";
@@ -113,7 +114,30 @@ namespace Grimoire.Utils
             };
         }
 
+        public static bool IsOnboardingRequired => !GetBoolean(OnboardingCompletedKey, false);
+
+        public static AppPreferenceSnapshot LoadForOnboarding()
+        {
+            AppPreferenceSnapshot preferences = Load();
+            if (Config.Instance.Get(InterfaceModeKey) == null)
+                preferences.InterfaceMode = UserInterfaceMode.Modern;
+            return preferences;
+        }
+
+        public static void ResetOnboarding()
+        {
+            string previous = Config.Instance.Get(OnboardingCompletedKey);
+            Config.Instance.Set(OnboardingCompletedKey, bool.FalseString);
+            try { Config.Instance.Save(); }
+            catch { Config.Instance.Set(OnboardingCompletedKey, previous); throw; }
+        }
+
         public static void Save(AppPreferenceSnapshot preferences)
+        {
+            Save(preferences, false);
+        }
+
+        public static void Save(AppPreferenceSnapshot preferences, bool completeOnboarding)
         {
             if (preferences == null)
                 throw new ArgumentNullException(nameof(preferences));
@@ -142,7 +166,16 @@ namespace Grimoire.Utils
             Config.Instance.Set(
                 InactiveClientFramesPerSecondKey,
                 Clamp(preferences.InactiveClientFramesPerSecond, 1, 60).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            Config.Instance.Save();
+            string previousOnboarding = Config.Instance.Get(OnboardingCompletedKey);
+            if (completeOnboarding)
+                Config.Instance.Set(OnboardingCompletedKey, bool.TrueString);
+            try { Config.Instance.Save(); }
+            catch
+            {
+                if (completeOnboarding)
+                    Config.Instance.Set(OnboardingCompletedKey, previousOnboarding);
+                throw;
+            }
         }
 
         private static bool GetBoolean(string key, bool defaultValue)

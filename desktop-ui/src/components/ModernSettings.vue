@@ -4,6 +4,7 @@ import { bridge } from "../bridge";
 import SettingsSwitch from "./SettingsSwitch.vue";
 import StatusMark, { type StatusMarkStatus } from "./vue-bits/StatusMark.vue";
 const props = defineProps<{ tab: string }>();
+const emit = defineEmits<{ onboarding: [] }>();
 interface Preferences {
   InterfaceMode: number; SkipHomePage: boolean; HideDeviceStats: boolean; ConfirmOnClose: boolean; MinimizeToTray: boolean;
   EnableMultiClient: boolean; AllowUnlimitedClients: boolean; UsePrereleaseUpdates: boolean; GameEngine: number;
@@ -49,6 +50,10 @@ async function save() {
   if (result.cancelled) actionState.value = "cancelled";
   if (result.saved) dirty.value = false;
 }
+async function redoOnboarding() {
+  await bridge.request("settings.onboarding.reset");
+  emit("onboarding");
+}
 function capture(event: KeyboardEvent, binding: Binding) {
   if (event.key === "Tab") return;
   event.preventDefault(); event.stopPropagation();
@@ -91,6 +96,7 @@ onMounted(() => void perform(async () => { await load(); if (props.tab === "logs
       <fieldset :disabled="busy">
         <template v-if="tab === 'general'">
           <label class="setting-row"><span><strong>Application interface</strong><small>Applies after restart. Running clients are not restarted automatically.</small></span><select v-model.number="preferences.InterfaceMode"><option :value="0">Legacy UI</option><option :value="1">Modern UI</option></select></label>
+          <div class="setting-row"><span><strong>First-open setup</strong><small>{{ dirty ? 'Save or reload your pending settings before redoing setup.' : 'Review interface, experimental options, engine and rendering preferences again.' }}</small></span><button type="button" :disabled="dirty" @click="perform(redoOnboarding)">Redo onboarding</button></div>
           <label class="setting-row"><span><strong>Open AQW login on startup</strong><small>Skip Home on the next launch.</small></span><SettingsSwitch v-model="preferences.SkipHomePage" label="Open AQW login on startup" @change="dirty = true" /></label>
           <label class="setting-row"><span><strong>Hide device stats</strong><small>Hide CPU, uptime, and network status.</small></span><SettingsSwitch v-model="preferences.HideDeviceStats" label="Hide device stats" @change="dirty = true" /></label>
           <label class="setting-row"><span><strong>Confirm before closing</strong><small>Keep confirmation for active game and bot sessions.</small></span><SettingsSwitch v-model="preferences.ConfirmOnClose" label="Confirm before closing" @change="dirty = true" /></label>

@@ -33,6 +33,8 @@ internal static class AppPreferencesSmoke
             };
 
             AppPreferenceSnapshot defaults = AppPreferences.Load();
+            AssertEqual(true, AppPreferences.IsOnboardingRequired, "First open must require onboarding.");
+            AssertEqual(UserInterfaceMode.Modern, AppPreferences.LoadForOnboarding().InterfaceMode, "New setups must recommend Modern UI.");
             AssertEqual(UserInterfaceMode.Legacy, defaults.InterfaceMode, "The legacy interface must remain the compatibility default.");
             AssertEqual(FlashRenderingProfile.Automatic, defaults.RenderingProfile, "Rendering must remain Automatic by default.");
             AssertEqual(FlashRenderQuality.Automatic, defaults.RenderQuality, "Render quality must remain Automatic by default.");
@@ -66,6 +68,20 @@ internal static class AppPreferencesSmoke
                 GameEngine = GameEngineKind.Ruffle
             });
             AppPreferenceSnapshot saved = AppPreferences.Load();
+            AssertEqual(true, AppPreferences.IsOnboardingRequired, "Saving ordinary settings must not complete onboarding.");
+            AppPreferences.Save(saved, completeOnboarding: true);
+            Config.Instance = Config.Load(Config.Instance.file);
+            AssertEqual(false, AppPreferences.IsOnboardingRequired, "Completed onboarding must survive a config reload.");
+            AppPreferences.ResetOnboarding();
+            Config.Instance = Config.Load(Config.Instance.file);
+            AssertEqual(true, AppPreferences.IsOnboardingRequired, "Reset onboarding must survive a config reload.");
+            AssertEqual(saved.GameEngine, AppPreferences.Load().GameEngine, "Reset onboarding must preserve the selected engine.");
+            AssertEqual(saved.RenderingProfile, AppPreferences.Load().RenderingProfile, "Reset onboarding must preserve rendering preferences.");
+            saved.InterfaceMode = UserInterfaceMode.Legacy;
+            AppPreferences.Save(saved, completeOnboarding: true);
+            AssertEqual(UserInterfaceMode.Legacy, AppPreferences.LoadForOnboarding().InterfaceMode, "Redo must retain a saved Legacy selection.");
+            saved.InterfaceMode = UserInterfaceMode.Modern;
+            AppPreferences.Save(saved);
             AssertEqual(UserInterfaceMode.Modern, saved.InterfaceMode, "The selected interface was not persisted.");
             AssertEqual(FlashRenderingProfile.Gpu, saved.RenderingProfile, "The rendering profile was not persisted.");
             AssertEqual(FlashRenderQuality.Low, saved.RenderQuality, "The render quality was not persisted.");

@@ -111,15 +111,16 @@ namespace Grimoire.UI
             ClientSession session = FindAccountSession(account);
             if (IsSupportControlled(session))
                 throw new ModernUiActionException("ACCOUNTS_SUPPORT_CONTROLLED", "Turn off Support for this account before using it.");
-            if (HasOtherAccountsMaster(account))
-                throw new ModernUiActionException("ACCOUNTS_MASTER_IN_USE", "Close or log out the account already in use before using another account.");
+            if (!IsMultiClientEnabled && HasOtherAccountsMaster(account))
+                throw new ModernUiActionException("ACCOUNTS_MASTER_IN_USE", "Enable multi-client mode or log out the account already in use before using another account.");
             if (session?.BotEngine?.IsRunning == true && !session.GameState.IsLoggedIn)
                 throw new ModernUiActionException("ACCOUNTS_BOT_RUNNING", "Stop this account's bot before changing its login.");
             if (session == null || !session.GameState.IsLoggedIn)
             {
                 // An unfinished login may be superseded by the user's new choice.
                 session = session ?? clientSessions.Sessions.FirstOrDefault(candidate => !candidate.IsDisposed && !IsLegionnaire(candidate)
-                    && !candidate.GameState.IsLoggedIn && candidate.BotEngine?.IsRunning != true);
+                    && !candidate.GameState.IsLoggedIn && candidate.BotEngine?.IsRunning != true
+                    && (!IsMultiClientEnabled || candidate.AssignedAccountId == null));
                 var credentials = AccountVault.GetCredentials(account.Id);
                 bool created = false;
                 int limit = clientSessions.MaximumSessions;
@@ -127,14 +128,12 @@ namespace Grimoire.UI
                 {
                     if (session == null)
                     {
-                        int allowed = Math.Max(limit, DefaultMaximumDesktopClients);
-                        if (clientSessions.Sessions.Count >= allowed)
+                        if (clientSessions.Sessions.Count >= limit)
                             throw new ModernUiActionException("ACCOUNTS_CLIENT_LIMIT", "Close an unused client before opening another account.");
-                        clientSessions.SetMaximumSessions(allowed);
                         session = CreateClientSession(GetNextClientDisplayName(), false); created = true;
                         InitializeClientProxy(session); StartClientProxy(session);
                     }
-                    ClearPendingAccountsLogins();
+                    ClearPendingAccountsLogins(IsMultiClientEnabled ? session : null);
                     session.AssignAccount(credentials.Id, credentials.Username);
                     RequestGameOpen(session, credentials, true);
                 }
@@ -143,7 +142,6 @@ namespace Grimoire.UI
                     if (created && session != null && clientSessions.Sessions.Contains(session)) clientSessions.Remove(session);
                     throw;
                 }
-                finally { clientSessions.SetMaximumSessions(limit); }
             }
             var promoted = ReleaseSupportForUse(account.Id);
             if (promoted != null && !promoted.IsDisposed && promoted.GameState.IsLoggedIn && promoted.BotEngine?.IsRunning != true)
@@ -159,10 +157,11 @@ namespace Grimoire.UI
             !session.IsDisposed && !IsLegionnaire(session) && (session.GameState.IsLoggedIn || session.BotEngine?.IsRunning == true)
             && !session.IsAssignedToAccount(account.Id, account.Username));
 
-        private void ClearPendingAccountsLogins()
+        private void ClearPendingAccountsLogins(ClientSession target)
         {
             foreach (var pending in clientSessions.Sessions.Where(candidate => !candidate.IsDisposed && !IsLegionnaire(candidate)
-                && !candidate.GameState.IsLoggedIn && candidate.BotEngine?.IsRunning != true))
+                && !candidate.GameState.IsLoggedIn && candidate.BotEngine?.IsRunning != true
+                && (target == null || ReferenceEquals(candidate, target))))
             {
                 StopCredentialFill(pending);
                 if (pending.AssignedAccountId != null && pending.IsReady)

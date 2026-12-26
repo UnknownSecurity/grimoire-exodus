@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("build", "dev", "runtime", "installer", "appimage", "version", "plugin", "help", "man")]
+    [ValidateSet("build", "dev", "runtime", "installer", "appimage", "linux", "version", "plugin", "help", "man")]
     [string]$Command = "help",
     [ValidateSet("Debug", "Release", "All")]
     [string]$Configuration = "Debug",
@@ -75,6 +75,7 @@ function Show-ExodusHelp {
     Write-Host "  runtime  Acquire and verify the private app-local Flash runtime."
     Write-Host "  installer Build the Release configuration and native Windows MSI."
     Write-Host "  appimage Build the Release configuration and Linux x86_64 AppImage."
+    Write-Host "  linux    Build Linux AppImage, Debian, and Arch packages in WSL."
     Write-Host "  version  Increment the four-part application version."
     Write-Host "  plugin   Create an empty plugin development workspace."
     Write-Host "  help     Show this quick reference."
@@ -88,6 +89,7 @@ function Show-ExodusHelp {
     Write-Host "  .\exodus.ps1 runtime"
     Write-Host "  .\exodus.ps1 installer"
     Write-Host "  .\exodus.ps1 appimage"
+    Write-Host "  .\exodus.ps1 linux"
     Write-Host "  .\exodus.ps1 version -Part patch"
     Write-Host "  .\exodus.ps1 plugin -Name MyPlugin"
 }
@@ -117,6 +119,11 @@ function Show-ExodusManual {
     Write-Host "      Builds Release, then uses WSL to package the Windows payload with"
     Write-Host "      a pinned self-contained Wine runtime. Linux uses the compatible"
     Write-Host "      legacy shell because Microsoft WebView2 is Windows-only."
+    Write-Host ""
+    Write-Host "  linux"
+    Write-Host "      Builds the same isolated Release payload and Wine runtime as appimage,"
+    Write-Host "      then emits AppImage, Debian (.deb), and Arch (.pkg.tar.zst) packages."
+    Write-Host "      Install Linux packaging dependencies in WSL as described in linux/README.md."
     Write-Host ""
     Write-Host "  -Part major|minor|patch|revision"
     Write-Host "      Choose the version component to increment. Components to its right"
@@ -770,14 +777,15 @@ function Update-ExodusVersion([string]$VersionPart) {
     Write-Host "Version updated to $newVersion ($today)." -ForegroundColor Green
 }
 
-function New-ExodusAppImage([string]$RequestedOutputDirectory) {
+function New-ExodusAppImage([string]$RequestedOutputDirectory, [string]$PackageFormat = "appimage") {
     $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue
     if (-not $wsl) {
-        throw "WSL is required to build the Linux AppImage on Windows."
+        throw "WSL is required to build Linux packages on Windows."
     }
 
-    Invoke-ExodusBuild "Release" "minimal" $null | Out-Null
-    $payloadDirectory = Get-DefaultBuildOutputDirectory "Release"
+    # Keep Linux packaging separate from active Windows builds and clients.
+    $payloadDirectory = Join-Path $script:RootDirectory ".tools\linux-package-payload"
+    Invoke-ExodusBuild "Release" "minimal" $payloadDirectory | Out-Null
     $destination = if ([string]::IsNullOrWhiteSpace($RequestedOutputDirectory)) {
         Join-Path $script:RootDirectory "dist"
     }
@@ -789,19 +797,19 @@ function New-ExodusAppImage([string]$RequestedOutputDirectory) {
     }
     New-Item -ItemType Directory -Path $destination -Force | Out-Null
 
-    $linuxScript = (& $wsl.Source wslpath -a (Join-Path $script:RootDirectory "linux\build-appimage.sh")).Trim()
-    $linuxPayload = (& $wsl.Source wslpath -a $payloadDirectory).Trim()
-    $linuxDestination = (& $wsl.Source wslpath -a $destination).Trim()
+    $linuxScript = ([string](& $wsl.Source --exec wslpath -a (Join-Path $script:RootDirectory "linux\build-packages.sh"))).Trim()
+    $linuxPayload = ([string](& $wsl.Source --exec wslpath -a $payloadDirectory)).Trim()
+    $linuxDestination = ([string](& $wsl.Source --exec wslpath -a $destination)).Trim()
     if ([string]::IsNullOrWhiteSpace($linuxScript) -or
         [string]::IsNullOrWhiteSpace($linuxPayload) -or
         [string]::IsNullOrWhiteSpace($linuxDestination)) {
-        throw "WSL could not translate the AppImage build paths."
+        throw "WSL could not translate the Linux package build paths."
     }
 
     $version = Get-ExodusProductVersion
-    & $wsl.Source --exec bash $linuxScript $linuxPayload $version $linuxDestination
+    & $wsl.Source --exec bash $linuxScript $linuxPayload $version $linuxDestination $PackageFormat
     if ($LASTEXITCODE -ne 0) {
-        throw "The AppImage build failed in WSL with exit code $LASTEXITCODE."
+        throw "The Linux package build failed in WSL with exit code $LASTEXITCODE."
     }
 }
 
@@ -935,6 +943,10 @@ if ($MyInvocation.InvocationName -ne '.') {
         "appimage" {
             Show-ExodusBanner
             New-ExodusAppImage $OutputDirectory
+        }
+        "linux" {
+            Show-ExodusBanner
+            New-ExodusAppImage $OutputDirectory "all"
         }
         "version" {
             Show-ExodusBanner

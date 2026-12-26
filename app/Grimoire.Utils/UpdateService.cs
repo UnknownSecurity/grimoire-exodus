@@ -173,6 +173,8 @@ namespace Grimoire.Utils
             if (release == null)
                 throw new ArgumentNullException(nameof(release));
 
+            EnsureWindowsUpdaterAllowed();
+
             string applicationDirectory = AppPaths.ApplicationDirectory;
             bool isDowngrade = release.Version < CurrentVersion;
             bool useInstaller = !isDowngrade
@@ -325,6 +327,8 @@ namespace Grimoire.Utils
             if (update == null)
                 throw new ArgumentNullException(nameof(update));
 
+            EnsureWindowsUpdaterAllowed();
+
             string executablePath = Assembly.GetExecutingAssembly().Location;
             string logPath = Path.Combine(AppPaths.UpdatesDirectory, "last-update.log");
             StringBuilder arguments = new StringBuilder();
@@ -355,6 +359,16 @@ namespace Grimoire.Utils
                 startInfo.Verb = "runas";
             }
             return Process.Start(startInfo);
+        }
+
+        private static void EnsureWindowsUpdaterAllowed()
+        {
+            if (string.Equals(Environment.GetEnvironmentVariable("GRIMOIRE_LINUX_PACKAGE"), "1", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "Update Linux installations with your package manager, or replace the AppImage. "
+                    + "The Windows updater cannot update a Linux package.");
+            }
         }
 
         public static bool TryParseReleaseVersion(string tag, out Version version)

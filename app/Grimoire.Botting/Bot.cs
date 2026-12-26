@@ -116,7 +116,9 @@ namespace Grimoire.Botting
             set
             {
                 int count = Configuration?.Commands?.Count ?? 0;
-                _index = count == 0 || value < 0 || value >= count ? 0 : value;
+                // Commands can request the first entry by setting -1 before
+                // the command loop advances the index.
+                _index = count == 0 || value < -1 || value >= count ? 0 : value;
             }
         }
 
@@ -315,7 +317,7 @@ namespace Grimoire.Botting
                 BotUtilities.ActiveBot = true;
                 BotUtilities.HasLoadedQuests = false;
                 Configuration = config;
-                Index = initialIndex;
+                Index = Math.Max(0, initialIndex);
                 _resumeIndex = Index;
             //_questDelayCounter = new Stopwatch();
             //_boostDelayCounter = new Stopwatch();

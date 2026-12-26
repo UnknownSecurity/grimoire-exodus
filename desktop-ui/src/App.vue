@@ -61,6 +61,7 @@ const PluginStudio = defineAsyncComponent(() => import("./components/PluginStudi
 import PluginDocumentation from "./components/PluginDocumentation.vue";
 import Accounts from "./components/Accounts.vue";
 import ModernSettings from "./components/ModernSettings.vue";
+import Onboarding from "./components/Onboarding.vue";
 const BotRepository = defineAsyncComponent(() => import("./components/BotRepository.vue"));
 import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
 import SwipeToast from "./components/vue-bits/SwipeToast.vue";
@@ -154,6 +155,8 @@ const homePanel = ref("news");
 const settingsPanel = ref("general");
 const studioVisited = ref(false);
 const settingsVisited = ref(false);
+const onboardingOpen = ref(false);
+const settingsRevision = ref(0);
 const isWorkbench = computed(() => ["plugins", "settings", "repository", "accounts", "legionnaire"].includes(route.value));
 const gameSlot = ref<HTMLElement | null>(null);
 const toastLayer = ref<HTMLElement | null>(null);
@@ -209,7 +212,7 @@ let reportPollCount = 0;
 let routeMotion: { stop: () => void } | undefined;
 
 const activeSession = computed(() => store.activeSession);
-const showGame = computed(() => !isWorkbench.value && route.value !== "home" && !store.snapshot.homeVisible && Boolean(activeSession.value));
+const showGame = computed(() => !onboardingOpen.value && !isWorkbench.value && route.value !== "home" && !store.snapshot.homeVisible && Boolean(activeSession.value));
 const activeRuffleFrame = computed(() => ruffleFrames.value.find(
   (frame) => frame.sessionId === activeSession.value?.id
 ));
@@ -840,6 +843,19 @@ watch(() => store.snapshot.workspace, value => {
 watch(() => store.snapshot.hideDeviceStats, (hidden) => {
   if (hidden) statsVisible.value = false;
 });
+watch(() => store.snapshot.onboardingRequired, required => {
+  if (required) { onboardingOpen.value = true; route.value = "home"; }
+});
+
+async function completeOnboarding() {
+  // Keep the dialog open until it explicitly completes, including the Legacy restart prompt.
+  store.snapshot.onboardingRequired = false;
+  settingsRevision.value++;
+  onboardingOpen.value = false;
+  route.value = "home";
+  try { store.apply(await bridge.request<AppSnapshot>("app.getBootstrap")); }
+  catch (error) { store.fail(error instanceof Error ? error.message : "The workspace could not refresh."); }
+}
 watch(gameSlot, (current, previous) => {
   if (previous) resizeObserver?.unobserve(previous);
   if (current) {
@@ -1159,7 +1175,7 @@ onBeforeUnmount(() => {
         <BotRepository v-if="route === 'repository'" />
         <PluginStudio v-if="studioVisited" v-show="route === 'plugins' && pluginPanel === 'plugin-studio'" />
         <PluginDocumentation v-if="route === 'plugins' && pluginPanel === 'plugin-documentation'" />
-        <ModernSettings v-if="settingsVisited" v-show="route === 'settings'" :tab="settingsPanel" />
+        <ModernSettings v-if="settingsVisited" :key="settingsRevision" v-show="route === 'settings'" :tab="settingsPanel" @onboarding="onboardingOpen = true" />
       </div>
 
       <template v-if="!(store.snapshot.homeVisible && route === 'home') && !isWorkbench">
@@ -1204,30 +1220,32 @@ onBeforeUnmount(() => {
     <footer class="statusbar">
       <span><span class="status-dot online"></span>v{{ store.snapshot.version }}</span>
       <span v-if="!store.snapshot.hideDeviceStats"><Activity :size="15" />PING <strong>{{ activeSession?.ping == null ? "--" : `${activeSession.ping} ms` }}</strong></span>
-      <button
-        v-if="showGame && !store.snapshot.hideDeviceStats"
-        class="stats-toggle"
-        type="button"
-        :title="statsVisible ? 'Hide Bot Status, Active Bot, and Session cards' : 'Show Bot Status, Active Bot, and Session cards'"
-        :aria-label="statsVisible ? 'Hide status cards' : 'Show status cards'"
-        :aria-pressed="statsVisible"
-        @click="statsVisible = !statsVisible"
-      >
-        <ChevronDown v-if="statsVisible" :size="16" />
-        <ChevronUp v-else :size="16" />
-      </button>
-      <button
-        v-if="showGame"
-        class="bank-quick"
-        type="button"
-        title="Open bank"
-        aria-label="Open bank"
-        :disabled="!activeSession?.isLoggedIn || actionPending"
-        @click="openTool('bank')"
-      >
-        <Banknote :size="16" />
-      </button>
-      <button v-if="route !== 'accounts' && store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
+      <div class="status-quick-actions">
+        <button
+          v-if="showGame && !store.snapshot.hideDeviceStats"
+          class="stats-toggle"
+          type="button"
+          :title="statsVisible ? 'Hide Bot Status, Active Bot, and Session cards' : 'Show Bot Status, Active Bot, and Session cards'"
+          :aria-label="statsVisible ? 'Hide status cards' : 'Show status cards'"
+          :aria-pressed="statsVisible"
+          @click="statsVisible = !statsVisible"
+        >
+          <ChevronDown v-if="statsVisible" :size="16" />
+          <ChevronUp v-else :size="16" />
+        </button>
+        <button
+          v-if="showGame"
+          class="bank-quick"
+          type="button"
+          title="Open bank"
+          aria-label="Open bank"
+          :disabled="!activeSession?.isLoggedIn || actionPending"
+          @click="openTool('bank')"
+        >
+          <Banknote :size="16" />
+        </button>
+        <button v-if="route !== 'accounts' && store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
+      </div>
       <div class="status-actions">
         <div v-if="store.snapshot.location.available" class="location-controls">
           <label title="Current cell"><span>Cell</span><select v-model="selectedCell" @focus="refreshLocation" @change="refreshPadsForCell"><option value="" disabled>Select cell</option><option v-for="cell in cellOptions" :key="cell" :value="cell">{{ cell }}</option></select></label>
@@ -1239,5 +1257,6 @@ onBeforeUnmount(() => {
       </div>
     </footer>
   </div>
+  <Onboarding v-if="onboardingOpen" @completed="completeOnboarding" />
   </WarmTooltipGroup>
 </template>

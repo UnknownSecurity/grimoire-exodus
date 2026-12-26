@@ -17,7 +17,7 @@ namespace Grimoire.UI.Modern
             return IsEnabled(
                 Environment.GetCommandLineArgs(),
                 Environment.GetEnvironmentVariable(EnvironmentVariable),
-                AppPreferences.Load().InterfaceMode);
+                AppPreferences.IsOnboardingRequired ? UserInterfaceMode.Modern : AppPreferences.Load().InterfaceMode);
         }
 
         public static bool IsEnabled(string[] arguments, string environmentValue)

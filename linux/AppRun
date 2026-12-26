@@ -2,7 +2,6 @@
 set -euo pipefail
 
 APPDIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
-SELF_APPIMAGE="${APPIMAGE:-}"
 WINE_RUNNER="$APPDIR/usr/libexec/wine-runtime/AppRun"
 WINE_ADDONS="$APPDIR/usr/libexec/wine-addons"
 WINE_GECKO_X86="$WINE_ADDONS/wine-gecko-2.47.4-x86.msi"
@@ -26,8 +25,19 @@ if [[ ! -f "$DOTNET40_INSTALLER" || ! -f "$DOTNET48_INSTALLER" \
   exit 1
 fi
 
-DATA_ROOT="${XDG_DATA_HOME:-${HOME}/.local/share}/grimoire-exodus"
+if [[ "$(uname -m)" != x86_64 ]]; then
+  printf 'Grimoire Exodus requires x86_64 Linux.\n' >&2
+  exit 1
+fi
+DATA_BASE="${XDG_DATA_HOME:-${HOME}/.local/share}"
+if [[ "$DATA_BASE" != /* ]]; then
+  printf 'Grimoire Exodus: XDG_DATA_HOME must be an absolute path.\n' >&2
+  exit 1
+fi
+DATA_ROOT="$DATA_BASE/grimoire-exodus"
+umask 077
 export WINEPREFIX="$DATA_ROOT/wine-prefix"
+export GRIMOIRE_LINUX_PACKAGE=1
 export WINEDEBUG="${WINEDEBUG:--all}"
 export WINE_MONO_CACHE_DIR="$WINE_ADDONS"
 export WINE_GECKO_CACHE_DIR="$WINE_ADDONS"
@@ -50,22 +60,71 @@ if [[ "${1:-}" == "--exodus-bootstrap-test" ]]; then
   BOOTSTRAP_TEST=true
 fi
 
+if [[ -z "${DISPLAY:-}" ]]; then
+  printf 'Grimoire Exodus needs an X11 display (XWayland on Wayland). For headless checks, use xvfb-run.\n' >&2
+  exit 1
+fi
+# Serialize first-run setup only. The lock is released before starting the
+# client so separate launches are not blocked for the lifetime of the app.
+command -v flock >/dev/null || { printf 'Install util-linux (flock) to initialize Grimoire Exodus.\n' >&2; exit 1; }
+exec 9>"$DATA_ROOT/bootstrap.lock"
+flock 9
+notify_setup() {
+  if [[ "$BOOTSTRAP_TEST" == false ]] && command -v notify-send >/dev/null; then
+    notify-send --app-name='Grimoire Exodus' --expire-time=30000 \
+      'Grimoire Exodus' "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+dotnet48_registered() {
+  local registry_value release_value
+  registry_value="$(env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wine reg query \
+    'HKLM\Software\Microsoft\NET Framework Setup\NDP\v4\Full' /v Release /reg:32 2>/dev/null)" || return 1
+  [[ "$registry_value" =~ REG_DWORD[[:space:]]+(0x[[:xdigit:]]+) ]] || return 1
+  release_value="${BASH_REMATCH[1]}"
+  (( release_value >= 528040 ))
+}
+
 DOTNET48_MARKER="$WINEPREFIX/drive_c/windows/dotnet48.installed.workaround"
-if [[ ! -f "$DOTNET48_MARKER" ]]; then
+VERIFIED_MARKER="$WINEPREFIX/.grimoire-dotnet48-verified"
+# Winetricks can leave its marker after an incomplete installation. Verify the
+# x86 .NET 4.8 release before trusting an existing prefix, then cache readiness.
+if [[ ! -f "$VERIFIED_MARKER" && -f "$DOTNET48_MARKER" ]] && dotnet48_registered; then
+  touch "$VERIFIED_MARKER"
+fi
+if [[ ! -f "$DOTNET48_MARKER" || ! -f "$VERIFIED_MARKER" ]]; then
+  rm -f -- "$DOTNET48_MARKER" "$VERIFIED_MARKER"
+  # Winetricks may restart Wine internally. Wait for any existing applications
+  # in this private prefix to exit before allowing setup to change it.
+  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -w
   printf 'Preparing the private Grimoire Exodus .NET environment. This one-time step can take several minutes...\n'
-  env -u APPIMAGE -u APPDIR \
+  notify_setup 'Preparing the private .NET environment. First launch can take 10–20 minutes.'
+  if ! env -u APPIMAGE -u APPDIR \
     W_CACHE="$WINETRICKS_CACHE" \
     WINE_SKIP_MONO_INSTALLATION=1 \
     WINE_SKIP_GECKO_INSTALLATION=1 \
     WINEDLLOVERRIDES='mscoree,mshtml=' \
-    "$WINE_RUNNER" winetricks -q dotnet48
-  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -k || true
-  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -w || true
-
-  if [[ -n "$SELF_APPIMAGE" && -x "$SELF_APPIMAGE" ]]; then
-    exec env -u APPDIR "$SELF_APPIMAGE" "$@"
+    "$WINE_RUNNER" winetricks -q dotnet48; then
+    printf 'Grimoire Exodus: .NET setup failed. Rerun the launcher from a terminal for details.\n' >&2
+    notify_setup '.NET setup failed. Rerun grimoire-exodus from a terminal for details.'
+    exit 1
   fi
+  # Never terminate an existing client: only wait for setup processes in this
+  # private prefix to finish. A failed installer must not start the client.
+  env -u APPIMAGE -u APPDIR "$WINE_RUNNER" wineserver -w
+  if [[ ! -f "$DOTNET48_MARKER" ]] || ! dotnet48_registered; then
+    notify_setup '.NET setup did not complete. Rerun the launcher to retry.'
+    printf 'Grimoire Exodus: a working x86 .NET Framework 4.8 installation was not found. Retry the launcher to resume setup.\n' >&2
+    exit 1
+  fi
+  touch "$VERIFIED_MARKER"
+  notify_setup '.NET setup finished. Starting the client.'
+  # Re-enter through the launcher after setup for all packaging formats.
+  exec 9>&-
+  exec "$APPDIR/AppRun" "$@"
 fi
+
+exec 9>&-
 
 if [[ "$BOOTSTRAP_TEST" == true ]]; then
   test -f "$DOTNET48_MARKER"

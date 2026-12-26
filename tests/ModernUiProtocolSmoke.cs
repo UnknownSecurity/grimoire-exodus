@@ -85,6 +85,14 @@ internal static class ModernUiProtocolSmoke
         AssertRejected(valid.Replace(id.ToString("D"), "not-a-guid"), "INVALID_SESSION");
         AssertRejected(new string('x', ModernUiProtocol.MaximumMessageCharacters + 1), "REQUEST_TOO_LARGE");
 
+        foreach (string method in new[] { "settings.onboarding.load", "settings.onboarding.complete", "settings.onboarding.reset", "settings.onboarding.restart" })
+        {
+            JObject onboarding = JObject.Parse(valid);
+            onboarding["method"] = method;
+            onboarding["params"] = new JObject();
+            AssertEqual(true, ModernUiProtocol.TryParseRequest(onboarding.ToString(), out request, out error), method);
+        }
+
         JObject repository = JObject.Parse(valid);
         repository["params"] = new JObject();
         foreach (string method in new[] { "repository.auth.state", "repository.auth.login", "repository.auth.register", "repository.auth.logout", "repository.auth.forget",

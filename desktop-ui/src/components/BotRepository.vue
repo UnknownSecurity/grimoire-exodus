@@ -22,14 +22,20 @@ const canSubmit = computed(() => !busy.value && email.value.trim().length > 0 &&
   && (mode.value === "login" || (password.value.length >= 12 && password.value === confirmPassword.value && /^[A-Za-z0-9_]{3,32}$/.test(username.value.trim()))));
 watch(mode, () => { password.value = confirmPassword.value = ""; notice.value = ""; failed.value = false; });
 
-async function perform(action: "state" | "login" | "register" | "logout" | "forget") {
+async function perform(action: "state" | "login" | "register" | "logout" | "forget", autoLogin = false) {
   busy.value = true; notice.value = ""; failed.value = false;
   try {
     const task = repositoryAccount(action, action === "login" || action === "register"
       ? { email: email.value.trim(), username: username.value.trim(), password: password.value, remember: remember.value,
         useRemembered: action === "login" && !password.value && savedMatches.value } : {}, lifetime.signal);
     if (action === "login" || action === "register") password.value = confirmPassword.value = "";
-    const result = await task;
+    let result = await task;
+    if (lifetime.signal.aborted) return;
+    if (action === "state" && autoLogin && result.success && !result.authenticated && result.remembered && result.rememberedEmail) {
+      result = await repositoryAccount("login", {
+        email: result.rememberedEmail, remember: true, useRemembered: true
+      }, lifetime.signal);
+    }
     if (lifetime.signal.aborted) return;
     account.value = result;
     remember.value = Boolean(result.remembered); savedEmail.value = result.rememberedEmail || "";
@@ -40,7 +46,7 @@ async function perform(action: "state" | "login" | "register" | "logout" | "forg
     if (!lifetime.signal.aborted) { failed.value = true; notice.value = error instanceof Error ? error.message : "Could not connect to the repository."; }
   } finally { if (!lifetime.signal.aborted) busy.value = false; }
 }
-onMounted(() => { void perform("state"); });
+onMounted(() => { void perform("state", true); });
 onBeforeUnmount(() => { lifetime.abort(); password.value = confirmPassword.value = ""; });
 </script>
 
@@ -104,7 +110,7 @@ onBeforeUnmount(() => { lifetime.abort(); password.value = confirmPassword.value
         </form>
         <p class="repository-footnote">Use your repository account, separate from your game account.</p>
         <p v-if="notice" class="repository-notice" :class="{ failed }" :role="failed ? 'alert' : 'status'">{{ notice }}</p>
-        <button v-if="failed && !busy" class="repository-retry" type="button" @click="perform('state')">Retry connection</button>
+        <button v-if="failed && !busy" class="repository-retry" type="button" @click="perform('state', true)">Retry connection</button>
         <p v-if="busy && !account" class="repository-footnote" role="status">Checking repository access…</p>
       </div>
     </div>

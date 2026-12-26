@@ -49,6 +49,25 @@ calls and connection polling while all supporters are paused are avoided. These
 changes reduce scheduled work; real-world CPU or crowded-room gains have not
 been measured.
 
+Pausing during bootstrap or login now cancels the pending open request as well
+as credential submission. Resuming recreates that unfinished supporter without
+spending its automatic failure-recovery budget. An already connected supporter
+keeps its session. Both individual and global resume clear stale loading
+deadlines, travel delays and server-connect cooldowns.
+
+Controlled supporters are exempt from the general inactive-client FPS cap while
+logging in; their reversible support cap takes over once the map is ready.
+Paused supporters and supporters owned by a running bot are excluded from the
+support connection-polling list (the independently active/master client can
+still be polled). A running bot owns loading and travel before support attempts
+recovery. A changed destination map, cell or room instance clears the previous
+travel cooldown immediately.
+
+These lifecycle regressions are covered by `Test-Legionnaire.ps1`, using synthetic
+sessions without credentials, external bots or authenticated gameplay. The
+changes are on the desktop host; the ActionScript contract and runtime SWF do
+not require changes.
+
 Validation uses synthetic sessions and a compiled ActionScript fixture on both
 ActiveX and Ruffle. It covers skill selection and ordering, defeated targets,
 room mismatch, fresh retry cycles, stopping after arrival, isolated loading

@@ -28,6 +28,15 @@ See [plugin development](docs/plugin-development.md) for the standalone SDK and
 legacy plugin compatibility. The topbar Settings cog now opens modern sidebar
 pages; the Legacy UI retains its native Settings window.
 
+On first open, setup runs in the Modern UI using a Vue Bits Stepper. Choose the
+Modern or Legacy interface, opt into multi-client mode and experimental updates,
+select Flash or unstable Ruffle, and pick a Flash rendering profile. Choices are
+saved when setup finishes; selecting Legacy requires a restart. Modern Settings
+→ General → **Redo onboarding** reopens setup. Legacy Settings → Advanced →
+**Reset onboarding** opens it on the next launch. Resetting onboarding preserves
+saved preferences and account data. `--legacy-ui` remains a recovery override
+when the modern shell is unavailable.
+
 Requirements:
 
 - Windows
@@ -56,16 +65,18 @@ Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default out
 
 `appimage` builds the Release payload and packages it in WSL as `dist\Grimoire-Exodus-<version>-x86_64.AppImage`. Tagged releases build the same artifact on Ubuntu, run its packaged-runtime smoke test, add it to the GitHub release, and include it in `SHA256SUMS.txt`.
 
-## Linux AppImage
+## Linux packages
 
-The x86_64 AppImage contains the validated Windows portable payload and a pinned, self-contained Wine runtime, so a separate Wine installation is not required. It is intended for x86_64 desktop distributions such as Debian, Ubuntu, Fedora, and Arch; validation was performed on Ubuntu 24.04 under WSL. Other distributions still need testing. Make it executable and run it:
+Debian/Ubuntu `.deb` and Arch `.pkg.tar.zst` packages are built with `.\exodus.ps1 linux`. They use the same pinned Wine runtime as the AppImage; these are compatibility packages, not a native Linux port. See [Linux installation and validation](linux/README.md).
+
+The x86_64 AppImage contains the validated Windows portable payload and a pinned, self-contained Wine runtime, so a separate Wine installation is not required. It is intended for x86_64 desktop distributions such as Debian, Ubuntu, Fedora, and Arch; local validation uses Ubuntu under WSL. See the [Linux validation record](docs/validation/linux-packages.md) for completed checks and remaining distro coverage. Make it executable and run it:
 
 ```bash
 chmod +x Grimoire-Exodus-1.9.0-x86_64.AppImage
 ./Grimoire-Exodus-1.9.0-x86_64.AppImage
 ```
 
-Microsoft supports WebView2 only on Windows, so the Linux launcher deliberately uses Grimoire's legacy shell. The bundled Flash client, native bot engine, GBot format, tools, and local Account Locker remain the same. Linux state is stored under `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`; account data and the Wine prefix stay on the local machine and are never written into the AppImage or source tree. See [linux/README.md](linux/README.md) for the reproducible build and smoke-test commands.
+Microsoft supports WebView2 only on Windows, so the Linux launcher deliberately uses Grimoire's legacy shell. The bundled Flash client, existing bot engine, GBot format, tools, and local Account Locker remain the same. Linux state is stored under `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`; account data and the Wine prefix stay on the local machine and are never written into the AppImage or source tree. See [linux/README.md](linux/README.md) for the reproducible build and smoke-test commands.
 
 The first launch silently prepares an isolated native .NET Framework 4.8 Wine prefix from checksum-pinned offline installers and may take several minutes. It needs no separate Wine installation or first-run download; later launches reuse the prepared prefix.
 

@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
           const action = request.method.split(".").at(-1);
           const id = `repo-${++sequence}`;
           let reply = { ...host.state };
-          if (host.failNext) {
+          if (host.failNext || action === "login" && (host as any).failLogin) {
             reply = { ...signedOut, success: false, code: "UNAVAILABLE", message: "Could not connect to the repository. Check your connection and try again." };
             host.failNext = false;
           } else if (action === "login" || action === "register") {
@@ -426,7 +426,9 @@ test('moderators inspect exact reported versions, resolve with notes and browse 
   expect(await page.evaluate(()=>(window as any).repositoryHost.calls.filter((c:any)=>c.method==='repository.submission.delete'||c.method==='repository.submission.withdraw').length)).toBe(0);
 });
 
-test("Remember me restores email and uses a native saved password until forgotten",async({page})=>{
+for (const colorScheme of ["dark", "light"] as const) {
+test(`Remember me automatically logs in with a native saved password until forgotten (${colorScheme})`,async({page})=>{
+  await page.setViewportSize({ width: 960, height: 620 }); await page.emulateMedia({ colorScheme });
   await page.goto("/"); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await page.getByLabel("Email",{exact:true}).fill("synthetic@example.test");
   await page.getByLabel("Password",{exact:true}).fill("Synthetic-pass-123");
@@ -440,15 +442,37 @@ test("Remember me restores email and uses a native saved password until forgotte
   await page.getByRole("button",{name:"Log in",exact:true}).last().click();
   await expect(page.locator(".repository-account")).toBeVisible();
   await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
+  await expect(page.locator(".repository-account")).toBeVisible();
+  expect(await page.evaluate(()=>(window as any).repositoryHost.usedRemembered)).toBe(true);
+  expect(await page.evaluate(()=>(window as any).repositoryHost.requests.filter((method:string)=>method==='repository.auth.login').length)).toBe(1);
+  await page.getByRole("button",{name:"Sign out",exact:true}).click();
   await expect(page.getByLabel("Email",{exact:true})).toHaveValue("synthetic@example.test");
   await expect(page.getByLabel("Password",{exact:true})).toHaveValue("");
   await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder",/Saved password/);
-  await page.getByRole("button",{name:"Log in",exact:true}).last().click();
-  await expect(page.locator(".repository-account")).toBeVisible();
-  expect(await page.evaluate(()=>(window as any).repositoryHost.usedRemembered)).toBe(true);
-  await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
+  expect(await page.evaluate(()=>(window as any).repositoryHost.requests.filter((method:string)=>method==='repository.auth.login').length)).toBe(1);
   await page.getByLabel("Remember me",{exact:true}).uncheck();
   await expect(page.getByLabel("Password",{exact:true})).toHaveAttribute("placeholder","Your password");
   await page.reload(); await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
   await expect(page.getByLabel("Email",{exact:true})).toHaveValue("");
+  expect(await page.evaluate(()=>(window as any).repositoryHost.requests.includes('repository.auth.login'))).toBe(false);
+});
+}
+
+test("remembered automatic login fails once and allows an explicit retry", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    const host = (window as any).repositoryHost;
+    host.rememberedEmail = "synthetic@example.test";
+    host.failLogin = true;
+  });
+  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Bot Repository", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not connect");
+  await expect(page.getByLabel("Email", { exact: true })).toHaveValue("synthetic@example.test");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Log in", exact: true }).last()).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).repositoryHost.requests.filter((method: string) => method === "repository.auth.login").length)).toBe(1);
+  await page.evaluate(() => { (window as any).repositoryHost.failLogin = false; });
+  await page.getByRole("button", { name: "Retry connection", exact: true }).click();
+  await expect(page.locator(".repository-account")).toBeVisible();
+  expect(await page.evaluate(() => (window as any).repositoryHost.usedRemembered)).toBe(true);
 });

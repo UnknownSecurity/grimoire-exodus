@@ -46,17 +46,20 @@ namespace Grimoire.Botting
 
         public static async Task WaitUntil(this IBotEngine instance, Func<bool> condition, Func<bool> prerequisite = null, int timeout = 15, int delay = 1000, int finalDelay = 0)
         {
+            CancellationToken token = GameBridgeOperationContext.ForSession(ClientSessionContext.Resolve());
             int iterations = 0;
             while (true)
             {
+                token.ThrowIfCancellationRequested();
                 bool wait;
                 using (HotStateCoordinator.Begin())
                     wait = (prerequisite ?? (() => instance.IsRunning && Player.IsLoggedIn && Player.IsAlive))() && !condition() && (iterations < timeout || timeout == -1);
+                token.ThrowIfCancellationRequested();
                 if (!wait) break;
-                await Task.Delay(delay);
+                await Task.Delay(delay, token);
                 iterations++;
             }
-            await Task.Delay(finalDelay);
+            await Task.Delay(finalDelay, token);
         }
 
         public static bool RequiresDelay(this IBotCommand cmd)

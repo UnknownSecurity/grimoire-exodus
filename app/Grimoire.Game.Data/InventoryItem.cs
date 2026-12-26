@@ -1,8 +1,10 @@
 using Grimoire.UI;
 using Grimoire.Tools;
 using Grimoire.Botting;
+using Grimoire.Clients;
 using Newtonsoft.Json;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Grimoire.Game.Data
@@ -231,20 +233,42 @@ namespace Grimoire.Game.Data
             {
                 return;
             }
-            await Bot.Instance.WaitUntil(() => World.IsActionAvailable(LockActions.EquipItem), null, 10, 500);
-            if (Category == "Item")
+            ClientSession session = ClientSessionContext.Resolve();
+            if (session == null || session.IsDisposed)
+                return;
+
+            using (ClientSessionContext.Push(session))
+            using (CancellationTokenSource cancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                session.LifetimeToken, GameBridgeOperationContext.ForSession(session)))
+            using (GameBridgeOperationContext.Push(cancellation.Token, session))
             {
-                if (Player.Inventory.Items.FirstOrDefault((InventoryItem i) => i.Category == "Item" && i.IsEquipped) != null)
+                IBotEngine engine = session.BotEngine;
+                await engine.WaitUntil(
+                    () => World.IsActionAvailable(LockActions.EquipItem),
+                    () => Player.IsLoggedIn && Player.IsAlive, 10, 500);
+                cancellation.Token.ThrowIfCancellationRequested();
+                bool canEquip = Player.IsLoggedIn && Player.IsAlive && World.IsActionAvailable(LockActions.EquipItem);
+                cancellation.Token.ThrowIfCancellationRequested();
+                if (!canEquip)
+                    return;
+
+                if (Category == "Item")
                 {
-                    Player.UnequipPotion(Name);
+                    bool hasPotion = Player.Inventory.Items?.Any(i => i.Category == "Item" && i.IsEquipped) == true;
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    if (hasPotion)
+                        Player.UnequipPotion(Name);
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    Player.EquipPotion(Id, Description, File, Name);
                 }
-                Player.EquipPotion(Id, Description, File, Name);
+                else
+                {
+                    Player.Equip(Id);
+                }
+                await engine.WaitUntil(
+                    () => Player.Inventory.Items?.Any(i => i.Id == Id && i.IsEquipped) == true,
+                    () => Player.IsLoggedIn && Player.IsAlive, 10, 500);
             }
-            else
-            {
-                Player.Equip(Id);
-            }
-            await Bot.Instance.WaitUntil(() => IsEquipped, null, 10, 500);
         }
 
         #region bools

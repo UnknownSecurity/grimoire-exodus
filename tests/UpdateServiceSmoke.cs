@@ -59,6 +59,7 @@ internal static class UpdateServiceSmoke
 
             VerifyVersionAwarePayloadValidation();
             VerifyPrereleaseRefresh();
+            VerifyLinuxPackageUpdateBoundary();
 
             Console.WriteLine("GitHub release selection and validation passed.");
             return 0;
@@ -68,6 +69,34 @@ internal static class UpdateServiceSmoke
             Console.Error.WriteLine(exception);
             return 1;
         }
+    }
+
+    private static void VerifyLinuxPackageUpdateBoundary()
+    {
+        string previous = Environment.GetEnvironmentVariable("GRIMOIRE_LINUX_PACKAGE");
+        try
+        {
+            Environment.SetEnvironmentVariable("GRIMOIRE_LINUX_PACKAGE", "1");
+            bool prepareBlocked = false;
+            bool launchBlocked = false;
+            try
+            {
+                UpdateService.PrepareUpdateAsync(new UpdateRelease(), null,
+                    System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+            }
+            catch (InvalidOperationException exception)
+            {
+                prepareBlocked = exception.Message.Contains("Linux");
+            }
+            try { UpdateService.LaunchUpdater(new PreparedUpdate(), 0); }
+            catch (InvalidOperationException exception)
+            {
+                launchBlocked = exception.Message.Contains("Linux");
+            }
+            if (!prepareBlocked || !launchBlocked)
+                throw new InvalidOperationException("Linux packages must not prepare or launch Windows updates.");
+        }
+        finally { Environment.SetEnvironmentVariable("GRIMOIRE_LINUX_PACKAGE", previous); }
     }
 
     private static void VerifyVersionAwarePayloadValidation()

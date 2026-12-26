@@ -22,7 +22,7 @@ namespace Grimoire.UI
             internal int Skill;
             internal int TravelStage, TravelAttempts, CellAttempts, RecoveryAttempts;
             internal string Destination, ResetMap;
-            internal bool CombatActive;
+            internal bool CombatActive, LoginInterrupted;
             internal DateTime LoadingSince, RecoveryWindow;
         }
 
@@ -244,21 +244,40 @@ namespace Grimoire.UI
 
         private void PauseSupportActions(LegionnaireSlot slot)
         {
-            if (slot?.Session == null || slot.Session.IsDisposed) return;
+            if (slot?.Session == null || slot.Session.IsDisposed || slot.Session.BotEngine?.IsRunning == true) return;
+            slot.LoginInterrupted = !slot.Session.GameState.IsLoggedIn;
+            if (clientWorkspaces != null && clientWorkspaces.TryGetValue(slot.Session, out ClientWorkspaceState workspace))
+                workspace.OpenRequested = false;
             if (clientWorkspaces != null) StopCredentialFill(slot.Session);
             if (slot.Session.IsReady && slot.Session.GameState.IsLoggedIn)
                 try { using (ClientSessionContext.Push(slot.Session)) { Player.CancelAutoAttack(); Player.CancelTarget(); } }
                 catch { } // Pausing still succeeds when a stuck map ignores cancellation.
         }
 
+        private void ResumeSupportActions(LegionnaireSlot slot)
+        {
+            slot.LoadingSince = DateTime.MinValue;
+            slot.Started = DateTime.UtcNow;
+            slot.NextConnect = DateTime.MinValue;
+            slot.CombatActive = false;
+            ResetLegionnaireTravel(slot);
+            // Pausing clears credentials and prevents a late gameReady callback
+            // from submitting login. Recreate that unfinished login on resume.
+            if (slot.LoginInterrupted && slot.Session?.IsDisposed == false && !slot.Session.GameState.IsLoggedIn)
+                RecreateLegionnaireSession(slot);
+            slot.LoginInterrupted = false;
+        }
+
         private void SetSupportEnabled(LegionnaireSlot slot, bool enabled)
         {
             if (enabled && legionnaireEnabled) ValidateSupportResume(slot);
+            bool resume = enabled && !slot.Enabled && legionnaireEnabled;
             if (!enabled && slot.Enabled && legionnaireEnabled) PauseSupportActions(slot);
             if (slot.Session?.IsDisposed == true) slot.Session = null;
             slot.Enabled = enabled; slot.Parked = false; slot.NextMove = DateTime.MinValue;
             if (!enabled) { ResetLegionnaireTravel(slot); slot.CombatActive = false; slot.LoadingSince = DateTime.MinValue; }
             slot.Status = enabled && legionnaireEnabled ? "WAITING FOR MASTER" : slot.Session == null ? "DISABLED" : "PAUSED";
+            if (resume) ResumeSupportActions(slot);
             RefreshSupportTabAccess();
         }
 
@@ -328,7 +347,15 @@ namespace Grimoire.UI
             // Recreate only this locked background client, including its SWF loader.
             var session = slot.Session;
             if (session != null && ReferenceEquals(session, legionnaireMaster)) return;
-            slot.RecoveryAttempts++; slot.CombatActive = false; slot.LoggedIn = false;
+            slot.RecoveryAttempts++;
+            RecreateLegionnaireSession(slot);
+        }
+
+        private void RecreateLegionnaireSession(LegionnaireSlot slot)
+        {
+            var session = slot.Session;
+            if (session != null && ReferenceEquals(session, legionnaireMaster)) return;
+            slot.CombatActive = false; slot.LoggedIn = false;
             slot.NextConnect = DateTime.MinValue;
             slot.LoadingSince = DateTime.MinValue; ResetLegionnaireTravel(slot);
             if (session != null && !session.IsDisposed) clientSessions.Remove(session);
@@ -361,8 +388,10 @@ namespace Grimoire.UI
                 legionnaireSupportType = support;
                 legionnaireFreshJoinRetries = parameters.Value<bool?>("freshJoinRetries") ?? legionnaireFreshJoinRetries;
                 legionnaireRoom = room;
+                bool resume = enable && !legionnaireEnabled;
                 legionnaireEnabled = enable;
                 foreach (var slot in legionnaireSlots.Where(slot => slot != null)) { slot.Summoned = false; slot.Parked = false; if (slot.Session == null) slot.Status = legionnaireEnabled && slot.Enabled ? "WAITING FOR MASTER" : "DISABLED"; }
+                if (resume) foreach (var slot in legionnaireSlots.Where(slot => slot?.Enabled == true)) ResumeSupportActions(slot);
             }
             else if (method == "legionnaire.summon" || method == "legionnaire.recall")
             {
@@ -431,7 +460,7 @@ namespace Grimoire.UI
             // Poll only the active/master clients and the four assigned supporters.
             // Each read stays on the UI thread and inside its owning session.
             foreach (var session in new[] { CaptureActiveSession(), legionnaireMaster }
-                .Concat(legionnaireSlots.Where(slot => slot?.Session != null).Select(slot => slot.Session))
+                .Concat(legionnaireSlots.Where(slot => slot?.Enabled == true && slot.Session?.BotEngine?.IsRunning != true).Select(slot => slot.Session))
                 .Where(session => session != null).Distinct())
                 session.TrySynchronizeConnectionState();
             legionnaireMasterServer = null;
@@ -485,6 +514,8 @@ namespace Grimoire.UI
             if (session.IsDisposed) { slot.Status = "OFFLINE"; return; }
             UpdateSupportRenderingPolicy(session);
             if (!legionnaireEnabled || !slot.Enabled) { slot.Status = "PAUSED"; return; }
+            // A manually started bot owns its lifecycle, including loading and travel.
+            if (session.BotEngine?.IsRunning == true) { slot.Status = "BOT RUNNING"; return; }
             if (slot.Status == "RECOVERY FAILED") return;
             if (session.State == ClientSessionState.Faulted) { RecoverLegionnaire(slot); return; }
             if (!session.IsReady) { slot.Status = "LOADING"; if (DateTime.UtcNow - slot.Started > TimeSpan.FromMinutes(3)) RecoverLegionnaire(slot); return; }
@@ -520,12 +551,12 @@ namespace Grimoire.UI
                     return;
                 }
                 slot.LoadingSince = DateTime.MinValue;
-                if (Player.CurrentState == Player.State.Dead) { slot.Status = "DEAD"; return; }
-                if (session.BotEngine?.IsRunning == true) { slot.Status = "BOT RUNNING"; return; }
+                if (Player.CurrentState == Player.State.Dead) { slot.CombatActive = false; slot.Status = "DEAD"; return; }
                 bool support = legionnaireEnabled && slot.Enabled && (legionnaireSupportType == "follow" || slot.Summoned);
                 if (support && (string.IsNullOrWhiteSpace(masterMap) || !string.Equals(World.ServerName(), legionnaireMasterServer, StringComparison.OrdinalIgnoreCase)))
                 {
                     if (slot.Status != "WAITING FOR MASTER") { Player.CancelAutoAttack(); Player.CancelTarget(); }
+                    slot.CombatActive = false;
                     slot.Status = "WAITING FOR MASTER"; return;
                 }
                 string destination = support ? masterMap : "yulgar-" + legionnaireRoom;
@@ -536,6 +567,8 @@ namespace Grimoire.UI
                     sameMap &= string.Equals(Flash.Call<string>("RoomId"), legionnaireMasterRoom, StringComparison.Ordinal);
                 if (!sameMap || (support && !string.Equals(Player.Cell, destinationCell, StringComparison.Ordinal)))
                 {
+                    string key = destination + "|" + destinationCell + "|" + (support ? legionnaireMasterRoom : "");
+                    if (slot.Destination != key) { ResetLegionnaireTravel(slot); slot.Destination = key; }
                     slot.CombatActive = false;
                     slot.Status = support ? "FOLLOWING" : "RETURNING";
                     if (sameMap && slot.TravelStage != 0)
@@ -549,8 +582,6 @@ namespace Grimoire.UI
                     if (DateTime.UtcNow >= slot.NextMove)
                     {
                         Player.CancelAutoAttack(); Player.CancelTarget();
-                        string key = destination + "|" + destinationCell;
-                        if (slot.Destination != key) { ResetLegionnaireTravel(slot); slot.Destination = key; }
                         if (slot.TravelAttempts > 5 || slot.CellAttempts > 5) { RecoverLegionnaire(slot); return; }
                         if (support && legionnaireFreshJoinRetries && (sameMap ? slot.CellAttempts >= 2 : slot.TravelAttempts > 0))
                         {

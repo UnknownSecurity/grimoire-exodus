@@ -17,3 +17,8 @@ linux/AppRun text eol=lf
 
 # Generated vendor bundles contain meaningful whitespace in template literals.
 app/Resources/Shell/assets/*.js -whitespace
+
+# Linux launchers and desktop metadata must survive Windows checkouts.
+linux/*.desktop text eol=lf
+linux/*.xml text eol=lf
+linux/*.md text eol=lf

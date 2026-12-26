@@ -282,6 +282,8 @@ dt { color: var(--muted); } dd { margin: 0; color: var(--text); }
 .statusbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 12px; color: var(--muted); border-top: 1px solid var(--border); background: #0f1114; font-size: 9px; }
 .statusbar > span { display: inline-flex; align-items: center; gap: 7px; }
 .statusbar strong { color: var(--warning); }
+.status-quick-actions { display: flex; align-items: center; gap: 0; }
+.status-quick-actions:empty { display: none; }
 .statusbar button { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; color: #d6b0f4; border: 1px solid #533d6f; border-radius: 6px; background: #1a1d22; cursor: pointer; }
 .statusbar button:disabled { opacity: .42; cursor: not-allowed; }
 .statusbar .stats-toggle,

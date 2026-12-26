@@ -8389,12 +8389,10 @@ namespace Grimoire.UI
             e.DrawBackground();
             if (!colorfulCommands.Checked)
             {
-                // Define the default color of the brush as black.
-                Brush myBrush = Brushes.Gainsboro;
-                // Draw the current item text based on the current Font 
-                // and the custom brush settings.
-                e.Graphics.DrawString(lstCommands.Items[e.Index].ToString(),
-                    e.Font, myBrush, e.Bounds, StringFormat.GenericDefault);
+                using (SolidBrush textBrush = new SolidBrush(e.ForeColor))
+                using (StringFormat standard = StringFormat.GenericDefault)
+                    e.Graphics.DrawString(lstCommands.Items[e.Index].ToString(),
+                        e.Font, textBrush, e.Bounds, standard);
                 // If the ListBox has focus, draw a focus rectangle around the selected item.
                 e.DrawFocusRectangle();
                 return;
@@ -8405,168 +8403,182 @@ namespace Grimoire.UI
             string[] count = cmd.GetType().ToString().Split('.');
             string scmd = count[count.Count() - 1].Replace("Cmd", "");
             //string WindowText = SystemColors.WindowText.ToArgb().ToString();
-            SolidBrush color = new SolidBrush(GetCurrentColor(scmd));
-            SolidBrush varColor = new SolidBrush(GetCurrentColor("Variable"));
-            SolidBrush eVarColor = new SolidBrush(GetCurrentColor("ExtendedVariable"));
-            SolidBrush indexcolor = new SolidBrush(GetCurrentColor("Index"));
             RectangleF region = new RectangleF(e.Bounds.X, e.Bounds.Y + 2, e.Bounds.Width, e.Bounds.Height);
-            Font font = new Font(e.Font.FontFamily, e.Font.Size, FontStyle.Regular);
-            StringFormat centered = new StringFormat()
+            using (SolidBrush color = new SolidBrush(GetCurrentColor(scmd)))
+            using (SolidBrush varColor = new SolidBrush(GetCurrentColor("Variable")))
+            using (SolidBrush eVarColor = new SolidBrush(GetCurrentColor("ExtendedVariable")))
+            using (SolidBrush indexcolor = new SolidBrush(GetCurrentColor("Index")))
+            using (Font font = new Font(e.Font.FontFamily, e.Font.Size, FontStyle.Regular))
+            using (StringFormat standard = StringFormat.GenericDefault)
+            using (StringFormat centered = new StringFormat()
             {
                 Alignment = StringAlignment.Center,
                 LineAlignment = StringAlignment.Center
-            };
-            #endregion
-
-            string[] LabelLess = new string[]
+            })
             {
-                "Label",
-                "GotoLabel",
-                "Blank",
-                "Blank2",
-                "StatementCommand",
-                "Index",
-                "SkillSet"
-            };
+                #endregion
 
-            if (cmd is CmdBlank || cmd is CmdBlank2 || cmd is CmdBlank3)
-            {
-                string txt = lstCommands.Items[e.Index].ToString();
-                Font cmdFont = new Font("Arial", e.Font.Size + (float)6.5, FontStyle.Bold, GraphicsUnit.Pixel);
-                if (cmd is CmdBlank2 && txt.Contains("[RGB]"))
-                    using (Font the_font = new Font("Times New Roman", e.Font.Size + (float)6.5, FontStyle.Bold, GraphicsUnit.Pixel))
+                string[] LabelLess = new string[]
+                {
+                    "Label",
+                    "GotoLabel",
+                    "Blank",
+                    "Blank2",
+                    "StatementCommand",
+                    "Index",
+                    "SkillSet"
+                };
+
+                if (cmd is CmdBlank || cmd is CmdBlank2 || cmd is CmdBlank3)
+                {
+                    string txt = lstCommands.Items[e.Index].ToString();
+                    using (Font cmdFont = new Font("Arial", e.Font.Size + (float)6.5, FontStyle.Bold, GraphicsUnit.Pixel))
                     {
-                        var font_info = new FontInfo(e.Graphics, the_font);
-                        SizeF text_size = e.Graphics.MeasureString(txt, the_font);
-                        int x0 = (int)((this.ClientSize.Width - text_size.Width) / 2);
-                        int y0 = (int)((this.ClientSize.Height - text_size.Height) / 2);
-                        int brush_y0 = (int)(y0 + font_info.InternalLeadingPixels) + (int)font_info.InternalLeadingPixels;
-                        int brush_y1 = (int)(y0 + font_info.AscentPixels) + 5;
-                        using (LinearGradientBrush rainbowbrush = new LinearGradientBrush(new Point(x0, brush_y0), new Point(x0, brush_y1), Color.Red, Color.Violet))
-                        {
-                            Color[] colors = new Color[]
+                        if (cmd is CmdBlank2 && txt.Contains("[RGB]"))
+                            using (Font the_font = new Font("Times New Roman", e.Font.Size + (float)6.5, FontStyle.Bold, GraphicsUnit.Pixel))
                             {
-                                Color.FromArgb(255, 0, 0),
-                                Color.FromArgb(255, 0, 0),
-                                Color.FromArgb(255, 128, 0),
-                                Color.FromArgb(255, 255, 0),
-                                Color.FromArgb(0, 255, 0),
-                                Color.FromArgb(0, 255, 128),
-                                Color.FromArgb(0, 255, 255),
-                                Color.FromArgb(0, 128, 255),
-                                Color.FromArgb(0, 0, 255),
-                                Color.FromArgb(0, 0, 255),
-                            };
-                            int num_colors = colors.Length;
-                            float[] blend_positions = new float[num_colors];
-                            for (int i = 0; i < num_colors; i++)
-                                blend_positions[i] = i / (num_colors - 1f);
-                            ColorBlend color_blend = new ColorBlend
-                            {
-                                Colors = colors,
-                                Positions = blend_positions
-                            };
-                            rainbowbrush.InterpolationColors = color_blend;
+                                var font_info = new FontInfo(e.Graphics, the_font);
+                                SizeF text_size = e.Graphics.MeasureString(txt, the_font);
+                                int x0 = (int)((this.ClientSize.Width - text_size.Width) / 2);
+                                int y0 = (int)((this.ClientSize.Height - text_size.Height) / 2);
+                                int brush_y0 = (int)(y0 + font_info.InternalLeadingPixels) + (int)font_info.InternalLeadingPixels;
+                                int brush_y1 = (int)(y0 + font_info.AscentPixels) + 5;
+                                using (LinearGradientBrush rainbowbrush = new LinearGradientBrush(new Point(x0, brush_y0), new Point(x0, brush_y1), Color.Red, Color.Violet))
+                                {
+                                    Color[] colors = new Color[]
+                                    {
+                                        Color.FromArgb(255, 0, 0),
+                                        Color.FromArgb(255, 0, 0),
+                                        Color.FromArgb(255, 128, 0),
+                                        Color.FromArgb(255, 255, 0),
+                                        Color.FromArgb(0, 255, 0),
+                                        Color.FromArgb(0, 255, 128),
+                                        Color.FromArgb(0, 255, 255),
+                                        Color.FromArgb(0, 128, 255),
+                                        Color.FromArgb(0, 0, 255),
+                                        Color.FromArgb(0, 0, 255),
+                                    };
+                                    int num_colors = colors.Length;
+                                    float[] blend_positions = new float[num_colors];
+                                    for (int i = 0; i < num_colors; i++)
+                                        blend_positions[i] = i / (num_colors - 1f);
+                                    ColorBlend color_blend = new ColorBlend
+                                    {
+                                        Colors = colors,
+                                        Positions = blend_positions
+                                    };
+                                    rainbowbrush.InterpolationColors = color_blend;
 
-                            // Draw the text.
-                            txt = txt.Replace("[RGB]", "");
-                            e.Graphics.DrawString(txt, the_font, rainbowbrush, e.Bounds, centered);
+                                    // Draw the text.
+                                    txt = txt.Replace("[RGB]", "");
+                                    e.Graphics.DrawString(txt, the_font, rainbowbrush, e.Bounds, centered);
+                                }
+                            }
+                        else if (cmd is CmdBlank2 && txt.StartsWith("["))
+                        {
+                            try
+                            {
+                                string[] rgbarray = txt.Replace("[", "").Split(']')[0].Split(',');
+                                Color textColor = Color.Black;
+                                if (rgbarray.Length == 3)
+                                    textColor = Color.FromArgb(int.Parse(rgbarray[0]), int.Parse(rgbarray[1]), int.Parse(rgbarray[2]));
+                                else if (rgbarray.Length == 4)
+                                    textColor = Color.FromArgb(int.Parse(rgbarray[0]), int.Parse(rgbarray[1]), int.Parse(rgbarray[2]), int.Parse(rgbarray[3]));
+                                txt = Regex.Replace(txt, @"\[.*?\]", "");
+                                using (SolidBrush b2b = new SolidBrush(textColor))
+                                {
+                                    if (txt.Contains("(TROLL)"))
+                                        e.Graphics.DrawString(txt.Replace("(TROLL)", ""), e.Font, b2b, e.Bounds, standard);
+                                    else
+                                        e.Graphics.DrawString(txt, cmdFont, b2b, e.Bounds, centered);
+                                    }
+                            }
+                            catch { }
+                        }
+                        else if (cmd is CmdBlank3)
+                        {
+                            var jsonObj = JsonConvert.DeserializeObject<CmdBlank3>(JsonConvert.SerializeObject(cmd));
+                            try
+                            {
+                                using (SolidBrush colorBrush = new SolidBrush(jsonObj.Argb()))
+                                    e.Graphics.DrawString(txt, cmdFont, colorBrush, e.Bounds, centered);
+                            }
+                            catch { }
+                        }
+                        else if (txt.Contains("(TROLL)"))
+                            e.Graphics.DrawString(txt.Replace("(TROLL)", ""), e.Font, Brushes.White, e.Bounds, standard);
+                        return;
+                    }
+                }
+
+                if (!LabelLess.Contains(scmd))
+                {
+                    float firstWidth = DrawString(e.Graphics, $"[{e.Index.ToString()}] ", font, indexcolor, region, standard);
+                    // Adjust the region we wish to print with a +3 offset.
+                    region = new RectangleF(region.X + firstWidth + 3, region.Y, region.Width, region.Height);
+                }
+
+                if (GetCurrentBoolCentered(scmd))
+                {
+                    e.Graphics.DrawString(lstCommands.Items[e.Index].ToString(), font, color, e.Bounds, centered);
+                    return;
+                }
+
+                // Draw the second string (rest of the string, in this case Command type).
+                string cmdText = lstCommands.Items[e.Index].ToString();
+                string[] toDraw;
+                if (cmdText.Contains(':'))
+                {
+                    toDraw = lstCommands.Items[e.Index].ToString().Split(':');
+                    float secondWidth = DrawString(e.Graphics, toDraw[0], font, color, region, GetCurrentBoolCentered(scmd) ? centered : standard);
+                    region = new RectangleF(region.X + secondWidth + 3, region.Y, region.Width, region.Height);
+                    if (toDraw[1].Contains(","))
+                    {
+                        toDraw = toDraw[1].Split(',');
+                        float partWidth = DrawString(e.Graphics, toDraw[0], font, varColor, region, GetCurrentBoolCentered(scmd) ? centered : standard);
+                        for (int i = 1; i < toDraw.Length; i++)
+                        {
+                            region = new RectangleF(region.X + partWidth + 3, region.Y, region.Width, region.Height);
+                            partWidth = DrawString(e.Graphics, toDraw[i], font, eVarColor, region, GetCurrentBoolCentered(scmd) ? centered : standard);
                         }
                     }
-                else if (cmd is CmdBlank2 && txt.StartsWith("["))
-                {
-                    try
-                    {
-                        string[] rgbarray = txt.Replace("[", "").Split(']')[0].Split(',');
-                        SolidBrush b2b = new SolidBrush(Color.Black);
-                        if (rgbarray.Length == 3)
-                            b2b = new SolidBrush(Color.FromArgb(int.Parse(rgbarray[0]), int.Parse(rgbarray[1]), int.Parse(rgbarray[2])));
-                        else if (rgbarray.Length == 4)
-                            b2b = new SolidBrush(Color.FromArgb(int.Parse(rgbarray[0]), int.Parse(rgbarray[1]), int.Parse(rgbarray[2]), int.Parse(rgbarray[3])));
-                        txt = Regex.Replace(txt, @"\[.*?\]", "");
-                        if (txt.Contains("(TROLL)"))
-                            e.Graphics.DrawString(txt.Replace("(TROLL)", ""), e.Font, b2b, e.Bounds, StringFormat.GenericDefault);
-                        else
-                            e.Graphics.DrawString(txt, cmdFont, b2b, e.Bounds, centered);
-                    }
-                    catch { }
-                }
-                else if (cmd is CmdBlank3)
-                {
-                    var jsonObj = JsonConvert.DeserializeObject<CmdBlank3>(JsonConvert.SerializeObject(cmd));
-                    try
-                    {
-                        SolidBrush colorBrush = new SolidBrush(jsonObj.Argb());
-                        e.Graphics.DrawString(txt, cmdFont, colorBrush, e.Bounds, centered);
-                    }
-                    catch { }
-                }
-                else if (txt.Contains("(TROLL)"))
-                    e.Graphics.DrawString(txt.Replace("(TROLL)", ""), e.Font, new SolidBrush(Color.White), e.Bounds, StringFormat.GenericDefault);
-                return;
-            }
-
-            if (!LabelLess.Contains(scmd))
-            {
-                //Draw Index
-                //Region first = DrawString(e.Graphics, $"[{e.Index.ToString()}] ", this.Font, indexcolor, region, new StringFormat(StringFormatFlags.DirectionRightToLeft));
-                Region first = DrawString(e.Graphics, $"[{e.Index.ToString()}] ", font, indexcolor, region, StringFormat.GenericDefault);
-                // Adjust the region we wish to print with a +3 offset.
-                region = new RectangleF(region.X + first.GetBounds(e.Graphics).Width + 3, region.Y, region.Width, region.Height);
-            }
-
-            if (GetBoolCentered(scmd))
-            {
-                e.Graphics.DrawString(lstCommands.Items[e.Index].ToString(), font, color, e.Bounds, centered);
-                return;
-            }
-
-            // Draw the second string (rest of the string, in this case Command type).
-            string cmdText = lstCommands.Items[e.Index].ToString();
-            string[] toDraw;
-            if (cmdText.Contains(':'))
-            {
-                toDraw = lstCommands.Items[e.Index].ToString().Split(':');
-                Region second = DrawString(e.Graphics, toDraw[0], font, color, region, GetCurrentBoolCentered(scmd) ? centered : StringFormat.GenericDefault);
-                region = new RectangleF(region.X + second.GetBounds(e.Graphics).Width + 3, region.Y, region.Width, region.Height);
-                if (toDraw[1].Contains(","))
-                {
-                    toDraw = toDraw[1].Split(',');
-                    Region third = DrawString(e.Graphics, toDraw[0], font, varColor, region, GetCurrentBoolCentered(scmd) ? centered : StringFormat.GenericDefault);
-                    for (int i = 1; i < toDraw.Length; i++)
-                    {
-                        region = new RectangleF(region.X + third.GetBounds(e.Graphics).Width + 3, region.Y, region.Width, region.Height);
-                        third = DrawString(e.Graphics, toDraw[i], font, eVarColor, region, GetCurrentBoolCentered(scmd) ? centered : StringFormat.GenericDefault);
-                    }
+                    else
+                        DrawString(e.Graphics, toDraw[1], font, varColor, region, GetCurrentBoolCentered(scmd) ? centered : standard);
                 }
                 else
-                    DrawString(e.Graphics, toDraw[1], font, varColor, region, GetCurrentBoolCentered(scmd) ? centered : StringFormat.GenericDefault);
+                    DrawString(e.Graphics, cmdText, font, color, region, GetCurrentBoolCentered(scmd) ? centered : standard);
             }
-            else
-                DrawString(e.Graphics, cmdText, font, color, region, GetCurrentBoolCentered(scmd) ? centered : StringFormat.GenericDefault);
         }
 
-        private Region DrawString(Graphics g, string s, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format)
+        private float DrawString(Graphics g, string s, Font font, Brush brush, RectangleF layoutRectangle, StringFormat format)
         {
-            format.SetMeasurableCharacterRanges(new[] { new CharacterRange(0, s.Length) });
-            format.Alignment = StringAlignment.Near;
-            g.DrawString(s, font, brush, layoutRectangle, format);
-            return g.MeasureCharacterRanges(s, font, layoutRectangle, format)[0];
+            using (StringFormat measuredFormat = (StringFormat)format.Clone())
+            {
+                measuredFormat.SetMeasurableCharacterRanges(new[] { new CharacterRange(0, s.Length) });
+                measuredFormat.Alignment = StringAlignment.Near;
+                g.DrawString(s, font, brush, layoutRectangle, measuredFormat);
+                using (Region measured = g.MeasureCharacterRanges(s, font, layoutRectangle, measuredFormat)[0])
+                    return measured.GetBounds(g).Width;
+            }
         }
 
-        private Region DrawRTLString(Graphics g, string s, Font font, Brush brush, RectangleF layoutRectangle)
+        private float DrawRTLString(Graphics g, string s, Font font, Brush brush, RectangleF layoutRectangle)
         {
-            var format = new StringFormat()
+            using (StringFormat format = new StringFormat()
             {
                 Alignment = StringAlignment.Near,
                 FormatFlags = StringFormatFlags.DirectionRightToLeft
-            };
-            format.SetMeasurableCharacterRanges(new[] { new CharacterRange(0, s.Length) });
-            //g.DrawString(s, font, brush, layoutRectangle, format);
-            Region length = g.MeasureCharacterRanges(s, font, layoutRectangle, format)[0];
-            layoutRectangle = new RectangleF(layoutRectangle.Width, layoutRectangle.Y, length.GetBounds(g).Width, layoutRectangle.Height);
-            DrawString(g, s, font, brush, layoutRectangle, format);
-            return length;
+            })
+            {
+                format.SetMeasurableCharacterRanges(new[] { new CharacterRange(0, s.Length) });
+                using (Region length = g.MeasureCharacterRanges(s, font, layoutRectangle, format)[0])
+                {
+                    float width = length.GetBounds(g).Width;
+                    layoutRectangle = new RectangleF(layoutRectangle.Width, layoutRectangle.Y, width, layoutRectangle.Height);
+                    DrawString(g, s, font, brush, layoutRectangle, format);
+                    return width;
+                }
+            }
         }
 
         private void multilineToggleToolStripMenuItem_Click(object sender, EventArgs e)
