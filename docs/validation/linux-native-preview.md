@@ -1,6 +1,7 @@
 # Native Linux preview validation
 
-The native target is separate from the Wine packages and the Windows application.
+The native target is separate from the Windows application. Historical Wine
+packaging is excluded from official releases.
 It uses native Electron and a self-contained .NET 10 backend, with the existing
 pinned Ruffle runtime and SWF. Nothing in the Windows project is retargeted.
 
@@ -69,5 +70,7 @@ live parity. Windows-dependent plugins, account portrait previews, Legionnaire
 and multi-client mode remain unavailable.
 
 Tagged publication now gates the combined release on the native workflow as well
-as Windows and Wine checks. All Linux release assets are labelled beta, while the
-Windows release can be stable. Publication requires explicit release authorization.
+as Windows checks. Publication verifies the four uploaded packages against local
+SHA-256 digests and sizes before removing obsolete assets. Checksums are placed
+in the release notes rather than attached as an extra download. All Linux
+release assets are labelled beta, while the Windows release can be stable. Publication requires explicit release authorization.

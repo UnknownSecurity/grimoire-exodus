@@ -76,13 +76,14 @@ stay untracked.
 ```bash
 # Graphical/headless native startup check; uses a disposable application profile.
 xvfb-run -a linux-native/node_modules/.bin/electron linux-native --smoke-test
-# Package separately from the existing Wine packages and Windows releases.
+# Build the two native Linux release packages.
 npm run pack:linux --prefix linux-native
 ```
 
 Packages use the distinct `grimoire-exodus-native-preview` identity and are
-written under `linux-native/release`. Sandboxing, context isolation and browser
-security stay enabled. No `--no-sandbox` launch mode is provided.
+written under `linux-native/release`. They are the only Linux packages published
+with the Windows ZIP and MSI. Checksums appear in the release notes. Sandboxing,
+context isolation and browser security stay enabled. No `--no-sandbox` launch mode is provided.
 
 The Ruffle frame permits JavaScript function compilation for the emulator's
 synchronous ExternalInterface callbacks. This exception is scoped to the trusted

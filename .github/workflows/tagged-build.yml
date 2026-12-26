@@ -4,17 +4,25 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to rebuild
+        required: true
+        default: v1.9.0
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
   # GitHub release status is independent of the numeric application version.
   PUBLISH_PRERELEASE: "false"
+  RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
 
 jobs:
   build:
@@ -25,8 +33,8 @@ jobs:
       - name: Validate release version
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}" -replace '^v', ''
-          if ("${{ github.ref_name }}" -notmatch '^v\d+\.\d+\.\d+(?:\.\d+)?$') {
+          $version = $env:RELEASE_TAG -replace '^v', ''
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+(?:\.\d+)?$') {
             throw "Release tags must use vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH.REVISION."
           }
           foreach ($source in @("app/Properties/AssemblyInfo.cs", "app/Grimoire.Updater/Properties/AssemblyInfo.cs")) {
@@ -35,6 +43,10 @@ jobs:
             if (-not $match.Success -or [version]$match.Groups[1].Value -ne [version]("$version" + $(if ($version.Split('.').Count -eq 3) { ".0" } else { "" }))) {
               throw "The release tag and client/updater versions must match."
             }
+          }
+          $nativeVersion = (Get-Content linux-native/package.json -Raw | ConvertFrom-Json).version
+          if ([version]$nativeVersion -ne [version]$version) {
+            throw "The release tag and native Linux package version must match."
           }
       - uses: microsoft/setup-msbuild@v2
       - uses: actions/setup-node@v4
@@ -91,160 +103,28 @@ jobs:
           .\tests\Test-ClientSessionIsolation.ps1 -Configuration Release
           .\tests\Test-PluginSdk.ps1 -Configuration Release
           .\tests\Test-RuffleRuntimeCatalog.ps1
-      - name: Compile Linux runtime probes
-        shell: pwsh
-        run: |
-          $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
-          $payload = Join-Path $PWD 'app/bin/Release'
-          $probes = Join-Path $PWD '.tools/linux-runtime-probes'
-          New-Item -ItemType Directory -Path $probes -Force | Out-Null
-          & $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll "/reference:$payload/AxInterop.ShockwaveFlashObjects.dll" "/reference:$payload/Interop.ShockwaveFlashObjects.dll" "/win32manifest:$(Join-Path $PWD 'app/Grimoire.manifest')" "/out:$probes/FlashActivationSmoke.exe" (Join-Path $PWD 'tests/FlashActivationSmoke.cs')
-          if ($LASTEXITCODE -ne 0) { throw 'Linux Flash probe compilation failed.' }
-          & $compiler /nologo /target:exe /platform:x86 "/reference:$payload/Grimoire Exodus.exe" "/reference:$payload/Newtonsoft.Json.dll" "/out:$probes/LegacyGbotCompatibilitySmoke.exe" (Join-Path $PWD 'tests/LegacyGbotCompatibilitySmoke.cs')
-          if ($LASTEXITCODE -ne 0) { throw 'Linux GBot probe compilation failed.' }
-          & $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "/out:$probes/LinuxBrowserSmoke.exe" (Join-Path $PWD 'tests/LinuxBrowserSmoke.cs')
-          if ($LASTEXITCODE -ne 0) { throw 'Linux browser probe compilation failed.' }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Linux-runtime-probes
-          path: .tools/linux-runtime-probes/*.exe
-          if-no-files-found: error
       - name: Package portable payload
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}" -replace '^v', ''
+          $version = $env:RELEASE_TAG -replace '^v', ''
           $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
           if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
           Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
-          .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-packages
           path: |
             dist/*.msi
             dist/*.zip
-            dist/Grimoire-Exodus-Build-*.json
-          if-no-files-found: error
-
-  linux:
-    name: Build and test Linux beta packages
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: Windows-packages
-          path: windows-release
-      - name: Install packaging and headless-test dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes xvfb xauth file desktop-file-utils appstream libarchive-tools zstd shellcheck
-      - name: Build and smoke-test Linux packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          unzip -q "windows-release/Grimoire-Exodus-Portable-$version.zip" -d payload
-          shellcheck linux/*.sh linux/AppRun linux/tests/*.sh
-          bash linux/tests/test-launcher.sh
-          bash linux/build-packages.sh payload "$version" dist all
-          package="dist/Grimoire-Exodus-$version-x86_64.AppImage"
-          "$package" --exodus-smoke-test
-          test_data="$(mktemp -d -t grimoire-exodus-bootstrap.XXXXXX)"
-          trap 'rm -rf -- "$test_data"' EXIT
-          XDG_DATA_HOME="$test_data" xvfb-run --auto-servernum "$package" --exodus-bootstrap-test
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Linux-package
-          path: |
-            dist/*.AppImage
-            dist/*.deb
-            dist/*.pkg.tar.zst
           if-no-files-found: error
 
   linux-native:
     name: Build and test native Linux beta packages
     uses: ./.github/workflows/linux-native-preview.yml
 
-  linux-install:
-    name: Install and test on ${{ matrix.distribution }}
-    needs: linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - distribution: Debian 12
-            image: debian:bookworm
-            format: deb
-          - distribution: Arch Linux
-            image: archlinux:base
-            format: arch
-    container: ${{ matrix.image }}
-    steps:
-      - name: Install desktop test dependencies
-        shell: bash
-        run: |
-          if [ "${{ matrix.format }}" = deb ]; then
-            apt-get update
-            apt-get install -y ca-certificates xvfb xauth
-          else
-            pacman -Syu --noconfirm --needed ca-certificates xorg-server-xvfb xorg-xauth
-          fi
-      - uses: actions/download-artifact@v4
-        with:
-          name: Linux-package
-          path: packages
-      - uses: actions/download-artifact@v4
-        with:
-          name: Linux-runtime-probes
-          path: probes
-      - name: Install, initialize, and remove the package
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ "${{ matrix.format }}" = deb ]; then
-            apt-get install -y ./packages/*.deb
-          else
-            pacman -U --noconfirm packages/*.pkg.tar.zst
-          fi
-          test_data="$(mktemp -d)"
-          probe_bin="$(mktemp -d)"
-          trap 'rm -rf -- "$test_data" "$probe_bin"' EXIT
-          export XDG_DATA_HOME="$test_data"
-          grimoire-exodus --exodus-smoke-test
-          timeout 30m xvfb-run -a grimoire-exodus --exodus-bootstrap-test
-          # A second launch must reuse the prepared prefix.
-          timeout 2m xvfb-run -a grimoire-exodus --exodus-bootstrap-test
-          # Exercise the actual x86 CLR, app-local ActiveX, and GBot binder.
-          payload=/opt/grimoire-exodus/usr/lib/grimoire-exodus
-          wine_runner=/opt/grimoire-exodus/usr/libexec/wine-runtime/AppRun
-          cp probes/*.exe "$probe_bin/"
-          cp "$payload"/*.dll "$probe_bin/"
-          cp "$payload/Flash.ocx" "$probe_bin/"
-          cp "$payload/Grimoire Exodus.exe" "$probe_bin/Grimoire.exe"
-          export WINEPREFIX="$test_data/grimoire-exodus/wine-prefix" WINEDEBUG=-all
-          timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/FlashActivationSmoke.exe"
-          bot_path="$("$wine_runner" winepath -w "$payload/Bot")"
-          timeout 4m xvfb-run -a "$wine_runner" wine "$probe_bin/LegacyGbotCompatibilitySmoke.exe" "$bot_path"
-          home_path="$("$wine_runner" winepath -w "$payload/Resources/Home/index.html")"
-          timeout 2m xvfb-run -a "$wine_runner" wine "$probe_bin/LinuxBrowserSmoke.exe" "$home_path"
-          timeout 2m "$wine_runner" wineserver -w
-          touch "$test_data/preserve-on-uninstall"
-          if [ "${{ matrix.format }}" = deb ]; then
-            dpkg --remove grimoire-exodus
-          else
-            pacman -R --noconfirm grimoire-exodus
-          fi
-          test -f "$test_data/preserve-on-uninstall"
-          test -d "$test_data/grimoire-exodus/wine-prefix"
-
   release:
     name: Publish complete release
-    needs: [build, linux, linux-install, linux-native]
+    needs: [build, linux-native]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -255,23 +135,25 @@ jobs:
           pattern: "*-package*"
           merge-multiple: true
           path: dist
-      - name: Verify packages and generate combined checksums
+      - name: Verify the four packages and generate checksums
         shell: bash
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           cd dist
-          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst" "Grimoire-Exodus-Build-$version.json")
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
           for file in "${files[@]}"; do test -s "$file"; done
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-      - name: Publish all packages together
+      - name: Publish verified packages and remove obsolete assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
+          version="${tag#v}"
           notes="docs/releases/$tag.md"
           test -f "$notes"
           case "$PUBLISH_PRERELEASE" in
@@ -279,17 +161,42 @@ jobs:
             false) release_flags=(--prerelease=false --latest) ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
+          files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
+          packages=()
+          for file in "${files[@]}"; do packages+=("dist/$file"); done
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+            gh release upload "$tag" "${packages[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" dist/*.msi dist/*.zip dist/*.AppImage dist/*.deb dist/*.pkg.tar.zst dist/Grimoire-Exodus-Build-*.json dist/SHA256SUMS.txt --title "Grimoire Exodus $tag" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "${packages[@]}" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[] | select(.name | test("\\.(AppImage|deb|pkg\\.tar\\.zst)$")) | [.id, .name] | @tsv' |
+          metadata="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
+          for file in "${files[@]}"; do
+            expected="sha256:$(sha256sum "dist/$file" | cut -d ' ' -f 1)"
+            actual="$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .digest' <<< "$metadata")"
+            test "$actual" = "$expected"
+            size="$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .size' <<< "$metadata")"
+            test "$size" -eq "$(stat -c %s "dist/$file")"
+          done
+          allowed="$(jq -nc --args '$ARGS.positional' "${files[@]}")"
           while IFS=$'\t' read -r id name; do
             case "$name" in
-              *native*) label="Linux beta - Native (without Wine) - $name" ;;
-              *) label="Linux beta - Wine compatibility - $name" ;;
+              *.msi) label="Windows installer (.msi)" ;;
+              *.zip) label="Windows portable (.zip)" ;;
+              *.deb) label="Native Linux beta - Debian / Ubuntu (.deb)" ;;
+              *.pkg.tar.zst) label="Native Linux beta - Arch (.pkg.tar.zst)" ;;
             esac
             gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/assets/$id" -f "label=$label" >/dev/null
-          done
-          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
+          done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | [.id, .name] | @tsv' <<< "$metadata")
+          # Replacements have all passed digest and size checks before cleanup.
+          while read -r id; do
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name) | not) | .id' <<< "$metadata")
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets | length' | grep -qx 4
+          release_notes="$RUNNER_TEMP/release-notes.md"
+          cat "$notes" > "$release_notes"
+          {
+            printf '\n\n## Package checksums (SHA-256)\n\nBuilt from [%s](https://github.com/%s/commit/%s).\n\n```text\n' "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            cat dist/SHA256SUMS.txt
+            printf '```\n'
+          } >> "$release_notes"
+          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$release_notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"

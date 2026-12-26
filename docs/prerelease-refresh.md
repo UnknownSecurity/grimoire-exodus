@@ -1,15 +1,20 @@
 # Same-version prerelease refreshes
 
+Current releases publish only ZIP, MSI, native DEB and native Arch packages.
+They do not attach a build manifest, so same-version rebuilds require a manual
+download. The optional manifest support below remains compatible with older
+prereleases; a missing manifest never authorizes an automatic refresh.
+
 With experimental updates enabled, the updater checks a verified build manifest
 for a published prerelease whose numeric version matches the installed client.
 Different application content offers a refresh through the existing download,
 SHA-256 verification, restart confirmation and updater flow. Matching content
 remains installed. Stable releases retain numeric-version comparison.
 
-The tagged workflow creates `Grimoire-Exodus-Build-<version>.json` after packaging
+The earlier tagged workflow created `Grimoire-Exodus-Build-<version>.json` after packaging
 Windows. It contains the version, both Windows package digests and hashes for the
 main executable, game bridge, plugin SDK and packaged Shell entry point. The
-manifest is included in the combined checksums and published beside the packages.
+manifest was included in the combined checksums and published beside the packages.
 Only these fixed application files are read locally; account and bot data are
 outside the comparison. Local development builds may differ from published builds.
 

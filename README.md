@@ -6,7 +6,7 @@ Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It 
 
 Version **1.9.0** includes Home → Account for saved credentials and Bots → Legionnaire for up to four supporters, with four character previews per page. Support is optional; its client tabs stay visible and locked until support is paused. The Bot Repository includes account sign-in, protected Remember me, automatic local downloads, reviewed submissions, search, upvotes, reports and Contribution Points. Owners can immediately delete drafts and withdrawn versions, alongside seven-day automatic cleanup. The refreshed packages include the current Ruffle integration and diagnostics work; crowded-room animation performance gains remain unmeasured. See [release notes](docs/releases/v1.9.0.md) and [repository deletion validation](docs/validation/repository-deletion.md).
 
-Version **1.9.0** adds Release Notes, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics, animated documentation and practical examples; the reusable Plugin SDK 1.1; and modern sidebar Settings with version selection. The Windows release is stable; all Linux downloads are beta. Existing 1.9.0 users should download the refreshed packages manually because the numeric version is unchanged. [Same-version prerelease refresh detection](docs/prerelease-refresh.md) remains available for future experimental releases. The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
+Version **1.9.0** adds Release Notes, published GitHub release history and the official Artix Calendar to Home; a compact Plugin Studio with live C# diagnostics, animated documentation and practical examples; the reusable Plugin SDK 1.1; and modern sidebar Settings with version selection. The Windows release is stable; all Linux downloads are beta. Existing 1.9.0 users should download these same-version rebuilds manually; the four-package release does not publish optional [prerelease refresh metadata](docs/prerelease-refresh.md). The Legacy UI, existing DLL plugin APIs, Flash runtime bridge and legacy `.gbot` behavior remain supported.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -53,7 +53,6 @@ Use the dedicated Exodus developer CLI from PowerShell:
 .\exodus.ps1 dev
 .\exodus.ps1 runtime
 .\exodus.ps1 installer
-.\exodus.ps1 appimage
 .\exodus.ps1 version -Part patch
 .\exodus.ps1 plugin -Name MyPlugin
 .\exodus.ps1 man
@@ -63,30 +62,31 @@ Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default out
 
 `installer` builds Release in an isolated staging directory and creates `dist\Grimoire-Exodus-Setup-<version>.msi` with WiX Toolset 3.14.1. Setup offers an optional desktop shortcut and a **Launch Grimoire Exodus** checkbox on its final page. Writable settings, hotkeys, sets, plugins, the encrypted account vault, and its bounded character visuals live under `%LOCALAPPDATA%\Grimoire Exodus`, while user-managed GBots live under `Documents\Grimoire\Bot`, so an installation under Program Files runs without administrator rights. Both WiX and the Flash archive are downloaded into the ignored `.tools` cache and verified with pinned SHA-256 hashes. Tagged GitHub releases publish both the native MSI and a portable ZIP made from the same validated payload.
 
-`appimage` builds the Release payload and packages it in WSL as `dist\Grimoire-Exodus-<version>-x86_64.AppImage`. Tagged releases build the same artifact on Ubuntu, run its packaged-runtime smoke test, add it to the GitHub release, and include it in `SHA256SUMS.txt`.
-
 ## Linux packages
 
-A beta [native Linux preview](linux-native/README.md) runs the Vue shell
-and Ruffle game client without Wine. It has separate Debian and Arch packaging
-and application data. AQW login startup, handlers for the checked-in GBot command
-types, background farming workers, desktop-keyring accounts and portable SDK
-plugins are implemented. Authenticated gameplay still needs live qualification;
-Legionnaire and multi-client support remain pending. All Linux downloads are beta,
-including the separate native packages published alongside the Wine packages.
+Official releases contain exactly four package assets: a Windows portable `.zip`,
+a Windows `.msi`, a native Debian/Ubuntu `.deb`, and a native Arch `.pkg.tar.zst`.
+Checksums are listed in the release notes. Wine packages and AppImages are no
+longer published.
 
-Debian/Ubuntu `.deb` and Arch `.pkg.tar.zst` packages are built with `.\exodus.ps1 linux`. They use the same pinned Wine runtime as the AppImage; these are compatibility packages, not a native Linux port. See [Linux installation and validation](linux/README.md).
-
-The x86_64 AppImage contains the validated Windows portable payload and a pinned, self-contained Wine runtime, so a separate Wine installation is not required. It is intended for x86_64 desktop distributions such as Debian, Ubuntu, Fedora, and Arch; local validation uses Ubuntu under WSL. See the [Linux validation record](docs/validation/linux-packages.md) for completed checks and remaining distro coverage. Make it executable and run it:
+The beta [native Linux client](linux-native/README.md) runs the Vue shell and
+Ruffle game client with native Electron and a self-contained .NET 10 backend.
+It includes GBot command handlers, background farming workers, desktop-keyring
+accounts and portable SDK plugins. An unlocked desktop keyring is required for
+saved accounts. Authenticated gameplay still needs live qualification;
+Legionnaire and multi-client support remain pending. All Linux downloads are beta.
+See the [native validation record](docs/validation/linux-native-preview.md).
 
 ```bash
-chmod +x Grimoire-Exodus-1.9.0-x86_64.AppImage
-./Grimoire-Exodus-1.9.0-x86_64.AppImage
+# Debian / Ubuntu
+sudo apt install ./grimoire-exodus-linux-native_1.9.0_amd64.deb
+# Arch
+sudo pacman -U ./grimoire-exodus-native-preview-1.9.0-1-x86_64.pkg.tar.zst
 ```
 
-Microsoft supports WebView2 only on Windows, so the Linux launcher deliberately uses Grimoire's legacy shell. The bundled Flash client, existing bot engine, GBot format, tools, and local Account Locker remain the same. Linux state is stored under `${XDG_DATA_HOME:-~/.local/share}/grimoire-exodus`; account data and the Wine prefix stay on the local machine and are never written into the AppImage or source tree. See [linux/README.md](linux/README.md) for the reproducible build and smoke-test commands.
-
-The first launch silently prepares an isolated native .NET Framework 4.8 Wine prefix from checksum-pinned offline installers and may take several minutes. It needs no separate Wine installation or first-run download; later launches reuse the prepared prefix.
+Native build commands are documented in [linux-native/README.md](linux-native/README.md).
+The old compatibility tooling under `linux/` is retained for historical builds
+and is excluded from the release workflow.
 
 The compact **Quick Load** toolbar button opens a searchable, scrollable selector that combines official GBots bundled in the release `Bot` directory with user-managed GBots in `Documents\Grimoire\Bot` and sorts them by name. Existing bots from the previous `%LOCALAPPDATA%\Grimoire Exodus\Bots` or portable `Bots` locations are copied into the Documents folder on first use without overwriting files already there.
 

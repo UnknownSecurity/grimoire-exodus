@@ -1,4 +1,8 @@
-# Linux beta client packages
+# Historical Wine compatibility packages
+
+These builds are no longer published. Official Linux releases use the
+[native Debian/Ubuntu and Arch packages](../linux-native/README.md). The commands
+below document the retained compatibility tooling for historical builds.
 
 These Wine compatibility builds are beta. Separate [native Linux beta builds](../linux-native/README.md)
 run without Wine and have their own package identity and feature limitations.
@@ -16,8 +20,8 @@ An X11 display is required; Wayland desktops need XWayland.
 
 ## Install and run
 
-Download the appropriate package from the official release and verify it against
-that release's `SHA256SUMS.txt`. Then use one of:
+For an older release that includes these packages, verify its published checksums
+before installing. Then use one of:
 
 ```bash
 # Debian / Ubuntu
