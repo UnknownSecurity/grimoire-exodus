@@ -146,8 +146,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="pageRoot" class="workbench-panel accounts-page" :aria-label="isLegionnaire ? 'Legionnaire' : 'Account'">
-    <header class="workbench-title"><div><h1>{{ isLegionnaire ? 'Legionnaire' : 'Account' }} <small>{{ accounts.length }} saved<template v-if="isLegionnaire"> · {{ slots.filter(slot => slot.accountId).length }}/4 supporters</template></small></h1><p>{{ isLegionnaire ? 'Select up to four saved characters to support your active account.' : 'Save your characters, manage their details, and choose an account to use.' }}</p></div><button v-if="!isLegionnaire" class="primary" type="button" :disabled="busy" @click="openAdd"><CirclePlus :size="15" />Add account</button><button v-else type="button" @click="emit('manage-accounts')">Manage accounts</button></header>
+  <section ref="pageRoot" class="workbench-panel accounts-page" :aria-label="isLegionnaire ? 'Legionnaire' : 'Account Manager'">
+    <header class="workbench-title"><div><h1>{{ isLegionnaire ? 'Legionnaire' : 'Account Manager' }} <small>{{ accounts.length }} saved<template v-if="isLegionnaire"> · {{ slots.filter(slot => slot.accountId).length }}/4 supporters</template></small></h1><p>{{ isLegionnaire ? 'Select up to four saved characters to support your active account.' : 'Save your characters, manage their details, and choose an account to use.' }}</p></div><button v-if="!isLegionnaire" class="primary" type="button" :disabled="busy" @click="openAdd"><CirclePlus :size="15" />Add account</button><button v-else type="button" @click="emit('manage-accounts')">Manage accounts</button></header>
     <form v-if="isLegionnaire" class="account-controls" @submit.prevent="configure()">
       <SquishSwitch :checked="enabled" label="Support enabled" aria-label="Support enabled" :width="30" :height="18" :disabled="busy" @change="toggleSupport" />
       <label>Support type<select v-model="supportType" :disabled="busy" @change="configure()"><option value="requested">When Requested</option><option value="follow">Auto Follow</option></select></label>
@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
           <button v-if="!isLegionnaire" class="account-use" type="button" :disabled="busy || Boolean(useBlockedReason(account))" :title="useBlockedReason(account) || (store.snapshot.multiClientEnabled ? 'Open or switch to this account’s client tab' : 'Use this account')" @click="action('use', { id: account.id })">{{ isUsing(account) ? 'Using account' : 'Use account' }}</button>
           <footer v-if="isLegionnaire"><SquishSwitch :checked="Boolean(slotFor(account)?.enabled)" label="Support" :aria-label="`Support with ${account.label || account.username}`" :width="28" :height="16" :disabled="busy || Boolean(sessionFor(account) && !slotFor(account))" @change="selectSupport(account, $event)" /><button v-if="slotFor(account) && !slotFor(account)?.enabled" class="pause-support" type="button" :disabled="busy" :aria-label="`Unassign support for ${account.label || account.username}`" @click="action('support', { id: account.id, selected: false, remove: true })">Unassign</button></footer>
         </template>
-        <div v-else-if="isLegionnaire" class="account-empty"><ShieldCheck :size="28" /><strong>{{ loading ? 'Loading accounts…' : 'No saved character' }}</strong><small>Add characters in Home → Account</small></div>
+        <div v-else-if="isLegionnaire" class="account-empty"><ShieldCheck :size="28" /><strong>{{ loading ? 'Loading accounts…' : 'No saved character' }}</strong><small>Add characters in Home → Account Manager</small></div>
         <button v-else class="account-empty" type="button" :disabled="busy" @click="openAdd"><CirclePlus :size="28" /><strong>{{ loading ? 'Loading accounts…' : 'Add account' }}</strong><small>Save a character to use</small></button>
       </SpotlightCard>
     </div>

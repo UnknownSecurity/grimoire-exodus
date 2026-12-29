@@ -9,6 +9,8 @@ using Grimoire.Tools;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Linq;
+using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,7 +21,10 @@ internal static class ClientSessionIsolationSmoke
     {
         try
         {
+            TestDisabledCaptureInitialization();
+            TestSpammerContinuationContext();
             Run();
+            TestOptionReloads();
             Console.WriteLine("PASS: client context, identity and account reservations, mutable state, load state, and disposal are isolated.");
             return 0;
         }
@@ -28,6 +33,74 @@ internal static class ClientSessionIsolationSmoke
             Console.Error.WriteLine(exception);
             return 1;
         }
+    }
+
+    private static void TestDisabledCaptureInitialization()
+    {
+        Exception failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using (var session = new ClientSession("Synthetic capture boundary", new FakeFlashBridge("capture")))
+                using (ClientSessionContext.Push(session))
+                {
+                    InitializeProxyHandlers();
+                    AssertEqual<SynchronizationContext>(null, SynchronizationContext.Current, "The capture fixture did not start on a clean worker.");
+                    session.PacketDispatcher.SendToServer("synthetic-disabled-capture").GetAwaiter().GetResult();
+                    AssertEqual<SynchronizationContext>(null, SynchronizationContext.Current,
+                        "Sending with capture disabled constructed UI and installed a worker synchronization context.");
+                }
+            }
+            catch (Exception exception) { failure = exception; }
+            finally
+            {
+                foreach (System.Windows.Forms.Form form in System.Windows.Forms.Application.OpenForms.Cast<System.Windows.Forms.Form>().ToArray())
+                    form.Dispose();
+                SynchronizationContext.SetSynchronizationContext(null);
+            }
+        });
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.IsBackground = true;
+        thread.Start();
+        if (!thread.Join(5000)) throw new InvalidOperationException("Disabled-capture initialization did not complete.");
+        if (failure != null) throw new InvalidOperationException("Disabled-capture initialization failed.", failure);
+    }
+
+    private static void TestSpammerContinuationContext()
+    {
+        var unpumped = new UnpumpedContext();
+        var bridge = new FakeFlashBridge("continuation") { ContextOnFirstSend = unpumped };
+        using (var session = new ClientSession("Synthetic continuation boundary", bridge))
+        {
+            using (ClientSessionContext.Push(session)) InitializeProxyHandlers();
+            try
+            {
+                session.PacketSpammer.Start(new List<string> { "synthetic-continuation" }, 5);
+                WaitUntil(() => bridge.GameFunctionCallCount >= 3,
+                    "A packet send installed an unpumped context and stranded the spammer delay continuation.");
+                AssertEqual(0, unpumped.Posts, "The background spammer captured a sender-installed synchronization context.");
+                session.PacketSpammer.Stop();
+                Task worker = (Task)typeof(Spammer).GetField("_spamTask", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(session.PacketSpammer);
+                AssertCompletes(worker, "Spammer cancellation was stranded on an unpumped sender context.");
+            }
+            finally
+            {
+                session.PacketSpammer.Stop();
+                unpumped.Drain();
+            }
+        }
+    }
+
+    private sealed class UnpumpedContext : SynchronizationContext
+    {
+        private readonly ConcurrentQueue<Tuple<SendOrPostCallback, object>> callbacks = new ConcurrentQueue<Tuple<SendOrPostCallback, object>>();
+        private int posts;
+        public int Posts { get { return Volatile.Read(ref posts); } }
+        public override void Post(SendOrPostCallback callback, object state)
+        { Interlocked.Increment(ref posts); callbacks.Enqueue(Tuple.Create(callback, state)); }
+        public void Drain()
+        { Tuple<SendOrPostCallback, object> item; while (callbacks.TryDequeue(out item)) item.Item1(item.Item2); }
     }
 
     private static void Run()
@@ -112,6 +185,11 @@ internal static class ClientSessionIsolationSmoke
             AssertEqual("Client 01", first.DisplayName, "Logging out did not restore the client's generic title.");
             AssertEqual(false, first.IsAssignedToAccount("account-one", "first"), "Logging out did not release the account reservation.");
             AssertEqual(true, second.IsAssignedToAccount("account-two", "second"), "Logging out one client released another client's account.");
+            // Keep packet-routing fixtures independent of option effects; reloads have a dedicated exercise below.
+            first.OptionState.ProvokeMonsters = false;
+            first.OptionState.PacketSpam = false;
+            first.OptionState.Untarget = false;
+            first.OptionState.WalkSpeed = 8;
             using (ClientSessionContext.Push(first))
                 Player.IsLoggedIn = true;
             AssertEqual("first", first.DisplayName, "Logging back in did not restore the detected character title.");
@@ -201,6 +279,7 @@ internal static class ClientSessionIsolationSmoke
                 && second.PacketSpammer.LastError == null
                 && DateTime.UtcNow < spamDeadline)
             {
+                System.Windows.Forms.Application.DoEvents();
                 Thread.Sleep(10);
             }
             if (first.PacketSpammer.LastError != null || second.PacketSpammer.LastError != null)
@@ -326,6 +405,43 @@ internal static class ClientSessionIsolationSmoke
         AssertCompletes(secondOptionsTask, "Manager disposal did not cancel the remaining option worker.");
     }
 
+    private static void TestOptionReloads()
+    {
+        var bridge = new FakeFlashBridge("option-owner");
+        var otherBridge = new FakeFlashBridge("unrelated");
+        Task worker = null;
+        using (var session = new ClientSession("Synthetic options", bridge, new Bot()))
+        using (var other = new ClientSession("Other synthetic options", otherBridge, new Bot()))
+        using (ClientSessionContext.Push(session))
+        {
+            session.GameState.IsLoggedIn = true;
+            OptionsManager.InfiniteRange = true; OptionsManager.LagKiller = true;
+            OptionsManager.DisableAnimations = true; OptionsManager.HidePlayers = true;
+            worker = OptionsManager.ApplySettings();
+            string[] callbacks = { "SetInfiniteRange", "SetLagKiller", "DisableAnimations", "DestroyPlayers" };
+            WaitUntil(() => callbacks.All(name => bridge.Calls(name) >= 2), "Initial client options were not applied.");
+            session.GameState.IsLoggedIn = false;
+            AutoRelogin.OptionsCheck(false);
+            AssertEqual(true, session.OptionState.LagKiller && session.OptionState.DisableAnimations && session.OptionState.HidePlayers && session.OptionState.InfiniteRange,
+                "Preparing relogin cleared desired client options.");
+            int[] before = callbacks.Select(bridge.Calls).ToArray();
+            session.GameState.IsLoggedIn = true;
+            WaitUntil(() => callbacks.Select((name,index) => bridge.Calls(name)>before[index]).All(value=>value), "Relogin did not reapply all desired client options.");
+            bridge.MapLoaded = false;
+            int mapReads = bridge.LoadingReads;
+            WaitUntil(() => bridge.LoadingReads > mapReads, "Map loading was not observed.");
+            before = callbacks.Select(bridge.Calls).ToArray();
+            bridge.MapLoaded = true;
+            WaitUntil(() => callbacks.Select((name,index) => bridge.Calls(name)>before[index]).All(value=>value), "A recreated map did not receive client options.");
+            before = callbacks.Select(bridge.Calls).ToArray();
+            Task.Run(() => new Grimoire.Networking.Handlers.HandlerSkills().Handle(null)).GetAwaiter().GetResult();
+            WaitUntil(() => callbacks.Select((name,index) => bridge.Calls(name)>before[index]).All(value=>value), "Character/skill reload did not reapply client options.");
+            AssertEqual(0, otherBridge.Calls("SetInfiniteRange") + otherBridge.Calls("SetLagKiller") + otherBridge.Calls("DisableAnimations") + otherBridge.Calls("DestroyPlayers"), "Reapplied options crossed client sessions.");
+            session.Dispose();
+            AssertCompletes(worker, "Client option reapplication did not stop with the session.");
+        }
+    }
+
     private static void AssertCompletes(Task task, string message)
     {
         if (task == null)
@@ -339,7 +455,10 @@ internal static class ClientSessionIsolationSmoke
     {
         DateTime deadline = DateTime.UtcNow.AddSeconds(5);
         while (!condition() && DateTime.UtcNow < deadline)
+        {
+            System.Windows.Forms.Application.DoEvents();
             Thread.Sleep(10);
+        }
         if (!condition())
             throw new InvalidOperationException(message);
     }
@@ -445,8 +564,15 @@ internal static class ClientSessionIsolationSmoke
     private sealed class FakeFlashBridge : IFlashBridge
     {
         private readonly string identity;
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string,int> calls = new System.Collections.Concurrent.ConcurrentDictionary<string,int>();
+        public volatile bool MapLoaded = true;
+        private int loadingReads;
+        public int LoadingReads { get { return Volatile.Read(ref loadingReads); } }
+        public int Calls(string name) { int count; return calls.TryGetValue(name, out count) ? count : 0; }
+        private void Record(string name) { calls.AddOrUpdate(name, 1, (key,value) => value+1); }
 
         private int gameFunctionCallCount;
+        public SynchronizationContext ContextOnFirstSend;
         private int lastFrameRate = int.MinValue;
 
         public FakeFlashBridge(string identity)
@@ -498,6 +624,8 @@ internal static class ClientSessionIsolationSmoke
 
         public T Call<T>(string function, params object[] args)
         {
+            Record(function);
+            if (function == "MapLoadComplete" && typeof(T) == typeof(bool)) { bool loaded = MapLoaded; if (!loaded) Interlocked.Increment(ref loadingReads); return (T)(object)loaded; }
             if (function == "SetFPS" && args != null && args.Length == 1)
                 Volatile.Write(ref lastFrameRate, Convert.ToInt32(args[0]));
             return typeof(T) == typeof(string) ? (T)(object)identity : default(T);
@@ -505,6 +633,7 @@ internal static class ClientSessionIsolationSmoke
 
         public object Call(string function, Type resultType, params object[] args)
         {
+            Record(function);
             return resultType == typeof(string) ? identity : null;
         }
 
@@ -515,12 +644,14 @@ internal static class ClientSessionIsolationSmoke
 
         public string CallString(string function, params object[] args)
         {
+            Record(function);
             return identity;
         }
 
         public string CallGameFunction(string path, params object[] args)
         {
-            Interlocked.Increment(ref gameFunctionCallCount);
+            if (Interlocked.Increment(ref gameFunctionCallCount) == 1 && ContextOnFirstSend != null)
+                SynchronizationContext.SetSynchronizationContext(ContextOnFirstSend);
             return identity;
         }
 

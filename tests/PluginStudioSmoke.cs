@@ -87,6 +87,7 @@ public class CustomCommand : IBotCommand { public Task Execute(IBotEngine engine
             Assert(loader.Load(), "Legacy plugin loader failed: " + loader.LastError);
             Assert(!new GrimoirePlugin(legacyPath).Load(), "Duplicate plugin loading was accepted.");
             Assert(loader.Unload(), "Legacy plugin cleanup failed.");
+            CheckPluginCatalog(legacyPath);
             var command = (IBotCommand)Activator.CreateInstance(Assembly.Load(legacyBuild.Assembly).GetType("CustomCommand"));
             bool disallowed = false;
             try { JsonConvert.SerializeObject(command, BotJson.CreateSettings()); }
@@ -112,6 +113,34 @@ public class CustomCommand : IBotCommand { public Task Execute(IBotEngine engine
         catch (Exception exception) { Console.Error.WriteLine(exception); return 1; }
         // The process retains Assembly.LoadFile DLLs. The PowerShell runner cleans
         // this unique fixture after this process has exited and released the file.
+    }
+    private static void CheckPluginCatalog(string fixture)
+    {
+        var type = typeof(Root).Assembly.GetType("Grimoire.Tools.Plugins.PluginCatalog");
+        var catalog = Activator.CreateInstance(type, new object[] { Path.GetDirectoryName(fixture) });
+        Func<JArray> entries = () => (JArray)((JObject)type.GetMethod("GetState").Invoke(catalog, null))["plugins"];
+        Assert(entries().Count == 2 && entries().All(item => (bool)item["official"] && !(bool)item["loaded"]), "Official catalog is incorrect.");
+        Assert(!entries().ToString().Contains(Path.GetDirectoryName(fixture)), "Catalog exposed filesystem paths.");
+        foreach (var method in new[] { "Load", "Unload" })
+        {
+            bool rejected = false;
+            try { type.GetMethod(method).Invoke(catalog, method == "Load" ? new object[] { fixture, null } : new object[] { fixture }); }
+            catch (TargetInvocationException exception) { rejected = exception.InnerException is ArgumentException; }
+            Assert(rejected, "Catalog accepted an arbitrary path instead of a catalog ID.");
+        }
+        bool needsClient = false;
+        try { type.GetMethod("Load").Invoke(catalog, new object[] { "official-mcp", null }); }
+        catch (TargetInvocationException exception) { needsClient = exception.InnerException is InvalidOperationException; }
+        Assert(needsClient, "Official load accepted no client.");
+        type.GetMethod("AddPickedFile").Invoke(catalog, new object[] { fixture });
+        type.GetMethod("AddPickedFile").Invoke(catalog, new object[] { fixture });
+        Assert(entries().Count == 3, "Browsing the same library duplicated its catalog entry.");
+        string id = (string)entries().Last["id"];
+        type.GetMethod("Load").Invoke(catalog, new object[] { id, null });
+        Assert((bool)entries().Last["loaded"] && (string)entries().Last["state"] == "Loaded", "Manager failed to load a legacy DLL without an SDK client.");
+        type.GetMethod("Unload").Invoke(catalog, new object[] { id });
+        Assert(!(bool)entries().Last["loaded"], "Manager failed to unload a legacy DLL.");
+        Console.WriteLine("PASS: official catalog IDs, path privacy, client requirement and legacy DLL manager lifecycle.");
     }
     private static void Assert(bool value, string message) { if (!value) throw new Exception(message); }
     private static void Reject(Action action, string message)

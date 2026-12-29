@@ -12,7 +12,7 @@ namespace Grimoire
 {
     internal static class Program
     {
-        public static string versionDate = "2026-12-21";
+        public static string versionDate = "2026-12-27";
 
         public static string flashVersion;
 

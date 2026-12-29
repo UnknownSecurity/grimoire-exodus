@@ -45,9 +45,10 @@ internal static class HomeContentSmoke
 { 'id':3,'draft':true,'html_url':'https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/draft' },
 { 'id':4,'html_url':'https://evil.example/releases/tag/evil' }]"));
             Assert(releases.Count == 2 && releases[0].Value<bool>("prerelease") && releases[1].Value<string>("body") == "Historical description", "Published release history was filtered as installer payloads.");
-            Assert(UpdateService.CurrentDisplayVersion == "1.9.0", "The application version must remain numeric.");
+            Version applicationVersion;
+            Assert(Version.TryParse(UpdateService.CurrentDisplayVersion, out applicationVersion), "The application version must remain numeric.");
             Assert(typeof(HomeContentService).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-                .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion == "1.9.0", "Application metadata contains a release-channel suffix.");
+                .Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single().InformationalVersion == UpdateService.CurrentDisplayVersion, "Application metadata must match the numeric display version without a release-channel suffix.");
             Assert(UpdateService.IsInstalledRelease(Release(true))
                 && UpdateService.IsInstalledRelease(Release(false)), "Installed version detection must be independent of GitHub release status.");
             Console.WriteLine("Home content parser, source boundaries and numeric application version: PASS");

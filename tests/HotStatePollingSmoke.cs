@@ -136,6 +136,7 @@ internal static class HotStatePollingSmoke
             object value = null;
             switch(function)
             {
+                case "MapLoadComplete": value = true; break;
                 case "GetHotState": value = Json ?? ("{\"protocol\":1,\"ready\":true,\"health\":"+Health+",\"healthMax\":100,\"mana\":50,\"manaMax\":60,\"state\":1,\"hasTarget\":true,\"targetSelf\":false,\"walkSpeed\":8,\"cutscenes\":0,\"mapLoaded\":true}"); break;
                 case "ApplyHotOption": value = FailOption ? null : new JObject(new JProperty("protocol",1), new JProperty("applied",true), new JProperty("option",args[0]),new JProperty("value",args[1]),new JProperty("changed",true)).ToString(); break;
                 case "Health": value = 42; break; case "Mana": value = 21; break;

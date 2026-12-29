@@ -49,6 +49,7 @@ test.beforeEach(async ({ page }) => {
         const reply = (result: unknown, error?: string) => listeners.forEach(listener => listener({ data:
           { protocol: message.protocol, id: message.id, ok: !error, result, error: error ? { code: "TEST", message: error } : undefined } }));
         let result: unknown = { accepted: true };
+        if (message.method === 'ui.notifications.sync') result = { shown: Boolean((window as any).acceptNativeNotifications) };
         if (message.method === 'ui.tooltip.show') {
           if (testHost.rejectNativeTooltip) { queueMicrotask(() => reply(undefined, 'Preview native tooltip failure')); return; }
           result = { shown: true };
@@ -89,6 +90,9 @@ test.beforeEach(async ({ page }) => {
     const browserWindow = window as unknown as { chrome?: { webview?: typeof channel } };
     browserWindow.chrome = browserWindow.chrome ?? {};
     browserWindow.chrome.webview = channel;
+    (window as any).closeNativeNotification = (id: string) => listeners.forEach(listener => listener({ data: {
+      protocol: '1.0', event: 'ui.notification.closed', sequence: frameSequence++, payload: { id }
+    } }));
   });
   await page.route("**/Brand/**", route => route.fulfill({ path: path.resolve("../app/Resources/Brand", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
   await page.route("**/Home/images/**", route => route.fulfill({ path: path.resolve("../app/Resources/Home/images", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
@@ -147,23 +151,20 @@ for (const colorScheme of ['dark', 'light'] as const) {
 }
 
 for (const width of [960, 1130]) {
-  test(`carousel controls share the action row at ${width}×620`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 620 });
-    await page.goto("/");
-    await expect(page.getByText("v1.9.0", { exact: true })).toBeVisible();
-    for (const label of ["Show 1.9.0", "Show Plugin SDK 1.1", "Show Official Artix calendar"]) {
-      await page.getByRole("button", { name: label, exact: true }).click();
-      const action = await page.locator(".news-carousel .hero-actions").boundingBox();
-      const controls = await page.locator(".carousel-controls").boundingBox();
-      const hero = await page.locator(".news-carousel").boundingBox();
-      expect(action).not.toBeNull(); expect(controls).not.toBeNull(); expect(hero).not.toBeNull();
-      expect(Math.abs((controls!.y + controls!.height / 2) - (action!.y + action!.height / 2))).toBeLessThanOrEqual(2);
-      expect(controls!.x).toBeGreaterThan(action!.x + action!.width);
-      expect(controls!.y + controls!.height).toBeLessThanOrEqual(hero!.y + hero!.height);
-    }
-    expect(await page.locator(".news-carousel").evaluate(element=>element.nextElementSibling?.classList.contains("android-promo"))).toBe(true);
-    await page.screenshot({ path: `../.tools/ui-validation-artifacts/carousel-${width}.png` });
-  });
+  for (const colorScheme of ["dark", "light"] as const) {
+    test(`Release Notes has no hero at ${width}×620 (${colorScheme})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 620 });
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/");
+      await expect(page.getByRole("region", { name: "Release Notes", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Account Manager", exact: true })).toBeVisible();
+      await expect(page.locator('.home-hero, .news-carousel, [aria-roledescription="carousel"]')).toHaveCount(0);
+      const promo = page.locator('.android-promo');
+      expect(await promo.evaluate(element => element.previousElementSibling === null)).toBe(true);
+      expect(await page.locator('.home-workspace').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await page.screenshot({ path: `../.tools/ui-validation-artifacts/home-no-hero-${width}-${colorScheme}.png` });
+    });
+  }
 
   test(`release Markdown is readable at ${width}×620`, async ({ page }) => {
     await page.setViewportSize({ width, height: 620 });
@@ -377,16 +378,6 @@ test("Plugin documentation has collapsible section navigation", async ({page})=>
   await expect(navigation).toBeVisible();
 });
 
-test("hero transitions animate normally and respect reduced motion",async({page})=>{
-  await page.emulateMedia({reducedMotion:"no-preference"}); await page.goto("/");
-  await page.getByRole("button",{name:"Show Plugin SDK 1.1",exact:true}).click();
-  await expect(page.locator(".hero-copy h1")).toHaveText("Build your own Grimoire plugins.");
-  await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0.25s, 0.25s, 0.25s");
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await expect(page.locator(".carousel-dot[aria-current=true]")).toHaveCSS("transition-duration","0s");
-});
-
-
 test("same-version refreshed prerelease can be selected for installation", async ({page}) => {
   await page.setViewportSize({width:960,height:620});
   await page.goto("/?refreshed");
@@ -408,11 +399,10 @@ for (const colorScheme of ["dark", "light"] as const) {
     await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
     const toast = page.locator(".swipe-toast");
     await expect(toast.getByRole("status")).toHaveText("Bot started");
-    await expect.poll(() => page.evaluate(() => {
-      const bottom = document.querySelector(".chrome-toasts")!.getBoundingClientRect().bottom;
-      const viewport = (window as any).nativeRequests.filter((r: any) => r.method === "ui.setGameViewport").at(-1)?.params;
-      return Boolean(viewport && viewport.y >= bottom);
-    })).toBe(true);
+    const gameBounds = await page.locator('.game-slot').boundingBox();
+    const viewportDuringToast = await page.evaluate(() => (window as any).nativeRequests.filter((r:any)=>r.method==='ui.setGameViewport').at(-1)?.params);
+    expect(Math.round(viewportDuringToast.y)).toBe(Math.round(gameBounds!.y));
+    expect(Math.round(viewportDuringToast.height)).toBe(Math.round(gameBounds!.height));
     await toast.hover();
     await expect.poll(() => toast.locator(".st-fuse").evaluate(element => element.getAnimations()[0]?.playState)).toBe("paused");
     const box = await toast.boundingBox(); expect(box!.x + box!.width).toBeLessThanOrEqual(960);
@@ -442,6 +432,7 @@ test("swiping an old notification cannot close its replacement and the new fuse 
   await page.goto("/"); await page.evaluate(() => (window as any).activateNativeClient());
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
   const controls = page.getByRole("navigation", { name: "Bot controls actions" });
+  const boundsBefore = await page.locator(".game-slot").boundingBox();
   await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
   const toast = page.locator(".swipe-toast"), card = toast.locator(".st-card");
   await expect(card).toContainText("Bot started");
@@ -452,4 +443,29 @@ test("swiping an old notification cannot close its replacement and the new fuse 
   await expect(card).toContainText("Bot stopped");
   await page.waitForTimeout(450); await expect(card).toContainText("Bot stopped");
   await expect(toast).toHaveCount(0, { timeout: 7000 });
+  expect(await page.locator(".game-slot").boundingBox()).toEqual(boundsBefore);
+});
+
+test("native notification ownership preserves the viewport and ignores stale dismissals", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 620 }); await page.goto("/");
+  await page.evaluate(() => { (window as any).acceptNativeNotifications = true; (window as any).activateNativeClient(); });
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Bots", exact: true }).click();
+  const controls = page.getByRole("navigation", { name: "Bot controls actions" });
+  const bounds = await page.locator(".game-slot").boundingBox();
+  const latest = () => page.evaluate(() => (window as any).nativeRequests.filter((r:any) => r.method === 'ui.notifications.sync').at(-1)?.params);
+  await controls.getByRole("button", { name: "Start Bot", exact: true }).click();
+  await expect.poll(async () => (await latest())?.notices[0]?.title).toBe("Bot started");
+  const firstId = (await latest()).notices[0].id;
+  await expect(page.locator(".chrome-toasts")).toHaveCount(0);
+  await controls.getByRole("button", { name: "Stop Bot", exact: true }).click();
+  await expect.poll(async () => (await latest())?.notices[0]?.title).toBe("Bot stopped");
+  const secondId = (await latest()).notices[0].id;
+  expect(secondId).not.toBe(firstId);
+  await page.evaluate(id => (window as any).closeNativeNotification(id), firstId);
+  expect((await latest()).notices[0].id).toBe(secondId);
+  await page.evaluate(id => (window as any).closeNativeNotification(id), secondId);
+  await expect.poll(async () => (await latest())?.notices.length).toBe(0);
+  expect(await page.locator(".game-slot").boundingBox()).toEqual(bounds);
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true }).click();
+  await expect(page.locator(".chrome-toasts")).toHaveCount(1);
 });

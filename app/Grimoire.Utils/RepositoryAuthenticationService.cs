@@ -21,6 +21,7 @@ namespace Grimoire.Utils
     {
         public const string BackendUrl = "https://br-long-math-bik52dqu-api.compute.c-5.ap-southeast-1.aws.neon.tech/";
         public const string AuthUrl = "https://ep-frosty-dream-bi045wcp.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth/";
+        public const int MaximumGbotBytes = 4 * 1024 * 1024;
         private const int MaximumResponseBytes = 2 * 1024 * 1024;
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         private HttpClient client;
@@ -139,7 +140,7 @@ namespace Grimoire.Utils
                     if (!string.IsNullOrWhiteSpace(parameters.Value<string>("license"))) body["license"] = parameters.Value<string>("license");
                     if (action == "create")
                     {
-                        if (string.IsNullOrEmpty(content) || Encoding.UTF8.GetByteCount(content) > 524288) return Failure("INVALID_INPUT", "Choose a GBot file up to 512 KiB.");
+                        if (string.IsNullOrEmpty(content) || Encoding.UTF8.GetByteCount(content) > MaximumGbotBytes) return Failure("INVALID_INPUT", "Choose a GBot file up to 4 MiB.");
                         body["content"] = content; body["rightsConfirmed"] = parameters.Value<bool?>("rightsConfirmed") == true;
                         string botId = parameters.Value<string>("botId");
                         if (!string.IsNullOrEmpty(botId)) { if (!Guid.TryParse(botId, out parsed)) return Failure("INVALID_INPUT", "Invalid bot."); body["botId"] = botId; }
@@ -222,17 +223,20 @@ namespace Grimoire.Utils
                 using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false))
                 {
                     var reply = new Reply { Success = response.IsSuccessStatusCode, Status = (int)response.StatusCode };
+                    bool gbotResponse = uri.AbsolutePath.StartsWith("/v1/repository/", StringComparison.Ordinal)
+                        && (uri.AbsolutePath.EndsWith("/content", StringComparison.Ordinal) || uri.AbsolutePath.EndsWith("/download", StringComparison.Ordinal));
+                    int responseLimit = gbotResponse ? MaximumGbotBytes * 6 + 64 * 1024 : MaximumResponseBytes;
                     // Never surface provider error bodies; they can contain private identity data.
                     if (!reply.Success && (!uri.AbsolutePath.StartsWith("/v1/repository/", StringComparison.Ordinal) || (int)response.StatusCode >= 500)) return reply;
                     if (response.Headers.TryGetValues("set-auth-jwt", out var values)) reply.Jwt = values.FirstOrDefault();
-                    if (response.Content.Headers.ContentLength > MaximumResponseBytes) throw new InvalidOperationException("Response limit exceeded.");
+                    if (response.Content.Headers.ContentLength > responseLimit) throw new InvalidOperationException("Response limit exceeded.");
                     using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                     using (var output = new MemoryStream())
                     {
                         var buffer = new byte[4096]; int read;
                         while ((read = await input.ReadAsync(buffer, 0, buffer.Length, token).ConfigureAwait(false)) > 0)
                         {
-                            if (output.Length + read > MaximumResponseBytes) throw new InvalidOperationException("Response limit exceeded.");
+                            if (output.Length + read > responseLimit) throw new InvalidOperationException("Response limit exceeded.");
                             output.Write(buffer, 0, read);
                         }
                         var json = Encoding.UTF8.GetString(output.ToArray());

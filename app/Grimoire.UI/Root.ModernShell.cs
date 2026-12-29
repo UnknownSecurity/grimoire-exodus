@@ -1,4 +1,5 @@
 using Grimoire.Clients;
+using Grimoire.Botting;
 using Grimoire.Game;
 using Grimoire.UI.Modern;
 using Grimoire.Utils;
@@ -104,6 +105,8 @@ namespace Grimoire.UI
         private DockStyle legacyGamePanelDock;
         private FormBorderStyle legacyFormBorderStyle;
         private ModernShellHost modernShellHost;
+        private long modernControlHoldStarted;
+        private bool modernBotManagerV2Unlocked;
         private readonly Dictionary<Guid, Dictionary<string, List<string>>> modernPadChoices =
             new Dictionary<Guid, Dictionary<string, List<string>>>();
 
@@ -375,6 +378,16 @@ namespace Grimoire.UI
 
         internal JObject BuildModernUiBootstrap()
         {
+            // Covers Ctrl held while the windowed Flash control owns keyboard focus.
+            if (!modernBotManagerV2Unlocked)
+            {
+                bool held = ContainsFocus && Form.ActiveForm == this && WindowState != FormWindowState.Minimized
+                    && (Control.ModifierKeys & Keys.Control) == Keys.Control;
+                if (!held) modernControlHoldStarted = 0;
+                else if (modernControlHoldStarted == 0) modernControlHoldStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                else if ((System.Diagnostics.Stopwatch.GetTimestamp() - modernControlHoldStarted) / (double)System.Diagnostics.Stopwatch.Frequency >= 10)
+                    modernBotManagerV2Unlocked = true;
+            }
             ClientSession active = CaptureActiveSession();
             JArray sessions = new JArray();
             if (clientSessions != null)
@@ -430,6 +443,7 @@ namespace Grimoire.UI
                 ["accountsRuntime"] = BuildAccountsRuntime(),
                 ["accountPreviews"] = BuildAccountPreviewStatuses(),
                 ["homeVisible"] = homeWorkspaceVisible,
+                ["botManagerV2Unlocked"] = modernBotManagerV2Unlocked,
                 ["hideDeviceStats"] = GetDesktopPreferences().HideDeviceStats,
                 ["windowState"] = WindowState.ToString(),
                 ["activeSessionId"] = active?.Id.ToString("D"),
@@ -461,6 +475,8 @@ namespace Grimoire.UI
 
         internal JToken InvokeModernUiAction(string method, JObject parameters)
         {
+            if (method.StartsWith("bots.editor.", StringComparison.Ordinal))
+                return InvokeModernBotEditor(method, parameters);
             if (method.StartsWith("workspace.", StringComparison.Ordinal)
                 || method.StartsWith("plugins.", StringComparison.Ordinal)
                 || method.StartsWith("home.content.", StringComparison.Ordinal)
@@ -506,11 +522,13 @@ namespace Grimoire.UI
                         throw new ModernUiActionException("CLIENT_NOT_CLOSED", "The client was not closed.");
                     return Accepted();
                 case "bots.start":
-                    ShowModernSession(RequireModernSession(parameters));
+                    if (modernWorkspace == "bot-manager-v2") RequireActiveModernSession(parameters);
+                    else ShowModernSession(RequireModernSession(parameters));
                     StartBotFromShortcut();
                     return Accepted();
                 case "bots.stop":
-                    ShowModernSession(RequireModernSession(parameters));
+                    if (modernWorkspace == "bot-manager-v2") RequireActiveModernSession(parameters);
+                    else ShowModernSession(RequireModernSession(parameters));
                     StopBotFromShortcut();
                     return Accepted();
                 case "location.refresh":
@@ -664,6 +682,170 @@ namespace Grimoire.UI
         private static JObject Accepted()
         {
             return new JObject { ["accepted"] = true };
+        }
+
+        // UI adapter only: the legacy manager still owns loading, saving and execution.
+        private JToken InvokeModernBotEditor(string method, JObject parameters)
+        {
+            ClientSession session = RequireActiveModernSession(parameters);
+            BotManager manager = BotManager.Instance;
+            manager.BindSessions(ClientSessions);
+            if (!ReferenceEquals(manager.BoundSession, session))
+                throw new ModernUiActionException("SESSION_NOT_ACTIVE", "Select the client again before editing its bot.");
+            using (ClientSessionContext.Push(session))
+            {
+                if (method == "bots.editor.catalog")
+                {
+                    return new JArray(typeof(IBotCommand).Assembly.GetTypes()
+                        .Where(type => typeof(IBotCommand).IsAssignableFrom(type) && !type.IsAbstract
+                            && type.Namespace != null && type.Namespace.StartsWith("Grimoire.Botting.Commands", StringComparison.Ordinal)
+                            && type.GetConstructor(Type.EmptyTypes) != null)
+                        .OrderBy(type => type.FullName, StringComparer.Ordinal)
+                        .Select(type => new JObject { ["type"] = type.FullName + ", Grimoire", ["name"] = type.Name,
+                            ["group"] = type.Namespace.Substring("Grimoire.Botting.Commands".Length).Trim('.') }));
+                }
+                if (method == "bots.editor.state") return BuildModernBotEditorState(session, manager);
+                if (session.BotEngine?.IsRunning == true)
+                    throw new ModernUiActionException("BOT_RUNNING", "Stop the bot before changing its document.");
+                string current = JsonConvert.SerializeObject(manager.SaveConfiguration(), BotJson.CreateSettings(DefaultValueHandling.Include));
+                if (!string.Equals(ModernBotRevision(current), parameters.Value<string>("revision"), StringComparison.Ordinal))
+                    throw new ModernUiActionException("BOT_DOCUMENT_CHANGED", "The bot changed in another window. Refresh before editing.");
+                if (method == "bots.editor.load") manager.ShowLoadBotDialog(this);
+                else if (method == "bots.editor.save")
+                {
+                    // Invoke the same native picker, serializer and saved-document bookkeeping.
+                    manager.ShowSaveBotDialog(this);
+                }
+                else if (method == "bots.editor.apply")
+                {
+                    JObject document = JObject.Parse(current);
+                    ApplyModernBotEdit(document, parameters);
+                    Configuration configuration;
+                    try
+                    {
+                        configuration = JsonConvert.DeserializeObject<Configuration>(document.ToString(Formatting.None),
+                            BotJson.CreateSettings(DefaultValueHandling.Include));
+                        ValidateModernBotConfiguration(configuration, manager);
+                    }
+                    catch (Exception)
+                    {
+                        throw new ModernUiActionException("INVALID_BOT_EDIT", "The values are not valid for this GBot. Check field types and allowed ranges.");
+                    }
+                    session.BotDocument.Commit(configuration);
+                    // The legacy manager keeps its save metadata in separate text controls.
+                    if (parameters.Value<string>("key") == "Author")
+                        manager.Controls.Find("txtAuthor", true).First().Text = configuration.Author ?? string.Empty;
+                    if (parameters.Value<string>("key") == "Description")
+                        manager.Controls.Find("txtDescription", true).First().Text = configuration.Description ?? string.Empty;
+                }
+                else throw new ModernUiActionException("UNKNOWN_METHOD", "That bot editor action is unavailable.");
+                RequestModernUiStateRefresh();
+                return BuildModernBotEditorState(session, manager);
+            }
+        }
+
+        private static string ModernBotRevision(string content)
+        {
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+                return Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(content)));
+        }
+
+        private static JObject BuildModernBotEditorState(ClientSession session, BotManager manager)
+        {
+            string content = JsonConvert.SerializeObject(manager.SaveConfiguration(), BotJson.CreateSettings(DefaultValueHandling.Include));
+            return new JObject { ["sessionId"] = session.Id.ToString(), ["name"] = session.BotDocument.DisplayName,
+                ["revision"] = ModernBotRevision(content), ["dirty"] = session.BotDocument.IsDirty,
+                ["configuration"] = JObject.Parse(content) };
+        }
+
+        private static JArray ModernBotList(JToken value)
+        {
+            return value as JArray ?? (value as JObject)?["$values"] as JArray;
+        }
+
+        private static void ApplyModernBotEdit(JObject document, JObject parameters)
+        {
+            string operation = parameters.Value<string>("operation");
+            if (operation == "field")
+            {
+                string key = parameters.Value<string>("key");
+                if (string.IsNullOrEmpty(key) || key.StartsWith("$", StringComparison.Ordinal) || key == "Commands"
+                    || document.Property(key) == null || parameters["value"] == null)
+                    throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose an editable bot field.");
+                // Preserve collection metadata rather than asking the page to manufacture CLR types.
+                JArray list = ModernBotList(document[key]);
+                if (list != null)
+                {
+                    JArray replacement = parameters["value"] as JArray;
+                    if (replacement == null || replacement.Count > 10000)
+                        throw new ModernUiActionException("INVALID_BOT_EDIT", "Enter a valid list with up to 10,000 entries.");
+                    list.ReplaceAll(replacement.Select(value => value.DeepClone()).ToArray());
+                }
+                else document[key] = parameters["value"].DeepClone();
+                return;
+            }
+            JArray commands = ModernBotList(document["Commands"]);
+            if (commands == null) throw new ModernUiActionException("INVALID_BOT_EDIT", "The command list is unavailable.");
+            int index = parameters.Value<int?>("index") ?? -1;
+            if (operation == "insert")
+            {
+                if (index < 0 || index > commands.Count || commands.Count >= 10000)
+                    throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose a valid insertion point (up to 10,000 commands).");
+                string typeName = parameters.Value<string>("type");
+                try
+                {
+                    IBotCommand command = JsonConvert.DeserializeObject<IBotCommand>(
+                        new JObject { ["$type"] = typeName }.ToString(), BotJson.CreateSettings(DefaultValueHandling.Include));
+                    if (command == null) throw new InvalidOperationException();
+                    foreach (var property in command.GetType().GetProperties().Where(property => property.PropertyType == typeof(string)
+                        && property.CanRead && property.GetSetMethod() != null && property.GetIndexParameters().Length == 0))
+                        if (property.GetValue(command) == null) property.SetValue(command, string.Empty);
+                    commands.Insert(index, JToken.FromObject(command, JsonSerializer.Create(BotJson.CreateSettings(DefaultValueHandling.Include))));
+                }
+                catch (Exception) { throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose a supported legacy command."); }
+                return;
+            }
+            if (index < 0 || index >= commands.Count)
+                throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose a command first.");
+            if (operation == "replace")
+            {
+                JObject replacement = parameters["value"] as JObject;
+                if (replacement == null || !JToken.DeepEquals(replacement["$type"], commands[index]["$type"]))
+                    throw new ModernUiActionException("INVALID_BOT_EDIT", "The command type must remain unchanged.");
+                commands[index] = replacement.DeepClone();
+            }
+            else if (operation == "remove") commands.RemoveAt(index);
+            else if (operation == "duplicate" && commands.Count < 10000) commands.Insert(index + 1, commands[index].DeepClone());
+            else if (operation == "move")
+            {
+                int target = parameters.Value<int?>("target") ?? -1;
+                if (target < 0 || target >= commands.Count) throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose a valid command position.");
+                JToken command = commands[index]; commands.RemoveAt(index); commands.Insert(target, command);
+            }
+            else throw new ModernUiActionException("INVALID_BOT_EDIT", "Choose a supported edit action.");
+        }
+
+        private static void ValidateModernBotConfiguration(Configuration value, BotManager manager)
+        {
+            if (value == null || value.Commands == null || value.Commands.Count > 10000 || value.Commands.Any(command => command == null)
+                || value.Skills == null || value.Skills.Any(item => item == null)
+                || value.Quests == null || value.Quests.Any(item => item == null)
+                || value.Boosts == null || value.Boosts.Any(item => item == null)
+                || value.Drops == null || value.Drops.Any(item => item == null)
+                || value.Items == null || value.Items.Any(item => item == null)
+                || value.NotifyUponDrop == null || value.NotifyUponDrop.Any(item => item == null))
+                throw new ArgumentException();
+            var ranges = new Dictionary<string, string> { ["SkillDelay"] = "numSkillD", ["RelogDelay"] = "numRelogDelay",
+                ["BotDelay"] = "numBotDelay", ["WalkSpeed"] = "numWalkSpeed", ["RestMp"] = "numRestMP",
+                ["RestHp"] = "numRest", ["DropDelay"] = "numDropDelay" };
+            foreach (var range in ranges)
+            {
+                var control = manager.Controls.Find(range.Value, true).First() as NumericUpDown;
+                decimal number = Convert.ToDecimal(typeof(Configuration).GetProperty(range.Key).GetValue(value));
+                if (number < control.Minimum || number > control.Maximum) throw new ArgumentOutOfRangeException();
+            }
+            if (!string.IsNullOrEmpty(value.Description) && value.Description.StartsWith("{\\rtf", StringComparison.Ordinal))
+                using (var preview = new RichTextBox()) preview.Rtf = value.Description;
         }
 
         private ClientSession RequireModernSession(JObject parameters)

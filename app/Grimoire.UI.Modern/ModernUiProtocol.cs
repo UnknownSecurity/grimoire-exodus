@@ -80,6 +80,7 @@ namespace Grimoire.UI.Modern
                 "repository.bot.upvote",
                 "repository.bot.unvote",
                 "repository.contributor.profile",
+                "ui.notifications.sync",
                 "ui.tooltip.show",
                 "ui.tooltip.hide",
                 "legionnaire.previews",
@@ -106,6 +107,10 @@ namespace Grimoire.UI.Modern
                 "workspace.focus",
                 "workspace.operation",
                 "plugins.project",
+                "plugins.manager.state",
+                "plugins.manager.load",
+                "plugins.manager.unload",
+                "plugins.manager.browse",
                 "plugins.save",
                 "plugins.import",
                 "plugins.compile",
@@ -142,6 +147,11 @@ namespace Grimoire.UI.Modern
                 "sessions.close",
                 "bots.start",
                 "bots.stop",
+                "bots.editor.state",
+                "bots.editor.catalog",
+                "bots.editor.apply",
+                "bots.editor.load",
+                "bots.editor.save",
                 "location.refresh",
                 "location.pads",
                 "location.move",
@@ -275,6 +285,28 @@ namespace Grimoire.UI.Modern
             return true;
         }
 
+        public static bool TryParseNotifications(JObject parameters, out JArray notices, out ModernGameViewport bounds)
+        {
+            notices = null; bounds = null;
+            if (!(parameters?["notices"] is JArray list) || list.Count > 2
+                || !TryParseViewport(parameters, out bounds)
+                || bounds.Width > 384 || bounds.Height > 320
+                || bounds.ViewportWidth < 64 || bounds.ViewportHeight < 64
+                || bounds.X + bounds.Width > bounds.ViewportWidth || bounds.Y + bounds.Height > bounds.ViewportHeight) return false;
+            var identifiers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JToken value in list)
+            {
+                if (!(value is JObject notice) || notice["id"]?.Type != JTokenType.String
+                    || notice["title"]?.Type != JTokenType.String || notice["description"]?.Type != JTokenType.String
+                    || notice["error"]?.Type != JTokenType.Boolean || notice["duration"]?.Type != JTokenType.Integer) return false;
+                string id = notice.Value<string>("id");
+                if (string.IsNullOrEmpty(id) || id.Length > 64 || !identifiers.Add(id)
+                    || notice.Value<string>("title").Length > 256 || notice.Value<string>("description").Length > 1024
+                    || (notice["duration"].ToString(Formatting.None) != "0" && notice["duration"].ToString(Formatting.None) != "4000")) return false;
+            }
+            notices = (JArray)list.DeepClone(); return true;
+        }
+
         public static bool TryParseTooltip(JObject parameters, out ModernTooltipRequest tooltip)
         {
             tooltip = null;
@@ -364,7 +396,8 @@ namespace Grimoire.UI.Modern
 
         private static bool RequiresSession(string method)
         {
-            return string.Equals(method, "sessions.activate", StringComparison.Ordinal)
+            return method.StartsWith("bots.editor.", StringComparison.Ordinal)
+                || string.Equals(method, "sessions.activate", StringComparison.Ordinal)
                 || string.Equals(method, "plugins.run", StringComparison.Ordinal)
                 || string.Equals(method, "sessions.close", StringComparison.Ordinal)
                 || string.Equals(method, "bots.start", StringComparison.Ordinal)

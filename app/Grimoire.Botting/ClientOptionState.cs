@@ -31,6 +31,8 @@ namespace Grimoire.Botting
 
         internal Task SettingsTask { get; set; }
 
+        internal int ReapplyGeneration;
+
         internal CancellationTokenSource SaveStateCancellation { get; set; }
 
         internal Task SaveStateTask { get; set; }

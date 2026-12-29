@@ -31,8 +31,12 @@ namespace Grimoire.Networking.Handlers
         private async Task HandleAsync(JsonMessage message)
         {
             await Task.Delay(10);
-            Flash.Call("getRange", new string[0]);
-            OptionsManager.SetInfiniteRange(OptionsManager.InfiniteRange);
+            try
+            {
+                Flash.Call("getRange", new string[0]);
+                OptionsManager.SetInfiniteRange(OptionsManager.InfiniteRange);
+            }
+            finally { OptionsManager.ReapplyAfterReload(Grimoire.Clients.ClientSessionContext.Resolve()); }
         }
     }
 

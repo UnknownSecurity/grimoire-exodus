@@ -1840,6 +1840,11 @@ namespace Grimoire.UI
 
         private void btnSave_Click(object sender, EventArgs e)
         {
+            ShowSaveBotDialog(this);
+        }
+
+        public void ShowSaveBotDialog(IWin32Window owner)
+        {
             using (SaveFileDialog saveFileDialog = new SaveFileDialog())
             {
                 saveFileDialog.Title = "Save bot";
@@ -1847,7 +1852,7 @@ namespace Grimoire.UI
                 saveFileDialog.DefaultExt = ".gbot";
                 saveFileDialog.Filter = "Grimoire bots|*.gbot";
                 saveFileDialog.CheckFileExists = false;
-                if (saveFileDialog.ShowDialog() == DialogResult.OK)
+                if (saveFileDialog.ShowDialog(owner) == DialogResult.OK)
                 {
                     Configuration value = SaveConfiguration();
                     try

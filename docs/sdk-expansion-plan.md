@@ -1,5 +1,9 @@
 # SDK 1.1 review and implementation plan
 
+This records the completed SDK 1.1 work. The subsequent 1.10.0 prerelease
+implementation is documented in [SDK 1.2](sdk-1.2.md), including gameplay services,
+native UI and official SDK consumer plugins.
+
 ## Review
 
 The existing SDK has a useful client-bound bot facade, a Roslyn C# 7.3 compiler,

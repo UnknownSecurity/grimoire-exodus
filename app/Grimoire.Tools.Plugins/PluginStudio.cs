@@ -13,6 +13,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Forms;
 
 namespace Grimoire.Tools.Plugins
 {
@@ -189,6 +190,8 @@ namespace Grimoire.Tools.Plugins
                 { finalState = "Failed"; Append(job, exception.GetBaseException().Message); }
                 finally
                 {
+                    try { job.Cancellation.Cancel(); }
+                    catch (Exception exception) { finalState = "Failed"; Append(job, "Cancellation cleanup failed: " + exception.Message); }
                     try { job.Plugin?.Dispose(); }
                     catch (Exception exception) { finalState = "Failed"; Append(job, "Cleanup failed: " + exception.Message); }
                     lock (gate) { job.State = finalState; job.Plugin = null; job.Cancellation.Dispose(); }
@@ -239,15 +242,15 @@ namespace Grimoire.Tools.Plugins
         public void Dispose() { lock (gate) { disposed = true; checkCancellation?.Cancel(); Stop(); builds.Clear(); } }
     }
 
-    internal sealed class PluginContext : IPluginContext, IBotService, IPluginServices, IGameStateService
+    internal sealed partial class PluginContext : IPluginContext, IBotService, IPluginServices, IGameStateService
     {
-        private readonly Root root;
+        private readonly Control root;
         private readonly ClientSession session;
         private readonly Action<string> logger;
         private readonly CancellationToken lifetime;
         private readonly PluginSdk.BotSnapshot simulated = new PluginSdk.BotSnapshot { Name = "Simulated bot", CommandCount = 3 };
         private readonly object simulationGate = new object();
-        public string ApiVersion => "1.1";
+        public string ApiVersion => "1.2";
         public bool IsTestMode { get; }
         public Guid? SessionId => session?.Id;
         public string DataDirectory { get; }
@@ -256,11 +259,12 @@ namespace Grimoire.Tools.Plugins
         public IGameStateService Game => this;
         public IPluginStorage Storage { get; }
 
-        public PluginContext(Root root, ClientSession session, bool test, string name, Action<string> logger, CancellationToken lifetime)
+        public PluginContext(Control root, ClientSession session, bool test, string name, Action<string> logger, CancellationToken lifetime)
         {
             this.root = root; this.session = session; this.logger = logger; this.lifetime = lifetime; IsTestMode = test;
             DataDirectory = Path.Combine(AppPaths.DataDirectory, test ? "PluginTests" : "PluginData", PluginCompiler.ValidateName(name));
             Storage = new PluginStorage(DataDirectory, test, lifetime);
+            Ui = new PluginUiService(root, test, lifetime);
         }
         public void Log(string message) { logger(message); }
         public async Task DelayAsync(int milliseconds, CancellationToken cancellationToken)
@@ -269,9 +273,10 @@ namespace Grimoire.Tools.Plugins
                 await Task.Delay(milliseconds, linked.Token).ConfigureAwait(false);
         }
 
-        private async Task<T> OnUi<T>(Func<T> action, CancellationToken cancellationToken = default(CancellationToken))
+        private async Task<T> OnUi<T>(Func<T> action, CancellationToken cancellationToken = default(CancellationToken), bool cleanup = false)
         {
-            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(lifetime, cancellationToken))
+            var ownerToken = cleanup ? session.LifetimeToken : lifetime;
+            using (var linked = CancellationTokenSource.CreateLinkedTokenSource(ownerToken, cancellationToken))
             {
                 linked.Token.ThrowIfCancellationRequested();
                 var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -283,14 +288,14 @@ namespace Grimoire.Tools.Plugins
                         {
                             // A queued action can outlive cancellation and disposal of the linked source.
                             if (completion.Task.IsCompleted) return;
-                            lifetime.ThrowIfCancellationRequested();
+                            ownerToken.ThrowIfCancellationRequested();
                             cancellationToken.ThrowIfCancellationRequested();
                             if (session == null || session.IsDisposed) throw new InvalidOperationException("The plugin's client was closed.");
                             using (ClientSessionContext.Push(session)) completion.TrySetResult(action());
                         }
                         catch (Exception exception) { completion.TrySetException(exception); }
                     };
-                    if (root == null || root.IsDisposed) throw new InvalidOperationException("The application is closing.");
+                    if (root == null || root.IsDisposed || !root.IsHandleCreated) throw new InvalidOperationException("The application UI is unavailable.");
                     if (root.InvokeRequired) root.BeginInvoke(invoke); else invoke();
                     return await completion.Task.ConfigureAwait(false);
                 }
@@ -346,9 +351,10 @@ namespace Grimoire.Tools.Plugins
                 return true;
             });
         }
-        private Task Change(string action)
+        private Task Change(string action, CancellationToken cancellationToken = default(CancellationToken))
         {
             lifetime.ThrowIfCancellationRequested();
+            cancellationToken.ThrowIfCancellationRequested();
             if (IsTestMode) { lock (simulationGate) simulated.IsRunning = action == "start" || action == "resume"; return Task.CompletedTask; }
             return OnUi(() =>
             {
@@ -367,7 +373,7 @@ namespace Grimoire.Tools.Plugins
                         engine.Resume(session.BotDocument.Configuration); break;
                 }
                 return true;
-            });
+            }, cancellationToken);
         }
         public Task StartAsync() => Change("start");
         public Task StopAsync() => Change("stop");

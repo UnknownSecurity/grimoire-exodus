@@ -64,6 +64,9 @@ namespace Grimoire.Botting
 
         private BotRunContext _currentRun;
 
+        // Plugin gameplay must also stay out of a stopped run's worker/bank cleanup.
+        internal bool HasActiveRun => IsRunning || Volatile.Read(ref _currentRun) != null || _runTransition.CurrentCount == 0;
+
         private ClientSession owningSession;
 
         private CancellationTokenRegistration owningSessionCancellation;

@@ -3,7 +3,9 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
 
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+
+    [ValidateRange(1, 100)][int]$Repeat = 1
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,14 +40,17 @@ if (Test-Path -LiteralPath $clientProbe) {
 
 Copy-Item -LiteralPath $client -Destination $clientProbe
 try {
-    & $compiler /nologo /target:exe /platform:x86 "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/out:$smokeExecutable" $source
+    & $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/out:$smokeExecutable" $source
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the client-session isolation smoke test failed with exit code $LASTEXITCODE."
     }
 
-    & $smokeExecutable
-    if ($LASTEXITCODE -ne 0) {
-        throw "Client-session isolation smoke test failed with exit code $LASTEXITCODE."
+    for ($iteration = 1; $iteration -le $Repeat; $iteration++) {
+        & $smokeExecutable
+        if ($LASTEXITCODE -ne 0) {
+            throw "Client-session isolation smoke test failed on iteration $iteration with exit code $LASTEXITCODE."
+        }
+        if ($Repeat -gt 1) { Write-Output "PASS: client-session isolation iteration $iteration/$Repeat" }
     }
 }
 finally {

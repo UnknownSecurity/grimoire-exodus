@@ -73,7 +73,7 @@ function Show-ExodusHelp {
     Write-Host "  build    Restore and build Debug, Release, or both configurations."
     Write-Host "  dev      Build Debug with detailed output, then launch the client."
     Write-Host "  runtime  Acquire and verify the private app-local Flash runtime."
-    Write-Host "  installer Build the Release configuration and native Windows MSI."
+    Write-Host "  installer Build Release, official plugins, Windows MSI and portable ZIP."
     Write-Host "  appimage Build the Release configuration and Linux x86_64 AppImage."
     Write-Host "  linux    Build Linux AppImage, Debian, and Arch packages in WSL."
     Write-Host "  version  Increment the four-part application version."
@@ -112,7 +112,9 @@ function Show-ExodusManual {
     Write-Host "      activation. Normal build and installer commands do this automatically."
     Write-Host ""
     Write-Host "  installer"
-    Write-Host "      Produces dist\Grimoire-Exodus-Setup-<version>.msi. WiX 3.14.1 is"
+    Write-Host "      Produces dist\Grimoire-Exodus-Setup-<version>.msi and the matching"
+    Write-Host "      Grimoire-Exodus-Portable-<version>.zip with official plugins and guides."
+    Write-Host "      WiX 3.14.1 is"
     Write-Host "      downloaded as a hash-pinned local build tool when needed."
     Write-Host ""
     Write-Host "  appimage"
@@ -593,7 +595,39 @@ function Get-WixToolset {
     return $toolDirectory
 }
 
+function Add-OfficialPluginPayload([string]$StageDirectory) {
+    $msbuild = Get-MSBuildPath
+    $plugins = [ordered]@{
+        "OfficialControlCenter" = "Grimoire.Official.ControlCenter.dll"
+        "OfficialMcp" = "Grimoire.Official.Mcp.dll"
+    }
+    $destination = Join-Path $StageDirectory "OfficialPlugins"
+    New-Item -ItemType Directory -Path $destination -Force | Out-Null
+    foreach ($name in $plugins.Keys) {
+        $project = Join-Path $script:RootDirectory "examples\plugins\$name\$name.csproj"
+        $output = Join-Path $script:RootDirectory "installer\obj\official-plugins\$name"
+        $arguments = @($project, "/p:Configuration=Release", "/p:Platform=AnyCPU",
+            "/p:OutputPath=$output\", "/p:AppendTargetFrameworkToOutputPath=false", "/v:minimal")
+        if (-not $NoRestore) { $arguments += "/restore" }
+        Write-Host "Building official plugin: $name" -ForegroundColor Cyan
+        & $msbuild @arguments | ForEach-Object { Write-Host $_ }
+        if ($LASTEXITCODE -ne 0) { throw "Official plugin build failed: $name" }
+        $library = Join-Path $output $plugins[$name]
+        if (-not (Test-Path -LiteralPath $library -PathType Leaf)) { throw "Official plugin output is missing: $name" }
+        # Only the entry DLL ships here. The client supplies the SDK/dependencies.
+        Copy-Item -LiteralPath $library -Destination $destination
+    }
+    foreach ($guide in @("README.md", "MCP-SETUP.md", "SDK-REFERENCE.md")) {
+        Copy-Item -LiteralPath (Join-Path $script:RootDirectory "docs\official-plugins\$guide") -Destination $destination
+    }
+}
+
 function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
+    $expectedStage = [IO.Path]::GetFullPath((Join-Path $script:RootDirectory "installer\obj\stage"))
+    if (-not [string]::Equals([IO.Path]::GetFullPath($StageDirectory), $expectedStage, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Installer staging must use the repository-owned installer/obj/stage directory."
+    }
+    Assert-DefaultBuildOutputAvailable $StageDirectory
     if (Test-Path -LiteralPath $StageDirectory) {
         Remove-Item -LiteralPath $StageDirectory -Recurse -Force
     }
@@ -622,6 +656,12 @@ function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
     Copy-Item -LiteralPath $communityBots -Destination $StageDirectory -Recurse
     Copy-Item -LiteralPath (Join-Path $script:RootDirectory "LICENSE") -Destination $StageDirectory
     Copy-Item -LiteralPath (Join-Path $script:RootDirectory "README.md") -Destination $StageDirectory
+    Add-OfficialPluginPayload $StageDirectory
+    $releaseNotes = Get-Content -LiteralPath (Join-Path $script:RootDirectory "docs\releases\v$(Get-ExodusProductVersion).md") -Raw
+    $releaseNotes = $releaseNotes.Replace('(../sdk-1.2.md)', '(OfficialPlugins/SDK-REFERENCE.md)').Replace('(../official-mcp.md)', '(OfficialPlugins/MCP-SETUP.md)').Replace('(../official-plugins/README.md)', '(OfficialPlugins/README.md)')
+    [IO.File]::WriteAllText((Join-Path $StageDirectory "RELEASE-NOTES.md"), $releaseNotes, [Text.UTF8Encoding]::new($false))
+    $sdkXml = Join-Path $SourceDirectory "Grimoire.PluginSdk.xml"
+    if (Test-Path -LiteralPath $sdkXml) { Copy-Item -LiteralPath $sdkXml -Destination $StageDirectory }
 
     foreach ($requiredFile in @("Grimoire Exodus.exe", "Grimoire.Updater.exe", "Flash.ocx", "grimoire-exodus.swf")) {
         if (-not (Test-Path -LiteralPath (Join-Path $StageDirectory $requiredFile))) {
@@ -649,7 +689,12 @@ function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
 }
 
 function New-ExodusInstaller {
-    $isolatedBuildDirectory = Join-Path $script:RootDirectory "installer\obj\build"
+    $isolatedBuildDirectory = [IO.Path]::GetFullPath((Join-Path $script:RootDirectory "installer\obj\build"))
+    $objectRoot = [IO.Path]::GetFullPath((Join-Path $script:RootDirectory "installer\obj")).TrimEnd('\') + '\'
+    if (-not $isolatedBuildDirectory.StartsWith($objectRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Installer build output must remain inside installer/obj."
+    }
+    Assert-DefaultBuildOutputAvailable $isolatedBuildDirectory
     if (Test-Path -LiteralPath $isolatedBuildDirectory) {
         Remove-Item -LiteralPath $isolatedBuildDirectory -Recurse -Force
     }
@@ -720,7 +765,10 @@ function New-ExodusInstaller {
         throw "WiX completed without producing $installerPath."
     }
 
+    $portablePath = Join-Path $distDirectory "Grimoire-Exodus-Portable-$productVersion.zip"
+    Compress-Archive -Path (Join-Path $stageDirectory "*") -DestinationPath $portablePath -CompressionLevel Optimal -Force
     Write-Host "Installer: $installerPath" -ForegroundColor Green
+    Write-Host "Portable: $portablePath" -ForegroundColor Green
     return $installerPath
 }
 
@@ -861,6 +909,8 @@ function New-PluginWorkspace([string]$PluginName, [string]$RequestedOutputDirect
       <HintPath>$sdkReference</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
     <Reference Include="Grimoire">
       <HintPath>$grimoireReference</HintPath>
       <Private>false</Private>

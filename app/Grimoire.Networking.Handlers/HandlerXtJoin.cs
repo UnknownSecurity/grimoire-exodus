@@ -40,6 +40,7 @@ namespace Grimoire.Networking.Handlers
 
         public void Handle(XtMessage message)
         {
+            OptionsManager.ReapplyAfterReload(Grimoire.Clients.ClientSessionContext.Resolve());
             World.SetSpawnPoint();
             if (OptionsManager.HideYulgar && Player.Map.ToLower() == "yulgar")
                 OptionsManager.DestroyPlayers(OptionsManager.HideYulgar);

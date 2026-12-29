@@ -61,6 +61,7 @@ export interface LegionnaireSnapshot {
 }
 
 export interface AppSnapshot {
+  botManagerV2Unlocked?: boolean;
   onboardingRequired?: boolean;
   legionnaire?: LegionnaireSnapshot;
   accountsRuntime?: { sessionId: string; accountId: string | null; username: string; loggedIn: boolean; active: boolean; support: boolean; master: boolean; state: string; server?: string | null; map?: string | null; room?: string | null; restarting?: boolean; restartFailed?: boolean }[];

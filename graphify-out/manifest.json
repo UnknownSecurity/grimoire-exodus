@@ -936,9 +936,9 @@
     "semantic_hash": "0f6bcfc094826c643e1a64aa9c3da47d"
   },
   "app/Grimoire.Botting/Bot.cs": {
-    "mtime": 1798282926.8728292,
-    "seen": 1798283687.3401396,
-    "ast_hash": "590a86b1a9a274ac8c5c2b45577e6f2a",
+    "mtime": 1798418638.4737296,
+    "seen": 1798418737.0444443,
+    "ast_hash": "df2134053d81aa63b19953156125bec3",
     "semantic_hash": ""
   },
   "app/Grimoire.Botting/BotClientConfig.cs": {
@@ -1002,9 +1002,9 @@
     "semantic_hash": "f8c7c3259c2375e9bb54f19b2c05aa39"
   },
   "app/Grimoire.Botting/OptionsManager.cs": {
-    "mtime": 1797879700.0250137,
-    "seen": 1798031058.5664618,
-    "ast_hash": "d6a19cf592f9202247f4e6f4f2d3e8db",
+    "mtime": 1798381574.0087945,
+    "seen": 1798381754.7898672,
+    "ast_hash": "1f6186287da694ee93d7b3d72c88c158",
     "semantic_hash": ""
   },
   "app/Grimoire.Game.Data/Aura.cs": {
@@ -1236,10 +1236,10 @@
     "semantic_hash": "24847b073e4983c37287383a796c40c1"
   },
   "app/Grimoire.Networking.Handlers/HandlerPlayer.cs": {
-    "mtime": 1797726216.4592052,
-    "seen": 1798031058.5664618,
-    "ast_hash": "40cf0ab29e7f89ff6f6389352e6528ea",
-    "semantic_hash": "40cf0ab29e7f89ff6f6389352e6528ea"
+    "mtime": 1798380747.3109748,
+    "seen": 1798381754.7898672,
+    "ast_hash": "41c23d7273599230c0ca0a8774f4b023",
+    "semantic_hash": ""
   },
   "app/Grimoire.Networking.Handlers/HandlerQuestComplete.cs": {
     "mtime": 1797726216.4592052,
@@ -1260,10 +1260,10 @@
     "semantic_hash": "865a06cf99633559774f01bbb37fd42b"
   },
   "app/Grimoire.Networking.Handlers/HandlerXtJoin.cs": {
-    "mtime": 1797726216.4602096,
-    "seen": 1798031058.5664618,
-    "ast_hash": "87f11c6d3f6e819b962fc9248251ca11",
-    "semantic_hash": "87f11c6d3f6e819b962fc9248251ca11"
+    "mtime": 1798379509.8888967,
+    "seen": 1798381754.7898672,
+    "ast_hash": "13213128b80fbf18e70b0a3929ca3c52",
+    "semantic_hash": ""
   },
   "app/Grimoire.Networking/HandlerTask.cs": {
     "mtime": 1797726216.4612079,
@@ -1338,9 +1338,9 @@
     "semantic_hash": "e7ce52a3ac6583d2d2acfe96ba77b39f"
   },
   "app/Grimoire.Tools.Plugins/GrimoirePlugin.cs": {
-    "mtime": 1797826679.0115721,
-    "seen": 1798031058.5664618,
-    "ast_hash": "9634c87005b941d80540656e53b22bc2",
+    "mtime": 1798425408.12131,
+    "seen": 1798426663.6617002,
+    "ast_hash": "bef3f1bfbff14a13735b64348cb2f272",
     "semantic_hash": ""
   },
   "app/Grimoire.Tools.Plugins/GrimoirePluginEntry.cs": {
@@ -1362,10 +1362,10 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Tools/AutoRelogin.cs": {
-    "mtime": 1797726216.4682155,
-    "seen": 1798031058.5664618,
-    "ast_hash": "f94e4cfd807cae3c8a33c67a4901fc8f",
-    "semantic_hash": "f94e4cfd807cae3c8a33c67a4901fc8f"
+    "mtime": 1798379589.57508,
+    "seen": 1798381754.7898672,
+    "ast_hash": "b9a159ed2d86a2bd20d3fe487186fbc0",
+    "semantic_hash": ""
   },
   "app/Grimoire.Tools/BoolConverter.cs": {
     "mtime": 1797726216.4692104,
@@ -1428,10 +1428,10 @@
     "semantic_hash": "4b71b659db28ea8c6d0af54479fedfe0"
   },
   "app/Grimoire.Tools/Spammer.cs": {
-    "mtime": 1797726216.4732082,
-    "seen": 1798031058.5664618,
-    "ast_hash": "7419e69a7d163451b42bcbc744dc7b33",
-    "semantic_hash": "7419e69a7d163451b42bcbc744dc7b33"
+    "mtime": 1798421752.9442592,
+    "seen": 1798422077.5466082,
+    "ast_hash": "358018b04b7c0587b0aac7d17678d894",
+    "semantic_hash": ""
   },
   "app/Grimoire.Tools/StringBoolConverter.cs": {
     "mtime": 1797726216.4732082,
@@ -1458,9 +1458,9 @@
     "semantic_hash": "14c3f470ea8c3b06ac0c66554cfe55f6"
   },
   "app/Grimoire.UI/BotManager.cs": {
-    "mtime": 1798283624.0939627,
-    "seen": 1798283687.3401396,
-    "ast_hash": "2d66d82abf327735f3e3343f54e4ed9c",
+    "mtime": 1798422032.3178573,
+    "seen": 1798422077.5466082,
+    "ast_hash": "d494bf779a150df109be1572ebb43c9e",
     "semantic_hash": ""
   },
   "app/Grimoire.UI/CommandColorForm.Designer.cs": {
@@ -1578,10 +1578,10 @@
     "semantic_hash": "4ea1d67aedf90189cce40e4b8c3bd2e6"
   },
   "app/Grimoire.UI/PacketLogger.cs": {
-    "mtime": 1797726216.4992013,
-    "seen": 1798031058.5664618,
-    "ast_hash": "5fe922a0711cf697eec92171dac6d797",
-    "semantic_hash": "5fe922a0711cf697eec92171dac6d797"
+    "mtime": 1798421717.0287867,
+    "seen": 1798422077.5466082,
+    "ast_hash": "cb4137a7b7404ff55ea3b970ab82e660",
+    "semantic_hash": ""
   },
   "app/Grimoire.UI/PacketSpammer.cs": {
     "mtime": 1797726216.4992013,
@@ -1590,10 +1590,10 @@
     "semantic_hash": "c0e8aa9138763a7c4ff9d58fd176e0f4"
   },
   "app/Grimoire.UI/PacketTamperer.cs": {
-    "mtime": 1797726216.5002036,
-    "seen": 1798031058.5664618,
-    "ast_hash": "40fb375a268a8c21cc2901ca5e66ad64",
-    "semantic_hash": "40fb375a268a8c21cc2901ca5e66ad64"
+    "mtime": 1798421717.030785,
+    "seen": 1798422077.5466082,
+    "ast_hash": "cdbd8c68740420d2e88437bdfb65436a",
+    "semantic_hash": ""
   },
   "app/Grimoire.UI/PluginManager.cs": {
     "mtime": 1797824798.5428925,
@@ -1608,9 +1608,9 @@
     "semantic_hash": "757df9fc9733d17459d5da63546476fe"
   },
   "app/Grimoire.UI/Root.cs": {
-    "mtime": 1798283332.691479,
-    "seen": 1798283687.3401396,
-    "ast_hash": "3030f709b1548b3dc49eaac9d6a43172",
+    "mtime": 1798425633.0830462,
+    "seen": 1798426663.6617002,
+    "ast_hash": "65583213d112d96194e8ab7b9dd2c02e",
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Set.Designer.cs": {
@@ -1650,9 +1650,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Updater/Properties/AssemblyInfo.cs": {
-    "mtime": 1797831697.3930736,
-    "seen": 1798031058.5664618,
-    "ast_hash": "38e615a856471dfde61d82ad39ff0b28",
+    "mtime": 1798379510.0906367,
+    "seen": 1798381754.7898672,
+    "ast_hash": "9dea6d93867849fae927f0a32937caa0",
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/AppPaths.cs": {
@@ -1722,21 +1722,21 @@
     "semantic_hash": ""
   },
   "app/Grimoire.csproj": {
-    "mtime": 1797972231.519989,
-    "seen": 1798031058.5664618,
-    "ast_hash": "84e981de3f61892d4e8a133cc38e0a36",
+    "mtime": 1798425359.6836064,
+    "seen": 1798426663.6617002,
+    "ast_hash": "3f417dcb2160bf7ac46408e60b4fce2e",
     "semantic_hash": ""
   },
   "app/Grimoire/Program.cs": {
-    "mtime": 1797886593.198432,
-    "seen": 1798031058.5664618,
-    "ast_hash": "b3e3b0d73345ccf553c338651bb8fe66",
+    "mtime": 1798379510.138997,
+    "seen": 1798381754.7898672,
+    "ast_hash": "e70ed9aec97f776756a6369ba92fd824",
     "semantic_hash": ""
   },
   "app/Properties/AssemblyInfo.cs": {
-    "mtime": 1797831697.3920703,
-    "seen": 1798031058.5664618,
-    "ast_hash": "20fbbb3b014333719583d5c048288de5",
+    "mtime": 1798379510.0871983,
+    "seen": 1798381754.7898672,
+    "ast_hash": "a3397db8f89a62e9acce26b1533a9754",
     "semantic_hash": ""
   },
   "app/Properties/Resources.Designer.cs": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "exodus.ps1": {
-    "mtime": 1798254472.945982,
-    "seen": 1798254484.747837,
-    "ast_hash": "a942fecfd8a43401ee95ef7f48e2cdcb",
+    "mtime": 1798423196.9227173,
+    "seen": 1798423647.634288,
+    "ast_hash": "6a2ca6c953204f4ca3bddc3f806b6b88",
     "semantic_hash": ""
   },
   "package.json": {
@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1798317518.3079755,
-    "seen": 1798317707.4132485,
-    "ast_hash": "869776ba26407f22c4d98097aa36b472",
+    "mtime": 1798427612.1443825,
+    "seen": 1798427976.7144022,
+    "ast_hash": "95c45d851a4be7f51ee83805f8b8511d",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798317772.2229393,
-    "seen": 1798317782.0381978,
-    "ast_hash": "20d87d39ef437106cfd6155dba21cfb5",
+    "mtime": 1798427639.8263361,
+    "seen": 1798427976.7144022,
+    "ast_hash": "c418d756ea2e51a9256d5259907a6c52",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -2022,9 +2022,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Botting/ClientOptionState.cs": {
-    "mtime": 1797860291.6469154,
-    "seen": 1798031058.5664618,
-    "ast_hash": "98a8470552720a936bee71a983883e37",
+    "mtime": 1798379509.8858554,
+    "seen": 1798381754.7898672,
+    "ast_hash": "46ced479840343b193cf152c4d846e7b",
     "semantic_hash": ""
   },
   "app/Grimoire.Clients/ActiveXFlashBridge.cs": {
@@ -2040,9 +2040,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Clients/ClientSession.cs": {
-    "mtime": 1797962387.1040246,
-    "seen": 1798031058.5664618,
-    "ast_hash": "3f5d90cae8ec14e489f919d7d024720f",
+    "mtime": 1798379589.576081,
+    "seen": 1798381754.7898672,
+    "ast_hash": "422c4747b45f22bee06ce317081f4a28",
     "semantic_hash": ""
   },
   "app/Grimoire.Clients/ClientSessionContext.cs": {
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "tests/ClientSessionIsolationSmoke.cs": {
-    "mtime": 1797726216.6117425,
-    "seen": 1798031058.5664618,
-    "ast_hash": "9f4e849c593787b3b8c5cbbb938fcd9d",
+    "mtime": 1798421691.794951,
+    "seen": 1798422077.5466082,
+    "ast_hash": "97634c65eed673dffcf53e5a4084f7ee",
     "semantic_hash": ""
   },
   "tests/MultiClientFlashActivationSmoke.cs": {
@@ -2088,9 +2088,9 @@
     "semantic_hash": ""
   },
   "tests/Test-ClientSessionIsolation.ps1": {
-    "mtime": 1797726216.6237266,
-    "seen": 1798031058.5674603,
-    "ast_hash": "984165ce057e58bbc6fa5a47c83ccda0",
+    "mtime": 1798421493.2696333,
+    "seen": 1798422077.5466082,
+    "ast_hash": "3b21d0d24a8fecb7ed5374105fa8fc19",
     "semantic_hash": ""
   },
   "tests/Test-MultiClientFlashActivation.ps1": {
@@ -2568,15 +2568,15 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI.Modern/ModernShellHost.cs": {
-    "mtime": 1797973678.958292,
-    "seen": 1798031058.5664618,
-    "ast_hash": "dbc214ab2c794a4e406e80686f8afde8",
+    "mtime": 1798380582.253459,
+    "seen": 1798381754.7898672,
+    "ast_hash": "260b92c0aa3c4ab561197699c0b17df3",
     "semantic_hash": ""
   },
   "app/Grimoire.UI.Modern/ModernUiProtocol.cs": {
-    "mtime": 1798283295.7075071,
-    "seen": 1798283687.3401396,
-    "ast_hash": "37202608ee1abaeccd0d1d3cae986d7f",
+    "mtime": 1798425408.1223106,
+    "seen": 1798426663.6617002,
+    "ast_hash": "7695458971f824be4ef4cd9aa99d17ca",
     "semantic_hash": ""
   },
   "app/Grimoire.UI.Modern/RootModernUiApplication.cs": {
@@ -2586,39 +2586,39 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.ModernShell.cs": {
-    "mtime": 1798283763.1174972,
-    "seen": 1798283913.0511243,
-    "ast_hash": "d227968488ed5345641dbc2729c43c01",
+    "mtime": 1798422707.3314028,
+    "seen": 1798422887.8603966,
+    "ast_hash": "0566bad40f2c510a64b176afe6280251",
     "semantic_hash": ""
   },
   "desktop-ui/package.json": {
-    "mtime": 1798283307.81738,
-    "seen": 1798283687.3411398,
-    "ast_hash": "a5c9b3f41b8050f6df45ec8cf1ba429b",
+    "mtime": 1798421651.7662835,
+    "seen": 1798422077.5466082,
+    "ast_hash": "b82b76edb2b51d55b783010ea86a2e71",
     "semantic_hash": ""
   },
   "desktop-ui/src/App.vue": {
-    "mtime": 1798312152.1408296,
-    "seen": 1798312203.2224994,
-    "ast_hash": "bbf90a2f871e4e2d9924479aeb27596a",
+    "mtime": 1798427612.6279447,
+    "seen": 1798427976.7144022,
+    "ast_hash": "879b00da09a81e5e212c00a0fbb70a6a",
     "semantic_hash": ""
   },
   "desktop-ui/src/bridge.ts": {
-    "mtime": 1798283452.8254967,
-    "seen": 1798283687.3411398,
-    "ast_hash": "9f6ba1991411172dac60e1e110b38c59",
+    "mtime": 1798425408.1243138,
+    "seen": 1798426663.6617002,
+    "ast_hash": "bb73246ee3dab8fe90897ec9be3525d3",
     "semantic_hash": ""
   },
   "desktop-ui/src/main.ts": {
-    "mtime": 1797726216.558732,
-    "seen": 1798031058.5664618,
-    "ast_hash": "aec4a91a180b6e76e14dd26a7fa05786",
+    "mtime": 1798381073.2947898,
+    "seen": 1798381754.7898672,
+    "ast_hash": "71616000a7b775409663095ced152607",
     "semantic_hash": ""
   },
   "desktop-ui/src/stores/app.ts": {
-    "mtime": 1798283452.8234837,
-    "seen": 1798283687.3411398,
-    "ast_hash": "c1986bf674a3bc736c612d9abd05b537",
+    "mtime": 1798422055.5753732,
+    "seen": 1798422077.5466082,
+    "ast_hash": "80205179128bce0d6aa359155adfccee",
     "semantic_hash": ""
   },
   "desktop-ui/tsconfig.json": {
@@ -2634,21 +2634,21 @@
     "semantic_hash": ""
   },
   "tests/ModernUiProtocolSmoke.cs": {
-    "mtime": 1798283572.8950346,
-    "seen": 1798283687.3411398,
-    "ast_hash": "c318d7e1fb320467004de7b221a89b23",
+    "mtime": 1798426432.5035174,
+    "seen": 1798426663.6617002,
+    "ast_hash": "a0d2d1b130e93ca2c60dd01d88397afd",
     "semantic_hash": ""
   },
   "tests/Test-ModernUiProtocol.ps1": {
-    "mtime": 1798313568.1676028,
-    "seen": 1798313587.7454758,
-    "ast_hash": "24b3b9aeab64f2d412033f2eceb3be4a",
+    "mtime": 1798380267.9771502,
+    "seen": 1798381754.7898672,
+    "ast_hash": "708cef823a02193c8ddee3d1df194a51",
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
-    "mtime": 1798312646.5441115,
-    "seen": 1798312815.347439,
-    "ast_hash": "698df8a85fe5e2df198e49a6e77acb61",
+    "mtime": 1798427657.6052628,
+    "seen": 1798427976.7144022,
+    "ast_hash": "ba87222ab019622383aa51a53b63aabb",
     "semantic_hash": ""
   },
   "desktop-ui/README.md": {
@@ -2724,9 +2724,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/styles.css": {
-    "mtime": 1798312152.1438518,
-    "seen": 1798312203.2224994,
-    "ast_hash": "722dce1752c48b8f8025ad40a30951a6",
+    "mtime": 1798427612.628928,
+    "seen": 1798427976.7144022,
+    "ast_hash": "44dc0ad4972212524d90acbd10957bab",
     "semantic_hash": ""
   },
   "linux/AppRun": {
@@ -2772,9 +2772,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.PluginSdk/Grimoire.PluginSdk.csproj": {
-    "mtime": 1797957640.4858696,
-    "seen": 1798031058.5664618,
-    "ast_hash": "4c4681bfde7cf65dd8bbc9aba79931de",
+    "mtime": 1798417592.4283936,
+    "seen": 1798417917.866307,
+    "ast_hash": "904e4db9479ac70c7100e9fc719a7951",
     "semantic_hash": ""
   },
   "app/Grimoire.PluginSdk/Plugin.cs": {
@@ -2784,15 +2784,15 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Tools.Plugins/PluginStudio.cs": {
-    "mtime": 1797958088.36148,
-    "seen": 1798031058.5664618,
-    "ast_hash": "09b529a73d68aa9f0d17a79544552358",
+    "mtime": 1798419378.2638721,
+    "seen": 1798419884.2262583,
+    "ast_hash": "475038226ee1788e1cb2491f953a6536",
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.Workbench.cs": {
-    "mtime": 1798283332.68748,
-    "seen": 1798283687.3401396,
-    "ast_hash": "eefaa01a3049a3e59bb2a54ab989bbb6",
+    "mtime": 1798425865.120049,
+    "seen": 1798426663.6617002,
+    "ast_hash": "67a00653c9b5d3f84cd33001f45b54b0",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/ModernSettings.vue": {
@@ -2802,15 +2802,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/components/PluginDocumentation.vue": {
-    "mtime": 1797976001.282378,
-    "seen": 1798031058.5664618,
-    "ast_hash": "3214509e990de8e66490661bd0026a98",
+    "mtime": 1798425865.6046221,
+    "seen": 1798426663.6617002,
+    "ast_hash": "896b76b808e4de0a6289f5bca16dbb92",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/PluginStudio.vue": {
-    "mtime": 1797957886.9895458,
-    "seen": 1798031058.5664618,
-    "ast_hash": "906a1f19a2f10aea765b5f084c87750a",
+    "mtime": 1798425408.1253178,
+    "seen": 1798426663.6617002,
+    "ast_hash": "6754dd5700c13cc6b980e3b1a09f0f0b",
     "semantic_hash": ""
   },
   "desktop-ui/src/workbench.css": {
@@ -2820,9 +2820,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/workspaceNavigation.ts": {
-    "mtime": 1798250651.4558547,
-    "seen": 1798251621.8324366,
-    "ast_hash": "26cd58bf94c28945ed008ebd16ea2b01",
+    "mtime": 1798426114.1203418,
+    "seen": 1798426663.6617002,
+    "ast_hash": "faee45cd129ff7b46e9b1311854bf9c9",
     "semantic_hash": ""
   },
   "desktop-ui/tests/bridge.test.mjs": {
@@ -2832,15 +2832,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/workspaceNavigation.test.mjs": {
-    "mtime": 1798250855.1530776,
-    "seen": 1798251621.8324366,
-    "ast_hash": "bc09c7d511d4b79d3ddca80dfbba4c92",
+    "mtime": 1798426114.1218712,
+    "seen": 1798426663.6617002,
+    "ast_hash": "8d9319375dd6a76bd9f2f53a52dac1c9",
     "semantic_hash": ""
   },
   "tests/PluginStudioSmoke.cs": {
-    "mtime": 1797828534.6542268,
-    "seen": 1798031058.5664618,
-    "ast_hash": "3c0a5cdf066af7e1dae0719b1c8dd604",
+    "mtime": 1798425915.6021583,
+    "seen": 1798426663.6617002,
+    "ast_hash": "ccd034cdb0f9ef7aa01e5df9f258e349",
     "semantic_hash": ""
   },
   "tests/Test-PluginStudio.ps1": {
@@ -2850,9 +2850,9 @@
     "semantic_hash": ""
   },
   "docs/plugin-development.md": {
-    "mtime": 1797958604.7269127,
-    "seen": 1798031058.5674603,
-    "ast_hash": "2176edd98357212bb0c8a74d30ef66be",
+    "mtime": 1798425865.627707,
+    "seen": 1798426663.6617002,
+    "ast_hash": "29dbeaad6c6e6174043e58e54b8f6704",
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/HomeContentService.cs": {
@@ -2873,12 +2873,6 @@
     "ast_hash": "eb0312c05b2498424838e5048efe88f4",
     "semantic_hash": ""
   },
-  "desktop-ui/src/components/NewsCarousel.vue": {
-    "mtime": 1797972407.79186,
-    "seen": 1798031058.5664618,
-    "ast_hash": "9aab9ecfcfeb1f656d71d74ebe39c02e",
-    "semantic_hash": ""
-  },
   "desktop-ui/src/components/vue-bits/WarmTooltip.vue": {
     "mtime": 1797836216.3795338,
     "seen": 1798031058.5664618,
@@ -2886,9 +2880,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/homeContent.css": {
-    "mtime": 1797973473.2153594,
-    "seen": 1798031058.5664618,
-    "ast_hash": "18fd661025ca22367f18fb0f30128ca7",
+    "mtime": 1798427612.628928,
+    "seen": 1798427976.7144022,
+    "ast_hash": "a6378285f313ac1bba98528343a7191b",
     "semantic_hash": ""
   },
   "desktop-ui/src/homeContent.ts": {
@@ -2904,9 +2898,9 @@
     "semantic_hash": ""
   },
   "tests/HomeContentSmoke.cs": {
-    "mtime": 1797831697.4010894,
-    "seen": 1798031058.5664618,
-    "ast_hash": "743ca7a9ed25b6b79b0f588d6c510ba7",
+    "mtime": 1798421916.524622,
+    "seen": 1798422077.5466082,
+    "ast_hash": "79580630fcf262a19bfe6406cf9f794b",
     "semantic_hash": ""
   },
   "tests/Test-HomeContent.ps1": {
@@ -2946,9 +2940,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/home.spec.ts": {
-    "mtime": 1798252058.288993,
-    "seen": 1798252224.9842608,
-    "ast_hash": "87319ad6d3f98df009eba05d8e0e28b1",
+    "mtime": 1798427612.6299262,
+    "seen": 1798427976.7144022,
+    "ast_hash": "2d2877f9f1cedc942d041970a4fe1f8d",
     "semantic_hash": ""
   },
   "docs/ruffle-performance-review.md": {
@@ -3108,9 +3102,9 @@
     "semantic_hash": ""
   },
   "tests/HotStatePollingSmoke.cs": {
-    "mtime": 1797868996.9063175,
-    "seen": 1798031058.5664618,
-    "ast_hash": "6edbcb361c8391b9ba2624d559d5f138",
+    "mtime": 1798381182.510635,
+    "seen": 1798381754.7898672,
+    "ast_hash": "988f03a2637abf3f724965ae3a48a406",
     "semantic_hash": ""
   },
   "tests/Test-HotStateBridge.ps1": {
@@ -3192,9 +3186,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/RepositoryAuthenticationService.cs": {
-    "mtime": 1797972281.8901556,
-    "seen": 1798031058.5664618,
-    "ast_hash": "099e64616203ccbb3c8a47fe3d6ed99e",
+    "mtime": 1798379699.0238483,
+    "seen": 1798381754.7898672,
+    "ast_hash": "af8fe07c0961195990648e3b4ae6ce87",
     "semantic_hash": ""
   },
   "desktop-ui/src/repositoryAccount.ts": {
@@ -3210,9 +3204,9 @@
     "semantic_hash": ""
   },
   "tests/RepositoryAuthenticationSmoke.cs": {
-    "mtime": 1797972595.4911172,
-    "seen": 1798031058.5664618,
-    "ast_hash": "c9eb668daec6f5b949d306add9327b17",
+    "mtime": 1798380064.7266672,
+    "seen": 1798381754.7898672,
+    "ast_hash": "a0e67a50ca442ab6bd66be930f1892de",
     "semantic_hash": ""
   },
   "tests/Test-RepositoryAuthentication.ps1": {
@@ -3228,15 +3222,15 @@
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Root.Repository.cs": {
-    "mtime": 1797973473.216341,
-    "seen": 1798031058.5664618,
-    "ast_hash": "5a1b52fc5f6023d2d02bc68053c183ff",
+    "mtime": 1798379509.8838532,
+    "seen": 1798381754.7898672,
+    "ast_hash": "b86b4372d9240a0df0372eaf83fc2ad8",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/BotRepositoryWorkspace.vue": {
-    "mtime": 1797972447.8124003,
-    "seen": 1798031058.5664618,
-    "ast_hash": "2fa38c6f3e956ece865193e6d213f1c3",
+    "mtime": 1798379509.8848538,
+    "seen": 1798381754.7898672,
+    "ast_hash": "49c6d217a1496ccb99da4e681205c5a0",
     "semantic_hash": ""
   },
   "desktop-ui/src/repositoryClient.ts": {
@@ -3264,15 +3258,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/gbotPresentation.ts": {
-    "mtime": 1797883497.4693408,
-    "seen": 1798031058.5664618,
-    "ast_hash": "f31d17039446014965f67ac68517966a",
+    "mtime": 1798379509.8848538,
+    "seen": 1798381754.7898672,
+    "ast_hash": "256b956746a049216bf2f53d5c0ce895",
     "semantic_hash": ""
   },
   "desktop-ui/tests/gbotPresentation.test.mjs": {
-    "mtime": 1797884202.5974214,
-    "seen": 1798031058.5664618,
-    "ast_hash": "75283e1b338ebeac960ca2305d57d095",
+    "mtime": 1798379946.5547006,
+    "seen": 1798381754.7898672,
+    "ast_hash": "2ab737ea29f6c3d0529a508605bdd976",
     "semantic_hash": ""
   },
   "docs/validation/bot-repository-refresh.md": {
@@ -3522,15 +3516,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/components/Accounts.vue": {
-    "mtime": 1798284380.4139714,
-    "seen": 1798284570.7174184,
-    "ast_hash": "d855414b245654db98aa6a5e1fe50eff",
+    "mtime": 1798427612.6279447,
+    "seen": 1798427976.7144022,
+    "ast_hash": "07a9901583fff7d476ffbd00ad82b9c3",
     "semantic_hash": ""
   },
   "docs/sdk-expansion-plan.md": {
-    "mtime": 1797958529.1638439,
-    "seen": 1798031058.5674603,
-    "ast_hash": "941ac9a49a453f3ab788bd719be6b3f0",
+    "mtime": 1798418521.9371922,
+    "seen": 1798418531.8742123,
+    "ast_hash": "f85884f41c8494a0a6e211bef44f6f10",
     "semantic_hash": ""
   },
   "app/Grimoire.PluginSdk/Automation.cs": {
@@ -3546,9 +3540,9 @@
     "semantic_hash": ""
   },
   "app/Grimoire.Tools.Plugins/PluginExamples.cs": {
-    "mtime": 1797957783.1768405,
-    "seen": 1798031058.5664618,
-    "ast_hash": "22e94e9e4014cfb39a1616eff39a9e6b",
+    "mtime": 1798417984.0539064,
+    "seen": 1798418531.8732152,
+    "ast_hash": "91a5d732dac15d8081c3b73ec704d801",
     "semantic_hash": ""
   },
   "app/Grimoire.Tools.Plugins/PluginStorage.cs": {
@@ -3558,15 +3552,15 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/accounts.spec.ts": {
-    "mtime": 1798284501.840129,
-    "seen": 1798284570.7174184,
-    "ast_hash": "cc5013e8c21cb430fe843cf9400e675c",
+    "mtime": 1798427612.6299262,
+    "seen": 1798427976.7144022,
+    "ast_hash": "e217061f4905a0bf16612717e9404c23",
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/plugins.spec.ts": {
-    "mtime": 1797958459.1406024,
-    "seen": 1798031058.5664618,
-    "ast_hash": "540c152d6a77ac9d2879d7b396002129",
+    "mtime": 1798426031.0704405,
+    "seen": 1798426663.6617002,
+    "ast_hash": "a87b446df86a198b5959b741994e5ff9",
     "semantic_hash": ""
   },
   "examples/plugins/BotRunMonitor.cs": {
@@ -3576,15 +3570,15 @@
     "semantic_hash": ""
   },
   "tests/PluginSdkSmoke.cs": {
-    "mtime": 1797958288.7639735,
-    "seen": 1798031058.5664618,
-    "ast_hash": "8fa030604c5ebf556e9ccf1675e0672d",
+    "mtime": 1798425915.6031673,
+    "seen": 1798426663.6617002,
+    "ast_hash": "8c7f7d302cfaae69ab9ebb84488d3cde",
     "semantic_hash": ""
   },
   "tests/Test-PluginSdk.ps1": {
-    "mtime": 1797957886.9905581,
-    "seen": 1798031058.5674603,
-    "ast_hash": "6813117a7efa666262bf654f82c1f84c",
+    "mtime": 1798419283.8909664,
+    "seen": 1798419884.2262583,
+    "ast_hash": "ee099bfec749dbb100d476d77f5bc380",
     "semantic_hash": ""
   },
   "docs/releases/unreleased-sdk-1.1.md": {
@@ -3594,9 +3588,9 @@
     "semantic_hash": ""
   },
   "docs/sdk-review.md": {
-    "mtime": 1797958288.7669888,
-    "seen": 1798031058.5674603,
-    "ast_hash": "a3344dc80e17fc3f9d07eebad368d299",
+    "mtime": 1798418521.9381866,
+    "seen": 1798418531.8742123,
+    "ast_hash": "7b08547fe72f7ea6b6fd3e5879c15719",
     "semantic_hash": ""
   },
   "docs/validation/sdk-1.1.md": {
@@ -3720,9 +3714,9 @@
     "semantic_hash": ""
   },
   "linux-native/package.json": {
-    "mtime": 1798316910.2123492,
-    "seen": 1798317112.9473507,
-    "ast_hash": "45e8db9fac6d1caa71ef3530565fde1d",
+    "mtime": 1798379946.527698,
+    "seen": 1798381754.7898672,
+    "ast_hash": "5b5f767e86d312e1539940ccf6b9b97a",
     "semantic_hash": ""
   },
   "linux-native/scripts/prepare.mjs": {
@@ -4007,22 +4001,286 @@
     "ast_hash": "898088dffcad8ba0e8c2bef86b57a1be",
     "semantic_hash": ""
   },
+  "app/Grimoire.UI.Modern/ModernToastPresenter.cs": {
+    "mtime": 1798427480.8326004,
+    "seen": 1798427976.7144022,
+    "ast_hash": "57e3eac2778d81c053f8b9d180debde1",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/ToastOverlay.vue": {
+    "mtime": 1798395331.3369198,
+    "seen": 1798395879.0759444,
+    "ast_hash": "cdddad4f68099119d32a539541808f88",
+    "semantic_hash": ""
+  },
+  "tests/ModernToastSmoke.cs": {
+    "mtime": 1798427612.1433823,
+    "seen": 1798427976.7144022,
+    "ast_hash": "f160cb496e51cbb5b6a5c53d3d4055bb",
+    "semantic_hash": ""
+  },
+  "tests/Test-ModernToast.ps1": {
+    "mtime": 1798380747.3109748,
+    "seen": 1798381754.7898672,
+    "ast_hash": "b7af14d88ee1aa13ade4fd30655c2c2c",
+    "semantic_hash": ""
+  },
+  "docs/releases/v1.10.0.md": {
+    "mtime": 1798426611.6691926,
+    "seen": 1798426663.6617002,
+    "ast_hash": "7b96667e4a38d91ae47851d8ab7e3fa4",
+    "semantic_hash": ""
+  },
+  "docs/validation/v1.10.0-prerelease.md": {
+    "mtime": 1798423633.8644996,
+    "seen": 1798423647.634288,
+    "ast_hash": "4c9fbc3d373df8618346938292741f5a",
+    "semantic_hash": ""
+  },
+  "desktop-ui/tests/ui/toast-overlay.spec.ts": {
+    "mtime": 1798395631.1042485,
+    "seen": 1798395879.0759444,
+    "ast_hash": "4556166e13afa5439c73ec18d7e20f3d",
+    "semantic_hash": ""
+  },
+  "app/Grimoire.PluginSdk/Gameplay.cs": {
+    "mtime": 1798418180.1593275,
+    "seen": 1798418531.8732152,
+    "ast_hash": "2df74e9238000fe38e9b47caca3cc513",
+    "semantic_hash": ""
+  },
+  "app/Grimoire.PluginSdk/PluginUi.cs": {
+    "mtime": 1798417770.9130585,
+    "seen": 1798417917.866307,
+    "ast_hash": "886e7a49267f80425bbdd7040c691b78",
+    "semantic_hash": ""
+  },
+  "app/Grimoire.Tools.Plugins/PluginGameplay.cs": {
+    "mtime": 1798419476.7306812,
+    "seen": 1798419884.2262583,
+    "ast_hash": "9b683b5af3282ad94b5aa8d923e2452c",
+    "semantic_hash": ""
+  },
+  "app/Grimoire.Tools.Plugins/PluginUiService.cs": {
+    "mtime": 1798425865.1230805,
+    "seen": 1798426663.6617002,
+    "ast_hash": "eb0dcddee3ab75f9c66a60084f559fbd",
+    "semantic_hash": ""
+  },
+  "examples/plugins/OfficialControlCenter.cs": {
+    "mtime": 1798418132.0247922,
+    "seen": 1798418531.8732152,
+    "ast_hash": "c901a7413388d607b251e4936c8f24e6",
+    "semantic_hash": ""
+  },
+  "examples/plugins/OfficialControlCenter/OfficialControlCenter.csproj": {
+    "mtime": 1798418259.7601466,
+    "seen": 1798418531.8732152,
+    "ast_hash": "c1a307a350344e931fc4b5fe7845887b",
+    "semantic_hash": ""
+  },
+  "examples/plugins/OfficialMcp.cs": {
+    "mtime": 1798419573.7821646,
+    "seen": 1798419884.2262583,
+    "ast_hash": "055f3dbdd4d88677b2d73d486054af29",
+    "semantic_hash": ""
+  },
+  "examples/plugins/OfficialMcp/OfficialMcp.csproj": {
+    "mtime": 1798418259.7586226,
+    "seen": 1798418531.8732152,
+    "ast_hash": "93efefedc4f3b3b0247bb6a10d982cce",
+    "semantic_hash": ""
+  },
+  "docs/official-mcp.md": {
+    "mtime": 1798425865.614189,
+    "seen": 1798426663.6617002,
+    "ast_hash": "e7f87ef342c93c385bab9ae4bdd5992d",
+    "semantic_hash": ""
+  },
+  "docs/sdk-1.2.md": {
+    "mtime": 1798425865.614189,
+    "seen": 1798426663.6617002,
+    "ast_hash": "89482ae8ec0dd50bd63e018f6f6ff492",
+    "semantic_hash": ""
+  },
+  "docs/validation/sdk-1.2.md": {
+    "mtime": 1798426418.8179042,
+    "seen": 1798426663.6617002,
+    "ast_hash": "8f6de4daa0a6cb44216172b97781560d",
+    "semantic_hash": ""
+  },
+  "tests/OfficialMcpClientHost.cs": {
+    "mtime": 1798422966.5804987,
+    "seen": 1798422983.166345,
+    "ast_hash": "6d6b748a38366421bd912724c065acfb",
+    "semantic_hash": ""
+  },
+  "tests/PluginGameplaySmoke.cs": {
+    "mtime": 1798419476.7296782,
+    "seen": 1798419884.2262583,
+    "ast_hash": "86a4ea0c76ec6ee64bf4301598a9da2d",
+    "semantic_hash": ""
+  },
+  "tests/Test-OfficialMcpClient.ps1": {
+    "mtime": 1798422966.5820067,
+    "seen": 1798422983.166345,
+    "ast_hash": "5d20e0d336dc740b49410838bccae3dd",
+    "semantic_hash": ""
+  },
+  "tests/mcp-client/client.mjs": {
+    "mtime": 1798422966.5845606,
+    "seen": 1798422983.166345,
+    "ast_hash": "855f27417146f71ce2deee7184c52d90",
+    "semantic_hash": ""
+  },
+  "tests/mcp-client/package.json": {
+    "mtime": 1798419019.442145,
+    "seen": 1798419884.2262583,
+    "ast_hash": "3ea580500df42e0bc582078bfd083b66",
+    "semantic_hash": ""
+  },
+  "docs/validation/sdk-1.2-mcp-review.md": {
+    "mtime": 1798422064.220178,
+    "seen": 1798422077.5466082,
+    "ast_hash": "fbae0b4c7d02f9e30f0c2ce8e2082557",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/botManagerV2.ts": {
+    "mtime": 1798424510.3308687,
+    "seen": 1798425300.707683,
+    "ast_hash": "f18c59ccaaef936b75f554a0c5348f0b",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/components/BotManagerV2.vue": {
+    "mtime": 1798425102.8239598,
+    "seen": 1798425300.707683,
+    "ast_hash": "462e42f10a23d824825a1b857af6bccb",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/components/botManagerV2.css": {
+    "mtime": 1798425103.3154714,
+    "seen": 1798425300.707683,
+    "ast_hash": "b64c905657bdbb17ddd1d98c7718013d",
+    "semantic_hash": ""
+  },
+  "docs/validation/packet-spammer-stability.md": {
+    "mtime": 1798422064.2171786,
+    "seen": 1798422077.5466082,
+    "ast_hash": "4f1c955dabc429f548e154c0a50b5ff7",
+    "semantic_hash": ""
+  },
+  "desktop-ui/tests/botManagerV2.test.mjs": {
+    "mtime": 1798424792.6806002,
+    "seen": 1798425300.707683,
+    "ast_hash": "04294e63125d81efa535b92b11e33787",
+    "semantic_hash": ""
+  },
+  "desktop-ui/tests/ui/bot-manager-v2.spec.ts": {
+    "mtime": 1798425103.3169796,
+    "seen": 1798425300.707683,
+    "ast_hash": "d166ae08697e64abbd1147d447072c63",
+    "semantic_hash": ""
+  },
+  "docs/official-plugins/MCP-SETUP.md": {
+    "mtime": 1798422829.8565419,
+    "seen": 1798422887.8603966,
+    "ast_hash": "57f14d757c553378fd2c0d323f7e0bb7",
+    "semantic_hash": ""
+  },
+  "docs/official-plugins/README.md": {
+    "mtime": 1798425865.626707,
+    "seen": 1798426663.6617002,
+    "ast_hash": "fa485a2e44b54e653e879ac96cebcd91",
+    "semantic_hash": ""
+  },
+  "docs/official-plugins/SDK-REFERENCE.md": {
+    "mtime": 1798422829.8575456,
+    "seen": 1798422887.8603966,
+    "ast_hash": "622af5a1a23bcf81e23b13578cf6af5e",
+    "semantic_hash": ""
+  },
+  "docs/validation/bot-manager-v2.md": {
+    "mtime": 1798425292.659557,
+    "seen": 1798425300.707683,
+    "ast_hash": "d085e1c099fa47d51956705bd190e7c4",
+    "semantic_hash": ""
+  },
+  "tests/BundledPluginsSmoke.cs": {
+    "mtime": 1798423519.620111,
+    "seen": 1798423647.634288,
+    "ast_hash": "d5748ff337e3b3167ff5cebdbcaeb178",
+    "semantic_hash": ""
+  },
+  "tests/Test-BundledPlugins.ps1": {
+    "mtime": 1798423429.2926557,
+    "seen": 1798423647.634288,
+    "ast_hash": "d0b232022c2f2a7113214d13c56cf0b6",
+    "semantic_hash": ""
+  },
+  "tests/Test-ReleasePackages.ps1": {
+    "mtime": 1798423563.0425704,
+    "seen": 1798423647.634288,
+    "ast_hash": "687506fcd8ee5d8e2c562fc73f01c32f",
+    "semantic_hash": ""
+  },
+  "docs/validation/v1.10.0-packages.md": {
+    "mtime": 1798427968.6679614,
+    "seen": 1798427976.7144022,
+    "ast_hash": "bb0ade57396ba2e8a680c7158a76461b",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/components/BotSkillsEditor.vue": {
+    "mtime": 1798425036.2142022,
+    "seen": 1798425300.707683,
+    "ast_hash": "7f4df193828e0845727e1489cee77f6d",
+    "semantic_hash": ""
+  },
+  "app/Grimoire.Tools.Plugins/PluginCatalog.cs": {
+    "mtime": 1798425359.6816018,
+    "seen": 1798426663.6617002,
+    "ast_hash": "b451cb1e654e32d71a507a2516ddcb27",
+    "semantic_hash": ""
+  },
+  "desktop-ui/src/components/PluginManager.vue": {
+    "mtime": 1798426114.1244094,
+    "seen": 1798426663.6617002,
+    "ast_hash": "df456a1a51968d66079c2306a2f3ce15",
+    "semantic_hash": ""
+  },
+  "docs/validation/plugin-manager-ui.md": {
+    "mtime": 1798427968.222652,
+    "seen": 1798427976.7144022,
+    "ast_hash": "ae89df4f7ef157c7827e164cead3d972",
+    "semantic_hash": ""
+  },
+  "docs/validation/native-toast-home.md": {
+    "mtime": 1798427968.2216485,
+    "seen": 1798427976.7144022,
+    "ast_hash": "73e9e71fffe317ca5931bc4f56d646c2",
+    "semantic_hash": ""
+  },
   "desktop-ui/package-lock.json": {
-    "mtime": 1798283307.8353963,
-    "seen": 1798283687.3411398,
-    "ast_hash": "d2651e72b56e4c788a52cd6b6d423cf1",
+    "mtime": 1798421651.7952094,
+    "seen": 1798422077.5466082,
+    "ast_hash": "e50a1c933e684cfe4c48b349e266786d",
     "semantic_hash": ""
   },
   "linux-native/package-lock.json": {
-    "mtime": 1798295585.435401,
-    "seen": 1798295944.194233,
-    "ast_hash": "9376c1f8bbbc745a7b46ef7fd535d88c",
+    "mtime": 1798379946.5436256,
+    "seen": 1798381754.7908905,
+    "ast_hash": "1d5f8ffd7e91ca7cd29f32f4a8f5d2ec",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
     "mtime": 1797726216.6067226,
     "seen": 1798031058.5674603,
     "ast_hash": "08298316dab18301f0e19de895960b50",
+    "semantic_hash": ""
+  },
+  "tests/mcp-client/package-lock.json": {
+    "mtime": 1798419029.2246158,
+    "seen": 1798419884.2262583,
+    "ast_hash": "ed4d8988bc9b14d0e704a985320cf4f8",
     "semantic_hash": ""
   },
   "website/pnpm-lock.yaml": {

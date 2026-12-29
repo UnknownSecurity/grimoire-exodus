@@ -1743,6 +1743,13 @@ namespace Grimoire.UI
 
         private void pluginManagerToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            if (IsModernShellActive)
+            {
+                modernWorkspace = "plugin-manager";
+                ShowHome();
+                RequestModernUiStateRefresh();
+                return;
+            }
             ShowForm(PluginManager.Instance);
         }
 

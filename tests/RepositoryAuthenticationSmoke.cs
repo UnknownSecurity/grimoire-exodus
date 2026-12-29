@@ -102,6 +102,16 @@ internal static class RepositoryAuthenticationSmoke
             catch (TargetInvocationException) { rejected = true; }
             Assert(rejected);
         }
+        string largePrefix = "{\"Commands\":[{\"$type\":\"Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire\",\"Delay\":321}],\"Description\":\"";
+        foreach (int bytes in new[] { 2*1024*1024, RepositoryAuthenticationService.MaximumGbotBytes })
+        {
+            string large = largePrefix + new string('x', bytes - Encoding.UTF8.GetByteCount(largePrefix) - 2) + "\"}";
+            Assert(validate.Invoke(null, new object[] { large }) != null);
+        }
+        bool tooLarge = false;
+        try { validate.Invoke(null, new object[] { largePrefix + new string('x',RepositoryAuthenticationService.MaximumGbotBytes) + "\"}" }); }
+        catch (TargetInvocationException) { tooLarge = true; }
+        Assert(tooLarge);
         string destination = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "repository-atomic-" + Guid.NewGuid().ToString("N") + ".tmp");
         var write = assembly.GetType("Grimoire.Utils.AtomicFile").GetMethod("WriteAllText", BindingFlags.Public | BindingFlags.Static);
         try

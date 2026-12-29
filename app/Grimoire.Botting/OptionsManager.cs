@@ -90,6 +90,7 @@ namespace Grimoire.Botting
             {
                 State.LagKiller = value;
                 if (!TryWriteOption("worldVisible", !value)) SetLagKiller();
+                if (value) EnsureSettingsLoop();
             }
         }
 
@@ -106,6 +107,7 @@ namespace Grimoire.Botting
             {
                 State.DisableAnimations = value;
                 if (!TryWriteOption("animations", value)) RunDisableAnimations(value);
+                if (value) EnsureSettingsLoop();
             }
         }
 
@@ -116,6 +118,7 @@ namespace Grimoire.Botting
             {
                 State.HidePlayers = value;
                 DestroyPlayers(value);
+                if (value) EnsureSettingsLoop();
             }
         }
 
@@ -126,6 +129,7 @@ namespace Grimoire.Botting
             {
                 State.InfiniteRange = value;
                 SetInfiniteRange(value);
+                if (value) EnsureSettingsLoop();
             }
         }
 
@@ -484,10 +488,40 @@ namespace Grimoire.Botting
 
 
 
-        public static Task ApplySettings()
+        // Game objects are recreated after login, map loads and class/skill reloads.
+        // Desired values belong to the session and must survive those transitions.
+        internal static void ReapplyAfterReload(ClientSession session)
+        {
+            if (session == null || session.IsDisposed) return;
+            using (ClientSessionContext.Push(session))
+            {
+                session.HotState.Invalidate();
+                Interlocked.Increment(ref session.OptionState.ReapplyGeneration);
+                if (session.GameState.IsLoggedIn && session.OptionState.SaveStateEnabled) SaveState();
+                if (HasGameOptions(session.OptionState)) EnsureSettingsLoop(true);
+            }
+        }
+
+        private static void EnsureSettingsLoop(bool reapply = false)
         {
             ClientSession session = ClientSessionContext.Resolve();
-            session?.HotState.Invalidate();
+            if (session == null || session.IsDisposed) return;
+            lock (session.OptionState.SyncRoot)
+                if (!session.OptionState.IsRunning)
+                    ObserveBackgroundTask(StartSettings(reapply), "Client options");
+        }
+
+        private static bool HasGameOptions(ClientOptionState state) =>
+            state.LagKiller || state.DisableAnimations || state.HidePlayers || state.InfiniteRange
+            || state.EnemyMagnet || state.Untarget || state.SkipCutscenes || state.PacketSpam
+            || state.ProvokeMonsters || state.ProvokeAllMonsters || state.WalkSpeed != 8;
+
+        public static Task ApplySettings() => StartSettings(true);
+
+        private static Task StartSettings(bool reapply)
+        {
+            ClientSession session = ClientSessionContext.Resolve();
+            if (reapply) session?.HotState.Invalidate();
             ClientOptionState state = session?.OptionState ?? LegacyState;
             lock (state.SyncRoot)
             {
@@ -498,7 +532,8 @@ namespace Grimoire.Botting
                 state.SettingsCancellation = session == null ? new CancellationTokenSource() : CancellationTokenSource.CreateLinkedTokenSource(session.LifetimeToken);
                 SetIsRunning(state, true);
                 CancellationTokenSource owner = state.SettingsCancellation;
-                state.SettingsTask = Task.Run(() => RunSettings(state, owner, session));
+                int generation = Volatile.Read(ref state.ReapplyGeneration);
+                state.SettingsTask = Task.Run(() => RunSettings(state, owner, session, reapply, generation));
                 if (previous != null)
                 {
                     if (previousTask == null)
@@ -521,7 +556,7 @@ namespace Grimoire.Botting
         private static bool OwnsSettings(ClientOptionState state, CancellationTokenSource owner) =>
             !owner.IsCancellationRequested && ReferenceEquals(state.SettingsCancellation, owner);
 
-        private static async Task RunSettings(ClientOptionState state, CancellationTokenSource owner, ClientSession session)
+        private static async Task RunSettings(ClientOptionState state, CancellationTokenSource owner, ClientSession session, bool reapply, int initialGeneration)
         {
             CancellationToken token = owner.Token;
             IDisposable context = null;
@@ -533,25 +568,60 @@ namespace Grimoire.Botting
                     if (session.IsDisposed) return;
                     context = ClientSessionContext.Push(session);
                 }
-                while ((session == null || !session.IsDisposed) && Player.IsLoggedIn && OwnsSettings(state, owner))
+                bool readyLastPass = !reapply;
+                int appliedGeneration = reapply ? -1 : initialGeneration;
+                while ((session == null || !session.IsDisposed) && OwnsSettings(state, owner))
                 {
-                    if (state.PacketSpam && Player.IsAlive && OwnsSettings(state, owner))
-                        await SetPacketSpam(token);
-                    if (!OwnsSettings(state, owner)) break;
-                    // Synchronous evaluation only: no snapshot survives the await below.
-                    using (state.EnemyMagnet || state.Untarget || state.SkipCutscenes ? HotStateCoordinator.Begin() : null)
+                    try
                     {
-                        if (state.EnemyMagnet && Player.IsAlive && OwnsSettings(state, owner)) SetEnemyMagnet();
+                        if (!Player.IsLoggedIn || !HasGameOptions(state))
+                        {
+                            readyLastPass = false;
+                            await Task.Delay(250, token);
+                            continue;
+                        }
+                        if (World.IsMapLoading)
+                        {
+                            readyLastPass = false;
+                            await Task.Delay(250, token);
+                            continue;
+                        }
+                        int generation = Volatile.Read(ref state.ReapplyGeneration);
+                        if (!readyLastPass || appliedGeneration != generation)
+                        {
+                            if (state.InfiniteRange && OwnsSettings(state, owner)) SetInfiniteRange(true);
+                            if (state.LagKiller && OwnsSettings(state, owner)) SetLagKiller();
+                            if (state.DisableAnimations && OwnsSettings(state, owner)) RunDisableAnimations(true);
+                            if (state.HidePlayers && OwnsSettings(state, owner)) DestroyPlayers(true);
+                            if (!OwnsSettings(state, owner)) break;
+                            appliedGeneration = generation;
+                            readyLastPass = true;
+                        }
+                        if (state.PacketSpam && Player.IsAlive && OwnsSettings(state, owner))
+                            await SetPacketSpam(token);
                         if (!OwnsSettings(state, owner)) break;
-                        if (state.Untarget && Player.targetOnSelf && OwnsSettings(state, owner)) Player.CancelTargetSelf();
-                        if (!OwnsSettings(state, owner)) break;
-                        if (state.SkipCutscenes && World.ActiveCutscene > 0 && OwnsSettings(state, owner)) SetSkipCutscenes();
-                        if (!OwnsSettings(state, owner)) break;
-                        int observedSpeed = Player.walkSpeed;
-                        if (!OwnsSettings(state, owner)) break;
-                        if (observedSpeed != state.WalkSpeed) SetWalkSpeed();
-                        if (!OwnsSettings(state, owner)) break;
-                        Provoke(state, owner);
+                        // Synchronous evaluation only: no snapshot survives the await below.
+                        using (state.EnemyMagnet || state.Untarget || state.SkipCutscenes ? HotStateCoordinator.Begin() : null)
+                        {
+                            if (state.EnemyMagnet && Player.IsAlive && OwnsSettings(state, owner)) SetEnemyMagnet();
+                            if (!OwnsSettings(state, owner)) break;
+                            if (state.Untarget && Player.targetOnSelf && OwnsSettings(state, owner)) Player.CancelTargetSelf();
+                            if (!OwnsSettings(state, owner)) break;
+                            if (state.SkipCutscenes && World.ActiveCutscene > 0 && OwnsSettings(state, owner)) SetSkipCutscenes();
+                            if (!OwnsSettings(state, owner)) break;
+                            int observedSpeed = Player.walkSpeed;
+                            if (!OwnsSettings(state, owner)) break;
+                            if (observedSpeed != state.WalkSpeed) SetWalkSpeed();
+                            if (!OwnsSettings(state, owner)) break;
+                            Provoke(state, owner);
+                        }
+                    }
+                    catch (Exception error) when (!token.IsCancellationRequested && (error is InvalidOperationException
+                        || error is System.Runtime.InteropServices.COMException || error is TimeoutException))
+                    {
+                        readyLastPass = false;
+                        await Task.Delay(250, token);
+                        continue;
                     }
                     await Task.Delay(Math.Max(1, state.Timer), token);
                 }

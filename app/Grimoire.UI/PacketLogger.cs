@@ -26,6 +26,10 @@ namespace Grimoire.UI
 
         internal override bool SupportsClientSessionBinding => true;
 
+        // Suppress beforefieldinit: disabled capture must not create this form
+        // while the JIT prepares a packet-routing method on a background worker.
+        static PacketLogger() { }
+
         public static PacketLogger Instance
         {
             get;

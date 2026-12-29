@@ -13,8 +13,10 @@ internal static class ModernUiProtocolSmoke
             TestFeatureFlag();
             TestRufflePreferences();
             TestRequestValidation();
+            TestBotEditorCompatibility();
             TestViewportMapping();
             TestTooltips();
+            TestNotifications();
             TestViewportUpdateGate();
             TestEnvelopes();
             Console.WriteLine("PASS: modern UI feature flags, protocol allowlist, envelopes, and viewport bounds are validated.");
@@ -44,6 +46,70 @@ internal static class ModernUiProtocolSmoke
         throw new InvalidOperationException("Modern settings accepted an unsupported Ruffle quality.");
     }
 
+    private static void TestBotEditorCompatibility()
+    {
+        var settings = Grimoire.Botting.BotJson.CreateSettings(Newtonsoft.Json.DefaultValueHandling.Include);
+        var original = new Grimoire.Botting.Configuration
+        {
+            Author = "Synthetic author", Description = "Synthetic description", EnablePickup = true,
+            Commands = new System.Collections.Generic.List<Grimoire.Botting.IBotCommand>
+            {
+                new Grimoire.Botting.Commands.Misc.CmdDelay { Delay = 1000 },
+                new Grimoire.Botting.Commands.Misc.CmdLabel { Name = "Begin" }
+            }
+        };
+        JObject document = JObject.Parse(Newtonsoft.Json.JsonConvert.SerializeObject(original, settings));
+        var apply = typeof(Grimoire.Botting.Configuration).Assembly.GetType("Grimoire.UI.Root").GetMethod(
+            "ApplyModernBotEdit", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+        Action<JObject> edit = parameters => apply.Invoke(null, new object[] { document, parameters });
+        edit(BotEdit("operation", "move", "index", 0, "target", 1));
+        edit(BotEdit("operation", "duplicate", "index", 1));
+        edit(BotEdit("operation", "insert", "index", 3, "type", "Grimoire.Botting.Commands.Misc.CmdLabel, Grimoire"));
+        edit(BotEdit("operation", "field", "key", "Drops", "value", new JArray("Synthetic drop")));
+        edit(BotEdit("operation", "field", "key", "BotDelay", "value", 250));
+        var restored = Newtonsoft.Json.JsonConvert.DeserializeObject<Grimoire.Botting.Configuration>(document.ToString(), settings);
+        AssertEqual(4, restored.Commands.Count, "V2 command count");
+        AssertEqual(typeof(Grimoire.Botting.Commands.Misc.CmdLabel), restored.Commands[0].GetType(), "V2 preserves legacy command type");
+        AssertEqual(1000, ((Grimoire.Botting.Commands.Misc.CmdDelay)restored.Commands[1]).Delay, "V2 preserves command values");
+        AssertEqual(1000, ((Grimoire.Botting.Commands.Misc.CmdDelay)restored.Commands[2]).Delay, "V2 duplicates without losing values");
+        AssertEqual(string.Empty, ((Grimoire.Botting.Commands.Misc.CmdLabel)restored.Commands[3]).Name, "V2 new label has a safe string default");
+        AssertEqual("Synthetic author", restored.Author, "V2 preserves unrelated metadata");
+        AssertEqual(true, restored.EnablePickup, "V2 preserves unrelated settings");
+        AssertEqual("Synthetic drop", restored.Drops[0], "V2 list metadata round trip");
+        AssertEqual(250, restored.BotDelay, "V2 setting edit");
+        edit(BotEdit("operation", "remove", "index", 3));
+        foreach (JObject invalid in new[] {
+            BotEdit("operation", "move", "index", 0, "target", 99),
+            BotEdit("operation", "field", "key", "$type", "value", "System.Object"),
+            BotEdit("operation", "field", "key", "Commands", "value", new JArray()),
+            BotEdit("operation", "insert", "index", 0, "type", "System.Diagnostics.Process, System"),
+            BotEdit("operation", "replace", "index", 0, "value", BotEdit("$type", "System.Object"))
+        })
+        {
+            string before = document.ToString(); bool rejected = false;
+            try { edit(invalid); }
+            catch (System.Reflection.TargetInvocationException exception) { rejected = exception.InnerException != null && exception.InnerException.GetType().Name == "ModernUiActionException"; }
+            AssertEqual(true, rejected, "V2 invalid edit rejected");
+            AssertEqual(before, document.ToString(), "V2 rejected edit does not mutate document");
+        }
+        foreach (string method in new[] { "bots.editor.state", "bots.editor.catalog", "bots.editor.apply", "bots.editor.load", "bots.editor.save" })
+        {
+            ModernUiRequest request; JObject error;
+            var envelope = BotEdit("protocol", "1.0", "id", "editor", "method", method, "params", BotEdit("sessionId", Guid.NewGuid().ToString("D")));
+            AssertEqual(true, ModernUiProtocol.TryParseRequest(envelope.ToString(), out request, out error), "V2 method allowlist");
+            envelope["params"] = new JObject();
+            AssertEqual(false, ModernUiProtocol.TryParseRequest(envelope.ToString(), out request, out error), "V2 requires session");
+        }
+    }
+
+    private static JObject BotEdit(params object[] pairs)
+    {
+        var value = new JObject();
+        for (int index = 0; index < pairs.Length; index += 2)
+            value[(string)pairs[index]] = pairs[index + 1] as JToken ?? JToken.FromObject(pairs[index + 1]);
+        return value;
+    }
+
     private static void TestFeatureFlag()
     {
         AssertEqual(false, ModernShellFeature.IsEnabled(new string[0], null), "modern shell default");
@@ -65,6 +131,14 @@ internal static class ModernUiProtocolSmoke
 
     private static void TestRequestValidation()
     {
+        foreach (string method in new[] { "plugins.manager.state", "plugins.manager.browse", "plugins.manager.load", "plugins.manager.unload" })
+        {
+            var manager = new JObject();
+            manager["protocol"] = "1.0"; manager["id"] = "plugin-manager"; manager["method"] = method;
+            manager["params"] = new JObject(new JProperty("pluginId", "official-mcp"));
+            ModernUiRequest managerRequest; JObject managerError;
+            AssertEqual(true, ModernUiProtocol.TryParseRequest(manager.ToString(), out managerRequest, out managerError), "plugin manager allowlist");
+        }
         Guid id = Guid.NewGuid();
         JObject parameters = new JObject();
         parameters["sessionId"] = id.ToString("D");
@@ -216,6 +290,25 @@ internal static class ModernUiProtocolSmoke
             true,
             ModernUiProtocol.ShouldApplyViewport(Rectangle.Empty, current),
             "initial viewport update");
+    }
+
+    private static void TestNotifications()
+    {
+        var valid = JObject.Parse("{'notices':[{'id':'action-1','title':'Bot started','description':'','error':false,'duration':4000}],'x':580,'y':80,'width':368,'height':300,'viewportWidth':960,'viewportHeight':620}");
+        JArray notices; ModernGameViewport bounds;
+        AssertEqual(true, ModernUiProtocol.TryParseNotifications(valid, out notices, out bounds), "valid notification overlay");
+        foreach (Action<JObject> invalidate in new Action<JObject>[] {
+            item => item["notices"][0]["title"] = new string('x',257),
+            item => item["notices"][0]["duration"] = 999999,
+            item => item["notices"][0]["duration"] = JToken.Parse("99999999999999999999999999999999999"),
+            item => ((JArray)item["notices"]).Add(item["notices"][0].DeepClone()),
+            item => item["width"] = 800,
+            item => item["y"] = 600
+        })
+        {
+            var invalid = (JObject)valid.DeepClone(); invalidate(invalid);
+            AssertEqual(false, ModernUiProtocol.TryParseNotifications(invalid, out notices, out bounds), "invalid notification overlay");
+        }
     }
 
     private static void TestTooltips()

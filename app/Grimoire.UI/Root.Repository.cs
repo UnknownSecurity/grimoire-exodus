@@ -108,7 +108,7 @@ namespace Grimoire.UI
 
         private static Configuration ValidateRepositoryGbot(string text)
         {
-            if (string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text) > 524288) throw new InvalidOperationException("Choose a GBot file up to 512 KiB.");
+            if (string.IsNullOrEmpty(text) || Encoding.UTF8.GetByteCount(text) > RepositoryAuthenticationService.MaximumGbotBytes) throw new InvalidOperationException("Choose a GBot file up to 4 MiB.");
             try
             {
                 var configuration = JsonConvert.DeserializeObject<Configuration>(text, BotJson.CreateSettings(DefaultValueHandling.Include));
@@ -125,7 +125,7 @@ namespace Grimoire.UI
 
         private sealed class RepositoryJsonWriter : StringWriter
         {
-            private const int Maximum = 2 * 1024 * 1024;
+            private const int Maximum = RepositoryAuthenticationService.MaximumGbotBytes * 2;
             private void Check(int length) { if (GetStringBuilder().Length + length > Maximum) throw new InvalidOperationException("Serialized GBot exceeds the validation limit."); }
             public override void Write(char value) { Check(1); base.Write(value); }
             public override void Write(string value) { Check(value?.Length ?? 0); base.Write(value); }
@@ -174,14 +174,14 @@ namespace Grimoire.UI
                 try
                 {
                     if (!string.Equals(Path.GetExtension(source), ".gbot", StringComparison.OrdinalIgnoreCase)
-                        || new FileInfo(source).Length > 524288) throw new InvalidOperationException();
+                        || new FileInfo(source).Length > RepositoryAuthenticationService.MaximumGbotBytes) throw new InvalidOperationException();
                     string text;
                     using (var reader = new StreamReader(source, new UTF8Encoding(false, true), true))
                     {
                         var bounded = new StringBuilder(); var buffer = new char[4096]; int read;
                         while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
                         {
-                            if (bounded.Length + read > 524288) throw new InvalidOperationException();
+                            if (bounded.Length + read > RepositoryAuthenticationService.MaximumGbotBytes) throw new InvalidOperationException();
                             bounded.Append(buffer, 0, read);
                         }
                         text = bounded.ToString();
@@ -190,7 +190,7 @@ namespace Grimoire.UI
                     repositoryUploadText = text;
                     return new JObject { ["success"] = true, ["name"] = Path.GetFileName(source), ["commands"] = configuration.Commands.Count };
                 }
-                catch (Exception) { repositoryUploadText = null; return new JObject { ["success"] = false, ["message"] = "Choose a readable, compatible UTF-8 GBot up to 512 KiB." }; }
+                catch (Exception) { repositoryUploadText = null; return new JObject { ["success"] = false, ["message"] = "Choose a readable, compatible UTF-8 GBot up to 4 MiB." }; }
                 }));
             }
         }

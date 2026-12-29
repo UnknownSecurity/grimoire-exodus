@@ -1,5 +1,8 @@
 # SDK and bot logic review
 
+This review covers SDK 1.1. See [SDK 1.2](sdk-1.2.md) for the additive gameplay,
+native UI and official MCP implementation prepared for the 1.10.0 prerelease.
+
 Scope: public SDK, Plugin Studio/compiler/loader, client ownership, bot lifecycle,
 configuration use and safe legacy GBot serialization. This review did not execute
 private bots or interact with a live account.

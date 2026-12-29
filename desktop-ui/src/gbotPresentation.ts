@@ -11,7 +11,7 @@ function text(value:unknown,depth=0):string{
   return Object.entries(record(value)).filter(([key])=>!key.startsWith('$')).slice(0,6).map(([key,item])=>`${humanize(key)}: ${text(item,depth+1)}`).join(' · ')||'Default';
 }
 export function presentGbot(content:string){
-  if(content.length>524288)throw new Error('Preview exceeds the GBot size limit.');
+  if(content.length>4*1024*1024||new TextEncoder().encode(content).byteLength>4*1024*1024)throw new Error('Preview exceeds the GBot size limit.');
   const configuration=record(JSON.parse(content));
   const raw=botList(configuration.Commands);
   if(!raw.length||raw.length>10000)throw new Error('No supported command sequence was found.');

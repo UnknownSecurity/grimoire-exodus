@@ -153,19 +153,16 @@ namespace Grimoire.Tools
 
         public static void OptionsCheck(bool check)
         {
-            Configuration configuration = Bot.Instance.Configuration;
-            if ((configuration != null && configuration.LagKiller) || (configuration == null && OptionsManager.LagKiller))
+            // Temporarily restore login visuals without changing the user's desired toggles.
+            if (check)
             {
-                OptionsManager.LagKiller = check;
+                OptionsManager.ReapplyAfterReload(Grimoire.Clients.ClientSessionContext.Resolve());
+                return;
             }
-            if ((configuration != null && configuration.DisableAnimations) || (configuration == null && OptionsManager.DisableAnimations))
-            {
-                OptionsManager.DisableAnimations = check;
-            }
-            if ((configuration != null && configuration.HidePlayers) || (configuration == null && OptionsManager.HidePlayers))
-            {
-                OptionsManager.HidePlayers = check;
-            }
+            if (OptionsManager.LagKiller) Flash.Call("SetLagKiller", true);
+            if (OptionsManager.DisableAnimations) OptionsManager.RunDisableAnimations(false);
+            if (OptionsManager.HidePlayers) OptionsManager.DestroyPlayers(false);
+            Grimoire.Clients.ClientSessionContext.Resolve()?.HotState.Invalidate();
         }
 
     }

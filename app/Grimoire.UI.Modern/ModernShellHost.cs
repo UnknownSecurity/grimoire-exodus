@@ -29,6 +29,7 @@ namespace Grimoire.UI.Modern
         private readonly IModernUiApplication application;
         private readonly WebView2 webView;
         private readonly ModernTooltipPresenter tooltipPresenter;
+        private readonly ModernToastPresenter toastPresenter;
         private readonly Timer stateTimer;
         private readonly TaskCompletionSource<bool> readyCompletion;
         private readonly Dictionary<string, PendingRuffleFrame> pendingRuffleFrames =
@@ -69,6 +70,8 @@ namespace Grimoire.UI.Modern
             };
             Controls.Add(webView);
             tooltipPresenter = new ModernTooltipPresenter(webView);
+            toastPresenter = new ModernToastPresenter(webView);
+            toastPresenter.Closed += id => { if (!disposed) Post(ModernUiProtocol.CreateEvent("ui.notification.closed", ++eventSequence, new JObject { ["id"] = id })); };
 
             stateTimer = new Timer { Interval = 500 };
             stateTimer.Tick += StateTimer_Tick;
@@ -352,6 +355,7 @@ namespace Grimoire.UI.Modern
                 e.Cancel = true;
                 return;
             }
+            toastPresenter.Clear();
             documentLifetime.Cancel();
             documentLifetime.Dispose();
             documentLifetime = new System.Threading.CancellationTokenSource();
@@ -567,6 +571,13 @@ namespace Grimoire.UI.Modern
                         GameViewportChanged?.Invoke(viewport);
                         result = new JObject { ["accepted"] = true };
                         break;
+                    case "ui.notifications.sync":
+                        if (!ModernUiProtocol.TryParseNotifications(request.Parameters, out JArray notices, out ModernGameViewport noticeBounds))
+                        {
+                            Post(ModernUiProtocol.CreateError(request.Id, "INVALID_NOTIFICATION", "Notification content or bounds are invalid.")); return;
+                        }
+                        result = new JObject { ["shown"] = await toastPresenter.SyncAsync(notices, noticeBounds) };
+                        break;
                     case "ui.tooltip.show":
                         if (!ModernUiProtocol.TryParseTooltip(request.Parameters, out ModernTooltipRequest tooltip))
                         {
@@ -588,7 +599,7 @@ namespace Grimoire.UI.Modern
 
                 if (disposed || cancellation.IsCancellationRequested) return;
                 Post(ModernUiProtocol.CreateSuccess(request.Id, result));
-                if (!request.Method.StartsWith("ui.tooltip.", StringComparison.Ordinal))
+                if (!request.Method.StartsWith("ui.tooltip.", StringComparison.Ordinal) && request.Method != "ui.notifications.sync")
                     ScheduleStatePublication(request.Method == "ui.ready");
             }
             catch (OperationCanceledException)
@@ -703,6 +714,7 @@ namespace Grimoire.UI.Modern
                 documentLifetime.Dispose();
                 ClearPendingRequests();
                 tooltipPresenter.Dispose();
+                toastPresenter.Dispose();
                 readyCompletion.TrySetCanceled();
                 stateTimer.Stop();
                 stateTimer.Tick -= StateTimer_Tick;

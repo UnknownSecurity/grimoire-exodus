@@ -31,6 +31,10 @@ namespace Grimoire.UI
 
         internal override bool SupportsClientSessionBinding => true;
 
+        // Keep singleton form initialization at the actual Instance access,
+        // rather than a disabled capture branch on a packet worker.
+        static PacketTamperer() { }
+
         public static PacketTamperer Instance
         {
             get;

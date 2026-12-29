@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Existing release tag to rebuild
         required: true
-        default: v1.9.0
+        default: v1.10.0
         type: string
 
 permissions:
@@ -21,7 +21,7 @@ concurrency:
 
 env:
   # GitHub release status is independent of the numeric application version.
-  PUBLISH_PRERELEASE: "false"
+  PUBLISH_PRERELEASE: "true"
   RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
 
 jobs:
@@ -77,6 +77,7 @@ jobs:
         shell: pwsh
         run: |
           .\tests\Test-ModernUiProtocol.ps1 -Configuration Release
+          .\tests\Test-ModernToast.ps1 -Configuration Release
           .\tests\Test-PluginStudio.ps1 -Configuration Release
           .\tests\Test-HomeContent.ps1 -Configuration Release
           .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release -BotDirectory .\app\Bot
@@ -109,7 +110,10 @@ jobs:
           $version = $env:RELEASE_TAG -replace '^v', ''
           $installer = "dist/Grimoire-Exodus-Setup-$version.msi"
           if (-not (Test-Path -LiteralPath $installer)) { throw "The expected MSI is missing." }
-          Compress-Archive -Path "installer/obj/stage/*" -DestinationPath "dist/Grimoire-Exodus-Portable-$version.zip" -CompressionLevel Optimal -Force
+          if (-not (Test-Path -LiteralPath "dist/Grimoire-Exodus-Portable-$version.zip")) { throw "The matching portable ZIP is missing." }
+          .\tests\Test-ReleasePackages.ps1
+          .\tests\Test-BundledPlugins.ps1 -OutputDirectory app/bin/Release
+          .\tests\Test-OfficialMcpClient.ps1 -Configuration Release -PluginPath installer/obj/stage/OfficialPlugins/Grimoire.Official.Mcp.dll
           if ($env:PUBLISH_PRERELEASE -eq 'true') {
             .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
           }

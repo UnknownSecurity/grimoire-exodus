@@ -111,7 +111,7 @@ test.beforeEach(async ({ page }) => {
 });
 async function openAccounts(page: import("@playwright/test").Page) {
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true }).click();
-  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Account", exact: true }).click();
+  await page.getByRole("navigation", { name: "Home actions" }).getByRole("button", { name: "Account Manager", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^Account/ })).toBeVisible();
 }
 async function openLegionnaire(page: import("@playwright/test").Page) {
@@ -142,13 +142,13 @@ test("preview scrolling coalesces slow native updates and clips without resizing
   await expect.poll(()=>page.evaluate(()=>{const requests=(window as any).requests.filter((r:any)=>r.method==="accounts.previews");const view=requests.at(-1)?.params.viewports[0];const rect=document.querySelector(".account-preview")!.getBoundingClientRect();return Boolean(view&&view.contentY<0&&Math.abs(view.contentHeight-rect.height)<1&&Math.abs(view.contentY-(rect.y-view.y))<1);})).toBe(true);
 });
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`Home Account gallery includes all saved characters at 960x620 (${colorScheme})`, async ({ page }, testInfo) => {
+  test(`Home Account Manager gallery includes all saved characters at 960x620 (${colorScheme})`, async ({ page }, testInfo) => {
     await page.emulateMedia({ colorScheme }); await page.setViewportSize({ width: 960, height: 620 }); await page.goto("/");
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Legionnaire", exact: true })).toHaveCount(0);
     await expect(page.locator(".account-locker")).toHaveCount(0);
     const home = page.getByRole("navigation", { name: "Home actions" });
     const labels = await home.getByRole("button").evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")));
-    expect(labels).toEqual(["Release Notes", "Account", "Bot Repository", "Releases", "Calendar"]);
+    expect(labels).toEqual(["Release Notes", "Account Manager", "Bot Repository", "Releases", "Calendar"]);
     await openAccounts(page);
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".account-card")).toHaveCount(4);
@@ -183,7 +183,7 @@ test("Use account is available when there is no master and returns to the game",
   await page.goto("/?no-master"); await openAccounts(page);
   const card = page.locator(".account-card").nth(1);
   await card.getByRole("button", { name: "Use account", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Account", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Account Manager", exact: true })).toHaveCount(0);
   await openAccounts(page);
   await expect(card.getByRole("button", { name: "Using account", exact: true })).toBeDisabled();
   await expect(page.getByRole("switch")).toHaveCount(0);
@@ -373,7 +373,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     expect(await page.evaluate(() => (window as any).requests.filter((r: any) => ["accounts.configure", "accounts.support", "accounts.summon", "accounts.recall"].includes(r.method)))).toHaveLength(0);
     await openLegionnaire(page);
     const bots = page.getByRole("navigation", { name: "Bot controls actions" });
-    await expect(bots.getByRole("button", { name: "Account", exact: true })).toHaveCount(0);
+    await expect(bots.getByRole("button", { name: "Account Manager", exact: true })).toHaveCount(0);
     await expect(bots.getByRole("button", { name: "Bot Repository", exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Character preview for Shared character", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^(Add account|Edit |Delete |Use account)/ })).toHaveCount(0);

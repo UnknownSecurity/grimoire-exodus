@@ -8,7 +8,7 @@ const sections = [{'id': 'intro', 'label': 'Introduction'}, {'id': 'concepts', '
 </script>
 <template>
   <article class="workbench-panel documentation" aria-label="Plugin SDK documentation">
-    <header class="workbench-title"><div><span class="eyebrow">Grimoire Plugin SDK 1.1</span><h1>Build tools that work with your bots.</h1><p>Write C# in Plugin Studio, test against a simulated bot, run against a selected client, and export a reusable DLL.</p></div></header>
+    <header class="workbench-title"><div><span class="eyebrow">Grimoire Plugin SDK 1.2</span><h1>Build tools that work with your bots.</h1><p>Write C# in Plugin Studio, test against a simulated bot, run against a selected client, and export a reusable DLL.</p></div></header>
     <div class="docs-layout" :class="{ collapsed: !expanded }">
       <aside class="docs-sidebar">
         <header><span v-if="expanded"><BookOpen :size="14" />Documentation</span><button type="button" :aria-label="expanded ? 'Collapse documentation navigation' : 'Expand documentation navigation'" :aria-expanded="expanded" aria-controls="plugin-doc-sections" @click="expanded = !expanded"><ChevronLeft v-if="expanded" :size="16" /><ChevronRight v-else :size="16" /></button></header>
@@ -42,7 +42,7 @@ public sealed class StatusPlugin : PluginBase
         <section v-show="selected === 'sdk'" aria-label="SDK reference">
     <h2>Available APIs</h2>
     <table><thead><tr><th>API</th><th>Behavior</th></tr></thead><tbody>
-      <tr><td><code>Context.ApiVersion</code></td><td>SDK contract version, currently 1.1. Original plugin interfaces and assembly identity are preserved.</td></tr>
+      <tr><td><code>Context.ApiVersion</code></td><td>SDK contract version, currently 1.2. Original plugin interfaces and assembly identity are preserved.</td></tr>
       <tr><td><code>Context.SessionId</code></td><td>Captured client identity; null in self-test mode.</td></tr>
       <tr><td><code>Context.IsTestMode</code></td><td>Distinguishes the simulated bot from a live client.</td></tr>
       <tr><td><code>Context.Bot.GetSnapshotAsync()</code></td><td>Bot name, running state, command index/count, login state and session ID. It returns data rather than mutable game objects.</td></tr>
@@ -53,6 +53,12 @@ public sealed class StatusPlugin : PluginBase
       <tr><td><code>Context.DelayAsync(ms, token)</code></td><td>Wait without blocking the UI and observe cancellation.</td></tr>
       <tr><td><code>Context.DataDirectory</code></td><td>Plugin-specific writable path. Create it with <code>Directory.CreateDirectory</code> before storing data. Never store mutable state beside Grimoire's executable.</td></tr>
       <tr><td><code>Context.GetServices()</code></td><td>Optional 1.1 services: Game, Storage and LifetimeToken. Throws NotSupportedException on an older host.</td></tr>
+      <tr><td><code>Context.GetAutomation()</code></td><td>Optional 1.2 capabilities: Maps, Combat, Items, Bank, Options, BotControl and Ui. Throws NotSupportedException on an older host.</td></tr>
+      <tr><td><code>Maps.JoinAsync(map, cell, pad, token)</code></td><td>Travel to a map, optionally with a numeric room suffix. JumpAsync moves to a cell/pad; WalkAsync takes coordinates from 0 to 10000.</td></tr>
+      <tr><td><code>Combat.KillAsync(monster, seconds, token)</code></td><td>Target one monster and use skills 1–4, bounded to 1–600 seconds. Also exposes state, single skills, target cancellation and rest.</td></tr>
+      <tr><td><code>Items</code> / <code>Bank</code></td><td>Detached inventory, temporary and bank summaries; equip, pickup and map items; load/show bank, deposit, withdraw and swap. Load the bank and leave combat before transferring.</td></tr>
+      <tr><td><code>Options.SetAsync(option, enabled, token)</code></td><td>FastWalk, UntargetSelf, InfiniteRange, HidePlayers, DisableAnimations, LagKiller, SkipCutscenes, EnemyMagnet and AntiAfk. Custom walk speed is 1–100; FastWalk uses 30 or normal 8.</td></tr>
+      <tr><td><code>Ui.ShowAsync(title, factory, token)</code></td><td>Create WinForms controls on the UI thread with PluginUi helpers. Await window.Closed; use UpdateAsync for background updates. Windows close with plugin lifetime.</td></tr>
       <tr><td><code>Context.GetServices().Game.GetSnapshotAsync(token)</code></td><td>Cached readiness, login, engine, ping and map ID without a bridge call or account identity. Cached state may lag the game.</td></tr>
       <tr><td><code>Context.WaitForBotAsync(predicate, timeout, token)</code><br /><code>Context.WaitForGameAsync(predicate, timeout, token)</code></td><td>Wait for a matching snapshot with cancellation and a finite timeout. Poll every 250 ms by default; custom intervals must be 100–60,000 ms.</td></tr>
       <tr><td><code>Context.ObserveBotAsync(observer, pollMilliseconds, token)</code></td><td>Sequential samples and asynchronous callbacks, without subscriptions or an output queue. Callbacks must honor cancellation.</td></tr>
@@ -105,6 +111,8 @@ public sealed class StatusPlugin : PluginBase
     }, 1000, token);
 }</code></pre>
     <h2>Bot Run Monitor</h2>
+    <p>Open <strong>Plugin Manager</strong> from the sidebar or footer plug icon to load <strong>Control Center</strong> and <strong>Official MCP</strong>. Choose a client in the drawer, then select Load beside the plugin. Control Center provides native UI for options, travel, combat and bank loading. MCP exposes 30 SDK tools to compatible local AI clients. Load MCP, choose Start server, copy its bearer token and configure the displayed URL with that token in your MCP client. Game and bot control require enabling the native checkbox. Stop server or close the window to revoke access. Studio's project menu contains the Bot Run Monitor sample; official plugins are managed in the drawer.</p>
+    <p>Gameplay mutations require an idle GBot and retain the captured client, bounded deadlines and cancellation. They do not edit the bot document. Options can change while a bot runs. Bank movement and equip wait for observed state; pickup, map-item, rest, skill and walk calls acknowledge dispatch. Test mode cannot qualify live gameplay or native UI. Full API and MCP connection details are in <code>docs/sdk-1.2.md</code> and <code>docs/official-mcp.md</code>.</p>
     <p>Open <strong>Project files and exports → Bot Run Monitor example</strong> in Studio. Save your draft before switching examples. Test verifies transitions, suspected stalls and summary storage. Run observes the selected client, reports login and bot state changes, and saves a small count summary in <code>last-session.txt</code>. It never changes the bot's state. Unchanged command positions can be normal for long-running commands; stall alerts ask for review.</p>
     <p>The stall threshold defaults to 120 seconds. Set <code>stall-seconds.txt</code> through plugin storage to an integer from 10 to 3600 to customize it. Summary checkpoints occur every 30 seconds and at running/idle/stall alerts; cancellation logs the final counts. Export DLL makes the example reusable through Plugin Manager.</p>
         </section>

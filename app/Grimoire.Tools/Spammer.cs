@@ -94,7 +94,7 @@ namespace Grimoire.Tools
             int delay,
             CancellationToken token)
         {
-            await Spam(session, packets, delay, token);
+            await Spam(session, packets, delay, token).ConfigureAwait(false);
         }
 
         private async Task Spam(
@@ -120,14 +120,16 @@ namespace Grimoire.Tools
                     this.IndexChanged?.Invoke(index);
                     if (session == null)
                     {
-                        await Proxy.Instance.SendToServer(packets[index++]);
+                        await Proxy.Instance.SendToServer(packets[index++]).ConfigureAwait(false);
                     }
                     else
                     {
                         using (ClientSessionContext.Push(session))
-                            await session.PacketDispatcher.SendToServer(packets[index++]);
+                            await session.PacketDispatcher.SendToServer(packets[index++]).ConfigureAwait(false);
                     }
-                    await Task.Delay(delay, token);
+                    // A send/subscriber can initialize WinForms on this worker.
+                    // Its context has no message pump; never capture it for the loop.
+                    await Task.Delay(delay, token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)

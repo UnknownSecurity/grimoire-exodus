@@ -2,6 +2,12 @@
 
 Grimoire supports two plugin contracts. Existing DLLs implementing `Grimoire.Tools.Plugins.IGrimoirePlugin` retain their `Load`/`Unload` lifecycle and `[GrimoirePluginEntry]` marker. New plugins can reference the standalone .NET Framework 4.8 library `Grimoire.PluginSdk.dll`, implement `IPlugin` or inherit `PluginBase`, and use `[PluginEntry]`.
 
+For the 1.10.0 prerelease, [SDK 1.2](sdk-1.2.md) adds programmable maps, combat,
+items, bank, client options and native UI, plus cancellable bot controls. The
+official Control Center and [MCP plugin](official-mcp.md) are available as bundled
+Studio examples and standalone SDK consumer projects. Earlier interfaces and GBot
+serialization contracts remain unchanged.
+
 ## In-app development
 
 In the Modern UI, open **Plugins → Plugin Studio**. The bundled Monaco editor provides C# highlighting, undo/redo, search, SDK completion suggestions and compiler diagnostics. The bundled Roslyn compiler supports C# 7.3; users do not need Visual Studio installed to compile in the app.
@@ -164,7 +170,7 @@ Use Plugin Manager's **Browse → Load** flow, or place the library directly in 
 
 Existing plugins and public native APIs remain available. Advanced editor code can reference the main `Grimoire` assembly and its existing public game, UI and packet APIs. These lower-level calls still need correct threading, readiness checks, explicit session scopes and cleanup. The new bot service handles those common concerns for its supported operations. A plugin that accesses the ActiveX control directly still requires Flash; Ruffle does not supply that control.
 
-The original `[GrimoirePluginEntry]` contract remains a Plugin Manager feature; Plugin Studio's direct run/test lifecycle expects the new SDK entry point. Existing plugins remain process-global, not automatically instantiated once per client. The modern Plugins sidebar exposes Plugin Studio, Documentation and the native Plugin Manager; arbitrary legacy menu entries are not automatically converted into Vue routes.
+The original `[GrimoirePluginEntry]` contract remains a Plugin Manager feature; Plugin Studio's direct run/test lifecycle expects the new SDK entry point. Existing plugins remain process-global, not automatically instantiated once per client. The modern Plugins sidebar exposes Plugin Studio, Documentation and a Vue Plugin Manager drawer. The footer plug icon opens that drawer. Choose a client and load bundled Official MCP or Control Center there, or use Browse DLL for custom libraries. Official plugins are not editor templates. Legacy UI retains its native Plugin Manager; arbitrary legacy menu entries are not automatically converted into Vue routes.
 
 ## GBot compatibility
 

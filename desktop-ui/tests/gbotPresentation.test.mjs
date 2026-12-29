@@ -11,5 +11,15 @@ test('legacy wrapped lists produce ordered command cards and settings',()=>{
 test('preview treats markup as text and bounds fields and large sequences',()=>{
  const bot=presentGbot(JSON.stringify({Commands:[{$type:'CmdDelay',Text:'<img src=x onerror=bad()>',Nested:{a:{b:{c:'bounded'}}}}]}));
  assert.equal(bot.commands[0].fields[0].value,'<img src=x onerror=bad()>');
- assert.throws(()=>presentGbot('{'));assert.throws(()=>presentGbot('{"Commands":[]}'));assert.throws(()=>presentGbot(' '.repeat(524289)));
+ assert.throws(()=>presentGbot('{'));assert.throws(()=>presentGbot('{"Commands":[]}'));assert.throws(()=>presentGbot(' '.repeat(4*1024*1024+1)));
+});
+
+test('GBot previews accept 2 MiB and enforce a 4 MiB UTF-8 bound',()=>{
+ const value={Commands:[{$type:'CmdDelay',Delay:1}],Description:''};
+ const overhead=Buffer.byteLength(JSON.stringify(value));
+ const content=(length)=>JSON.stringify({...value,Description:'x'.repeat(length-overhead)});
+ assert.equal(presentGbot(content(2*1024*1024)).commands.length,1);
+ assert.equal(presentGbot(content(4*1024*1024)).commands.length,1);
+ assert.throws(()=>presentGbot(content(4*1024*1024+1)));
+ assert.throws(()=>presentGbot(JSON.stringify({...value,Description:'界'.repeat(1500000)})));
 });

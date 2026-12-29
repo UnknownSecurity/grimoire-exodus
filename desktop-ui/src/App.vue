@@ -18,6 +18,7 @@ import {
   FolderOpen,
   Footprints,
   Gauge,
+  GitBranch,
   Home,
   Keyboard,
   Layers3,
@@ -62,10 +63,11 @@ import Accounts from "./components/Accounts.vue";
 import ModernSettings from "./components/ModernSettings.vue";
 import Onboarding from "./components/Onboarding.vue";
 const BotRepository = defineAsyncComponent(() => import("./components/BotRepository.vue"));
+const BotManagerV2 = defineAsyncComponent(() => import("./components/BotManagerV2.vue"));
+const PluginManager = defineAsyncComponent(() => import("./components/PluginManager.vue"));
 import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
 import SwipeToast from "./components/vue-bits/SwipeToast.vue";
 import HomeFeed from "./components/HomeFeed.vue";
-import NewsCarousel from "./components/NewsCarousel.vue";
 import "./homeContent.css";
 import "./workbench.css";
 
@@ -156,9 +158,95 @@ const studioVisited = ref(false);
 const settingsVisited = ref(false);
 const onboardingOpen = ref(false);
 const settingsRevision = ref(0);
+const botManagerV2Unlocked = ref(false);
+const botManagerV2Open = ref(false);
+const pluginManagerOpen = ref(false);
+let pluginManagerReturnHome = false;
+let pluginManagerReturnFocus: HTMLElement | null = null;
+let pluginManagerOpening = false, pluginManagerClosing = false;
+async function openPluginManager() {
+  if (pluginManagerOpen.value || pluginManagerOpening || pluginManagerClosing) return;
+  pluginManagerOpening = true;
+  try {
+    if (!await leaveBotManagerV2()) return;
+    pluginManagerReturnFocus = document.activeElement as HTMLElement;
+    pluginManagerReturnHome = store.snapshot.homeVisible;
+    if (await invoke("workspace.open", { workspace: "plugin-manager" })) {
+      pluginManagerOpen.value = true;
+      await bridge.request("workspace.focus", { editing: true }).catch(() => undefined);
+    }
+  } finally { pluginManagerOpening = false; }
+}
+async function closePluginManager(restoreWorkspace = true) {
+  if (!pluginManagerOpen.value) return;
+  pluginManagerClosing = true;
+  try {
+    pluginManagerOpen.value = false;
+    await invoke("workspace.focus", { editing: false });
+    if (restoreWorkspace) {
+      if (isWorkbench.value) await invoke("workspace.open", { workspace: route.value });
+      else await invoke(pluginManagerReturnHome || !activeSession.value ? "navigation.home" : "navigation.client");
+      await nextTick(); pluginManagerReturnFocus?.focus();
+    }
+  } finally { pluginManagerClosing = false; }
+}
+const botManagerV2Editor = ref<{ requestClose: () => Promise<boolean>; toggleBot: () => Promise<void>; loadBot: () => Promise<void> }>();
+let drawerExitPending = false;
+let controlHoldTimer = 0;
+const heldControls = new Set<string>();
+let drawerReturnHome = false;
+let drawerReturnFocus: HTMLElement | null = null;
+function resetControlHold() {
+  window.clearTimeout(controlHoldTimer); controlHoldTimer = 0; heldControls.clear();
+}
+function revealBotManagerV2(event: KeyboardEvent) {
+  if (event.key !== "Control" || event.repeat || botManagerV2Unlocked.value) return;
+  heldControls.add(event.code || "Control");
+  if (controlHoldTimer || document.hidden) return;
+  controlHoldTimer = window.setTimeout(() => {
+    if (heldControls.size && !document.hidden && document.hasFocus()) botManagerV2Unlocked.value = true;
+    controlHoldTimer = 0;
+  }, 10000);
+}
+function releaseControlHold(event: KeyboardEvent) {
+  if (event.key !== "Control") return;
+  heldControls.delete(event.code || "Control");
+  if (!heldControls.size) resetControlHold();
+}
+function resetHiddenControlHold() { if (document.hidden) resetControlHold(); }
+async function openBotManagerV2() {
+  await closePluginManager(false);
+  if (!botManagerV2Unlocked.value || botManagerV2Open.value) return;
+  drawerReturnFocus = document.activeElement as HTMLElement;
+  drawerReturnHome = store.snapshot.homeVisible;
+  if (await invoke("workspace.open", { workspace: "bot-manager-v2" })) {
+    botManagerV2Open.value = true;
+    await bridge.request("workspace.focus", { editing: true }).catch(() => undefined);
+  }
+}
+async function closeBotManagerV2(restoreWorkspace = true) {
+  botManagerV2Open.value = false;
+  await invoke("workspace.focus", { editing: false });
+  if (restoreWorkspace) {
+    if (isWorkbench.value) await invoke("workspace.open", { workspace: route.value });
+    else await invoke(drawerReturnHome || !activeSession.value ? "navigation.home" : "navigation.client");
+    await nextTick(); drawerReturnFocus?.focus();
+  }
+}
+async function leaveBotManagerV2(restoreWorkspace = true): Promise<boolean> {
+  if (!botManagerV2Open.value) return true;
+  if (drawerExitPending || !botManagerV2Editor.value) return false;
+  drawerExitPending = true;
+  try {
+    if (!await botManagerV2Editor.value.requestClose()) return false;
+    await closeBotManagerV2(restoreWorkspace); return true;
+  } finally { drawerExitPending = false; }
+}
 const isWorkbench = computed(() => ["plugins", "settings", "repository", "accounts", "legionnaire"].includes(route.value));
 const gameSlot = ref<HTMLElement | null>(null);
-const toastLayer = ref<HTMLElement | null>(null);
+const nativeNoticesOwned = ref(false);
+let nativeNoticeRequest = 0;
+let lastNativeNotices = "";
 const ruffleFrames = ref<RuffleFrameSnapshot[]>([]);
 const gameViewportStyle = ref<Record<string, string>>({
   left: "0px",
@@ -268,7 +356,7 @@ const sections: Record<string, ShellSection> = {
 
 const homeActions: ShellAction[] = [
   { id: "news", label: "Release Notes", description: "Updates and your Home dashboard.", icon: Newspaper },
-  { id: "accounts", label: "Account", description: "Save, edit, and choose an account to use.", icon: Users },
+  { id: "accounts", label: "Account Manager", description: "Save, edit, and choose an account to use.", icon: Users },
   { id: "bot-repository", label: "Bot Repository", description: "Browse and download community bots.", icon: Archive },
   { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
   { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
@@ -314,6 +402,7 @@ const settingsActions: ShellAction[] = [
 const botActions = computed<ShellAction[]>(() => [
   { id: "legionnaire", label: "Legionnaire", description: "Select saved characters to support your active account.", icon: Users },
   { id: "bot-manager", label: "Bot Manager", description: "Edit commands, skills, quests, drops, and bot options.", icon: ListTree },
+  ...(botManagerV2Unlocked.value ? [{ id: "bot-manager-v2", label: "Bot Manager V2", description: "Edit the active bot's commands, skills, and settings.", icon: GitBranch }] : []),
   { id: "load-bot", label: "Load Bot", description: "Choose a GBot through the native file picker.", icon: FolderOpen },
   { id: "start-bot", label: "Start Bot", description: "Start the loaded GBot for the active client.", icon: Play, kind: "bot-start", requiresSession: true },
   { id: "stop-bot", label: "Stop Bot", description: "Safely stop the active client's current run.", icon: Square, kind: "bot-stop", requiresSession: true }
@@ -378,6 +467,8 @@ function revealScrollbars() {
 }
 
 async function selectRoute(id: string) {
+  await closePluginManager(false);
+  if (!await leaveBotManagerV2(false)) return;
   if (id === "packets") id = "tools";
   if (id === "bots" && !activeSession.value) id = "legionnaire";
   route.value = id;
@@ -390,7 +481,7 @@ function playRouteMotion() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   void nextTick(() => {
     const selector = route.value === "home"
-      ? ".home-hero, .android-promo, .home-dashboard > *"
+      ? ".android-promo, .home-dashboard > *"
       : ".side-heading, .client-summary";
     const targets = document.querySelectorAll<HTMLElement>(selector);
     if (!targets.length) return;
@@ -414,6 +505,8 @@ function playRouteMotion() {
 }
 
 async function activateSession(sessionId: string) {
+  await closePluginManager(false);
+  if (!await leaveBotManagerV2(false)) return;
   if (route.value === "home" || route.value === "client" || isWorkbench.value) route.value = "bots";
   await invoke("sessions.activate", { sessionId });
   await nextTick();
@@ -426,7 +519,10 @@ async function closeSession(sessionId: string, event: MouseEvent) {
 }
 
 async function openTool(tool: string) {
+  if (tool === "plugin-manager") { await openPluginManager(); return; }
+  await closePluginManager();
   if (tool === "settings") { await selectRoute("settings"); return; }
+  if (!await leaveBotManagerV2()) return;
   await invoke("tools.open", { tool });
 }
 
@@ -440,6 +536,19 @@ function isActionDisabled(action: ShellAction) {
 }
 
 async function runShellAction(action: ShellAction) {
+  if (action.id === "plugin-manager") { await openPluginManager(); return; }
+  await closePluginManager();
+  if (action.id === "bot-manager-v2") {
+    if (botManagerV2Open.value) await leaveBotManagerV2();
+    else await openBotManagerV2();
+    return;
+  }
+  if (botManagerV2Open.value && (action.kind === "bot-start" || action.kind === "bot-stop")) {
+    if (!isActionDisabled(action)) await botManagerV2Editor.value?.toggleBot();
+    return;
+  }
+  if (botManagerV2Open.value && action.id === "load-bot") { await botManagerV2Editor.value?.loadBot(); return; }
+  if (!await leaveBotManagerV2()) return;
   if (action.id === "accounts") { await selectRoute("accounts"); return; }
   if (action.id === "legionnaire") { await selectRoute("legionnaire"); return; }
   if (action.id === "bot-repository") { await selectRoute("repository"); return; }
@@ -473,6 +582,7 @@ async function runShellAction(action: ShellAction) {
 }
 
 async function toggleBot() {
+  if (botManagerV2Open.value) { await botManagerV2Editor.value?.toggleBot(); return; }
   const session = activeSession.value;
   if (!session) return;
   const stopping = store.snapshot.activeBot.running;
@@ -587,6 +697,7 @@ async function moveLocation() {
 }
 
 async function installAvailableUpdate() {
+  if (!await leaveBotManagerV2()) return;
   const succeeded = await invoke("updates.install");
   if (succeeded) showActionNotice(`Downloading Grimoire Exodus ${store.snapshot.update.version}`);
 }
@@ -729,6 +840,7 @@ async function openHomeLink(address: string) {
 
 function handleBridgeEvent(event: BridgeEvent) {
   if (event.protocol !== "1.0") return;
+  if (event.event === "ui.notification.closed") { closeNativeNotice((event.payload as {id:string}).id); return; }
   if (event.event === "engine.ruffle.mount") {
     const frame = event.payload as Partial<RuffleFrameSnapshot>;
     if (!isTrustedRuffleFrame(frame)) return;
@@ -782,16 +894,34 @@ function runWindowAction(method: "window.minimize" | "window.toggleMaximize" | "
   });
 }
 
+const nativeNoticeMode = computed(() => Boolean(store.snapshot.nativeTooltips && showGame.value && isFlashActive.value));
+const nativeNotices = computed(() => [
+  ...(store.error ? [{id:`error-${errorNoticeId.value}`,title:"Action failed",description:store.error.slice(0,1024),error:true,duration:0}] : []),
+  ...(actionNotice.value ? [{id:`action-${actionNoticeId.value}`,title:actionNotice.value.slice(0,256),description:"",error:false,duration:4000}] : [])
+]);
+function closeNativeNotice(id:string) {
+  if(id===`error-${errorNoticeId.value}`) store.error="";
+  if(id===`action-${actionNoticeId.value}`) actionNotice.value="";
+}
+async function syncNativeNotices() {
+  if(!bridge.available || (!nativeNoticeMode.value && !lastNativeNotices) || (!gameSlot.value && !lastNativeNotices)) return;
+  const rect=gameSlot.value?.getBoundingClientRect() ?? {right:window.innerWidth,top:0,width:window.innerWidth};
+  const width=Math.min(368,Math.max(1,rect.width-16));
+  const params={notices:nativeNoticeMode.value?nativeNotices.value:[],x:Math.max(0,rect.right-width-8),y:Math.max(0,rect.top+8),width,height:Math.min(320,Math.max(1,window.innerHeight-rect.top-16)),viewportWidth:window.innerWidth,viewportHeight:window.innerHeight};
+  const key=JSON.stringify(params);if(key===lastNativeNotices)return;lastNativeNotices=key;
+  const request=++nativeNoticeRequest;
+  try { const result=await bridge.request<{shown:boolean}>("ui.notifications.sync",params);if(request===nativeNoticeRequest){nativeNoticesOwned.value=nativeNoticeMode.value&&result.shown===true;if(!nativeNoticeMode.value)lastNativeNotices="";} }
+  catch { if(request===nativeNoticeRequest){nativeNoticesOwned.value=false;lastNativeNotices="";} }
+}
+watch([nativeNoticeMode,nativeNotices],()=>{if(!nativeNoticeMode.value)nativeNoticesOwned.value=false;void nextTick(syncNativeNotices);});
+
 function reportViewport() {
   if (!gameSlot.value || !bridge.available) return;
   window.cancelAnimationFrame(viewportFrame);
   viewportFrame = window.requestAnimationFrame(() => {
     const rect = gameSlot.value!.getBoundingClientRect();
-    // ActiveX is a native sibling above the web surface. Reserve the toast's
-    // actual height rather than drawing an inaccessible notification over it.
-    const toastBottom = toastLayer.value?.childElementCount ? toastLayer.value.getBoundingClientRect().bottom + 6 : rect.top;
-    const top = Math.min(rect.bottom - 1, Math.max(rect.top, toastBottom));
-    const height = Math.max(1, rect.bottom - top);
+    const top = rect.top;
+    const height = Math.max(1, rect.height);
     gameViewportStyle.value = {
       left: `${Math.round(rect.left)}px`,
       top: `${Math.round(top)}px`,
@@ -800,6 +930,7 @@ function reportViewport() {
     };
     const values = [rect.left, top, rect.width, height, window.innerWidth, window.innerHeight]
       .map((value) => Math.round(value));
+    void syncNativeNotices();
     const viewportKey = values.join(":");
     if (viewportKey === lastViewportKey) return;
     lastViewportKey = viewportKey;
@@ -830,8 +961,10 @@ watch(route, value => {
   void bridge.request("workspace.focus", { editing: false }).catch(() => undefined);
 });
 watch(() => store.snapshot.workspace, value => {
+  if (value === "plugin-manager" && !pluginManagerOpen.value) { void openPluginManager(); return; }
   if (value === "plugins" || value === "settings" || value === "repository" || value === "accounts" || value === "legionnaire") route.value = value;
 });
+watch(() => store.snapshot.botManagerV2Unlocked, value => { if (value) botManagerV2Unlocked.value = true; });
 watch(() => store.snapshot.onboardingRequired, required => {
   if (required) { onboardingOpen.value = true; route.value = "home"; }
 });
@@ -853,7 +986,13 @@ watch(gameSlot, (current, previous) => {
   }
 });
 
+function dismissNativeNotice(event:KeyboardEvent){if(event.key==="Escape"&&nativeNoticesOwned.value){const notice=nativeNotices.value[nativeNotices.value.length-1];if(notice)closeNativeNotice(notice.id);}}
 onMounted(async () => {
+  window.addEventListener("keydown", revealBotManagerV2, true);
+  window.addEventListener("keyup", releaseControlHold, true);
+  window.addEventListener("blur", resetControlHold);
+  document.addEventListener("visibilitychange", resetHiddenControlHold);
+  window.addEventListener("keydown",dismissNativeNotice);
   document.addEventListener("scroll", revealScrollbars, true);
   window.addEventListener("resize", refreshViewportAfterWindowChange);
   if (!bridge.available) {
@@ -863,7 +1002,6 @@ onMounted(async () => {
   removeBridgeListener = bridge.onEvent(handleBridgeEvent);
   resizeObserver = new ResizeObserver(reportViewport);
   if (gameSlot.value) resizeObserver.observe(gameSlot.value);
-  if (toastLayer.value) resizeObserver.observe(toastLayer.value);
   try {
     const snapshot = await bridge.request<AppSnapshot>("app.getBootstrap");
     store.apply(snapshot);
@@ -880,6 +1018,12 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  resetControlHold();
+  window.removeEventListener("keydown", revealBotManagerV2, true);
+  window.removeEventListener("keyup", releaseControlHold, true);
+  window.removeEventListener("blur", resetControlHold);
+  document.removeEventListener("visibilitychange", resetHiddenControlHold);
+  window.removeEventListener("keydown",dismissNativeNotice);
   resizeObserver?.disconnect();
   removeBridgeListener?.();
   window.cancelAnimationFrame(viewportFrame);
@@ -998,7 +1142,7 @@ onBeforeUnmount(() => {
           v-slot="{ describedby }"
         ><button
           type="button"
-          :class="{ 'active-toggle': (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'accounts' && item.id === 'accounts') || (route === 'legionnaire' && item.id === 'legionnaire') || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
+          :class="{ 'active-toggle': (item.id === 'bot-manager-v2' && botManagerV2Open) || (item.id === 'plugin-manager' && pluginManagerOpen) || (item.kind === 'option' && item.checked) || (route === 'home' && item.id === homePanel) || (route === 'accounts' && item.id === 'accounts') || (route === 'legionnaire' && item.id === 'legionnaire') || (route === 'plugins' && item.id === pluginPanel) || (route === 'settings' && item.id === settingsPanel) || (route === 'repository' && item.id === 'bot-repository') }"
           :aria-current="(route === 'repository' && item.id === 'bot-repository') || (route === 'accounts' && item.id === 'accounts') || (route === 'legionnaire' && item.id === 'legionnaire') ? 'page' : undefined"
           :disabled="isActionDisabled(item)"
           :aria-label="item.label"
@@ -1027,8 +1171,10 @@ onBeforeUnmount(() => {
       </section>
     </aside>
 
-    <main class="workspace" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
-      <div ref="toastLayer" class="chrome-toasts">
+    <Transition name="bot-v2-drawer"><BotManagerV2 v-if="botManagerV2Open" ref="botManagerV2Editor" @close="closeBotManagerV2" /></Transition>
+    <Transition name="plugin-manager"><PluginManager v-if="pluginManagerOpen" @close="closePluginManager" /></Transition>
+    <main class="workspace" :inert="botManagerV2Open || pluginManagerOpen" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
+      <div v-if="!nativeNoticesOwned" class="chrome-toasts">
         <SwipeToast v-if="store.error" :key="`error-${errorNoticeId}`" title="Action failed" :description="store.error" role="alert" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="#e25e6d" @close="store.error = ''"><template #icon><X :size="18" /></template></SwipeToast>
         <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
         <SwipeToast v-if="route === 'home' && homeNotice" :key="`home-${homeNotice}`" :title="homeNotice" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="homeNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
@@ -1063,7 +1209,6 @@ onBeforeUnmount(() => {
 
       <section v-if="store.snapshot.homeVisible && route === 'home'" class="home-workspace" data-motion-surface :style="{ '--home-art': `url(${homeArtUrl})` }">
         <template v-if="homePanel === 'news'">
-        <NewsCarousel @navigate="section => { if (section === 'plugins') selectRoute('plugins'); else homePanel = section; }" />
         <button class="android-promo" type="button" @click="openHomeLink('https://github.com/UnknownSecurity/grimoire-mobile/releases/latest')">
           <span class="android-promo-icon"><Smartphone :size="24" /></span>
           <span class="android-promo-copy">
@@ -1181,9 +1326,11 @@ onBeforeUnmount(() => {
     </main>
 
     <footer class="statusbar">
+      <div v-if="nativeNoticeMode && !nativeNoticesOwned && nativeNotices.length" class="notification-fallback" role="status" :title="nativeNotices[0]?.description"><span>{{ nativeNotices[0]?.title }}</span><button type="button" aria-label="Dismiss notification" @click="closeNativeNotice(nativeNotices[0]!.id)"><X :size="12"/></button></div>
       <span><span class="status-dot online"></span>v{{ store.snapshot.version }}</span>
       <span v-if="!store.snapshot.hideDeviceStats"><Activity :size="15" />PING <strong>{{ activeSession?.ping == null ? "--" : `${activeSession.ping} ms` }}</strong></span>
       <div class="status-quick-actions">
+        <button class="bank-quick" type="button" title="Plugin Manager" aria-label="Open plugins" :disabled="actionPending" @click="openPluginManager"><Plug :size="16" /></button>
         <button
           v-if="showGame"
           class="bank-quick"

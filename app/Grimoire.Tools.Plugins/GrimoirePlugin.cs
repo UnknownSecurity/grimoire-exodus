@@ -25,6 +25,13 @@ namespace Grimoire.Tools.Plugins
         private CancellationTokenSource cancellation;
         private Task execution;
         private CancellationTokenRegistration sessionCancellation;
+        private bool stopping;
+        internal string PluginPath => _pluginPath;
+        internal Guid? BoundSessionId { get; private set; }
+        internal string State => sdkPlugin != null && stopping ? (execution != null && !execution.IsCompleted ? "Stopping" : "Stopped")
+            : LastError != null ? "Failed" : sdkPlugin == null ? "Loaded"
+            : execution == null ? (cancellation.IsCancellationRequested ? "Stopped" : "Starting")
+            : execution.IsCompleted ? "Stopped" : cancellation.IsCancellationRequested ? "Stopping" : "Running";
 
         public string Name
         {
@@ -59,8 +66,14 @@ namespace Grimoire.Tools.Plugins
             }
         }
 
-        public bool Load()
+        public bool Load() => LoadCore(null, false);
+
+        internal bool Load(ClientSession targetSession) => LoadCore(targetSession, true);
+
+        private bool LoadCore(ClientSession targetSession, bool explicitTarget)
         {
+            LastError = null;
+            stopping = false;
             try
             {
                 if (!File.Exists(_pluginPath))
@@ -86,13 +99,16 @@ namespace Grimoire.Tools.Plugins
                 Type type;
                 if (source.Any(candidate => candidate.IsDefined(typeof(PluginEntryAttribute), false)))
                 {
+                    if (explicitTarget && (targetSession == null || targetSession.IsDisposed))
+                        throw new InvalidOperationException("Select a live client before loading an SDK plugin.");
                     sdkPlugin = PluginStudio.CreatePlugin(asm);
                     cancellation = new CancellationTokenSource();
                     // Startup discovery precedes client construction. Defer SDK activation
                     // until the remaining synchronous startup stages have created the client.
                     Root root = Root.Instance;
                     if (root == null) throw new InvalidOperationException("The application is not ready for plugins.");
-                    root.BeginInvoke(new Action(() => StartSdkPlugin(root)));
+                    BoundSessionId = targetSession?.Id;
+                    root.BeginInvoke(new Action(() => StartSdkPlugin(root, explicitTarget ? targetSession : root.ClientSessions?.ActiveSession)));
                     LoadedPlugins.Add(this);
                     return true;
                 }
@@ -123,6 +139,7 @@ namespace Grimoire.Tools.Plugins
             {
                 if (sdkPlugin != null)
                 {
+                    stopping = true;
                     cancellation.Cancel();
                     if (execution != null && !execution.IsCompleted)
                     {
@@ -140,15 +157,18 @@ namespace Grimoire.Tools.Plugins
             }
             catch (Exception ex)
             {
+                stopping = false;
                 LastError = "Failed to unload plugin!\n" + ex.Message + "\n" + ex.StackTrace;
                 return false;
             }
         }
 
-        private void StartSdkPlugin(Root root)
+        private void StartSdkPlugin(Root root, ClientSession session)
         {
             if (cancellation == null || cancellation.IsCancellationRequested || sdkPlugin == null) return;
-            ClientSession session = root.ClientSessions?.ActiveSession;
+            if (session == null || session.IsDisposed)
+            { LastError = "The plugin's client is no longer available."; cancellation.Cancel(); return; }
+            BoundSessionId = session.Id;
             if (session != null) sessionCancellation = session.LifetimeToken.Register(() => cancellation.Cancel());
             string dataName = System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(Name), "[^A-Za-z0-9_]", "_");
             if (dataName.Length > 40) dataName = dataName.Substring(0, 40);
@@ -169,6 +189,11 @@ namespace Grimoire.Tools.Plugins
                 {
                     LastError = exception.GetBaseException().Message;
                     context.Log("Plugin failed: " + LastError);
+                }
+                finally
+                {
+                    try { cancellation.Cancel(); }
+                    catch (Exception) { LastError = "A plugin cancellation callback failed during cleanup."; }
                 }
             });
         }

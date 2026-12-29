@@ -14,10 +14,10 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
 if (Test-Path -LiteralPath $alias) { throw 'The assembly probe already exists.' }
 Copy-Item -LiteralPath $client -Destination $alias
 try {
-    $references = @($client, 'DarkUI.dll', 'Grimoire.PluginSdk.dll', 'Grimoire.PluginRuntime.dll', 'Newtonsoft.Json.dll') | ForEach-Object {
+    $references = @($client, 'DarkUI.dll', 'Grimoire.PluginSdk.dll', 'Grimoire.PluginRuntime.dll', 'Newtonsoft.Json.dll', 'AxInterop.ShockwaveFlashObjects.dll', 'Interop.ShockwaveFlashObjects.dll') | ForEach-Object {
         if ([IO.Path]::IsPathRooted($_)) { "/reference:$_" } else { "/reference:$(Join-Path $testOutput $_)" }
     }
-    & $compiler /nologo /target:exe /platform:x86 /langversion:5 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $references "/out:$smoke" (Join-Path $PSScriptRoot 'PluginSdkSmoke.cs')
+    & $compiler /nologo /target:exe /platform:x86 /langversion:5 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll $references "/out:$smoke" (Join-Path $PSScriptRoot 'PluginSdkSmoke.cs') (Join-Path $PSScriptRoot 'PluginGameplaySmoke.cs')
     if ($LASTEXITCODE -ne 0) { throw 'SDK smoke compilation failed.' }
     Copy-Item -LiteralPath "$client.config" -Destination "$smoke.config"
     & $smoke $scratch

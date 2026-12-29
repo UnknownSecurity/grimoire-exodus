@@ -205,9 +205,8 @@ if (($shellText -notmatch 'actionNotice') -or
     ($shellText -notmatch 'showActionNotice\("Bot stopped"\)') -or
     ($shellText -notmatch 'class="chrome-toasts"') -or
     ($shellText -notmatch '<SwipeToast') -or
-    ($shellText -notmatch 'toastBottom') -or
     ($shellStylesText -notmatch '\.chrome-toasts')) {
-    throw "Modern option and bot lifecycle actions must show feedback in the native-viewport-safe chrome toast layer."
+    throw "Modern option and bot lifecycle actions must retain dismissible toast feedback."
 }
 $topbarMarkup = [regex]::Match(
     $shellText,

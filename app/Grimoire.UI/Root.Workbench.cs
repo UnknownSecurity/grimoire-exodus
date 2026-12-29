@@ -24,6 +24,8 @@ namespace Grimoire.UI
         private bool studioHotkeysSuppressed;
         private string modernWorkspace;
         private PluginStudio Studio => pluginStudio ?? (pluginStudio = new PluginStudio(this));
+        private PluginCatalog pluginCatalog;
+        private PluginCatalog PluginCatalog => pluginCatalog ?? (pluginCatalog = new PluginCatalog(AppDomain.CurrentDomain.BaseDirectory));
 
         private JToken InvokeWorkbench(string method, JObject parameters)
         {
@@ -40,9 +42,21 @@ namespace Grimoire.UI
                     return Accepted();
                 case "plugins.check":
                     return BeginWorkbenchOperation(async () => new JObject { ["diagnostics"] = JArray.FromObject(await Studio.CheckAsync(parameters.Value<string>("name"), parameters.Value<string>("source"))) });
+                case "plugins.manager.state": return PluginCatalog.GetState();
+                case "plugins.manager.load":
+                    return PluginCatalog.Load(parameters.Value<string>("pluginId"), parameters.Value<string>("sessionId") == null
+                        ? null : RequireModernSession(parameters));
+                case "plugins.manager.unload": return PluginCatalog.Unload(parameters.Value<string>("pluginId"));
+                case "plugins.manager.browse":
+                    using (var picker = new OpenFileDialog { Title = "Choose a trusted Grimoire plugin", Filter = "Grimoire plugin DLL|*.dll", CheckFileExists = true })
+                    {
+                        if (picker.ShowDialog(this) != DialogResult.OK) return new JObject { ["cancelled"] = true };
+                        PluginCatalog.AddPickedFile(picker.FileName);
+                        return PluginCatalog.GetState();
+                    }
                 case "workspace.open":
                     string workspace = parameters.Value<string>("workspace");
-                    if (workspace != "plugins" && workspace != "settings" && workspace != "repository" && workspace != "legionnaire" && workspace != "accounts") throw new ArgumentException("Unknown workspace.");
+                    if (workspace != "plugins" && workspace != "settings" && workspace != "repository" && workspace != "legionnaire" && workspace != "accounts" && workspace != "bot-manager-v2" && workspace != "plugin-manager") throw new ArgumentException("Unknown workspace.");
                     modernWorkspace = workspace;
                     // Hide native/windowed game surfaces without disposing or disconnecting them.
                     ShowHome();
@@ -53,7 +67,11 @@ namespace Grimoire.UI
                     return Accepted();
                 case "plugins.project":
                     string example = parameters.Value<string>("example");
-                    if (example != null) return new JObject { ["name"] = "BotRunMonitor", ["source"] = PluginExamples.Read(example) };
+                    if (example != null)
+                    {
+                        if (example != "BotRunMonitor") throw new ArgumentException("Choose an editor sample. Official plugins are available in Plugin Manager.");
+                        return new JObject { ["name"] = example, ["source"] = PluginExamples.Read(example) };
+                    }
                     return ReadPluginProject(parameters.Value<string>("name") ?? "MyPlugin");
                 case "plugins.save":
                     string name = PluginCompiler.ValidateName(parameters.Value<string>("name"));

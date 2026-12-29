@@ -190,6 +190,7 @@ namespace Grimoire.Clients
         {
             HotState.Invalidate();
             TryArmPerformanceCapture();
+            if (GameState.IsLoggedIn) OptionsManager.ReapplyAfterReload(this);
             if (GameState.IsLoggedIn || (assignedAccountId == null && assignedAccountUsername == null))
                 return;
 
@@ -298,6 +299,7 @@ namespace Grimoire.Clients
             OptionState.EffectiveFramesPerSecond = status.FrameRate;
             using (ClientSessionContext.Push(this))
                 SetState(ClientSessionState.Ready);
+            OptionsManager.ReapplyAfterReload(this);
             TryArmPerformanceCapture();
         }
 
