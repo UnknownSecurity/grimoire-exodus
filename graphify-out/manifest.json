@@ -3714,9 +3714,9 @@
     "semantic_hash": ""
   },
   "linux-native/package.json": {
-    "mtime": 1798644557.344199,
-    "seen": 1798644602.0578032,
-    "ast_hash": "5b5f767e86d312e1539940ccf6b9b97a",
+    "mtime": 1798652083.7142427,
+    "seen": 1798652695.458898,
+    "ast_hash": "5f206fc51497b4edfc7bb9adca74dcaf",
     "semantic_hash": ""
   },
   "linux-native/scripts/prepare.mjs": {
@@ -4277,6 +4277,12 @@
     "ast_hash": "fb91c9c1046d509506ee24b1535363d0",
     "semantic_hash": ""
   },
+  "docs/validation/v1.10.0-footer-release.md": {
+    "mtime": 1798652813.4874055,
+    "seen": 1798652818.84689,
+    "ast_hash": "79786e970df72895acb01cdffe2d23e8",
+    "semantic_hash": ""
+  },
   "desktop-ui/package-lock.json": {
     "mtime": 1798644557.2590683,
     "seen": 1798644602.058803,
@@ -4284,9 +4290,9 @@
     "semantic_hash": ""
   },
   "linux-native/package-lock.json": {
-    "mtime": 1798644557.344199,
-    "seen": 1798644602.058803,
-    "ast_hash": "1d5f8ffd7e91ca7cd29f32f4a8f5d2ec",
+    "mtime": 1798652233.0951512,
+    "seen": 1798652695.458898,
+    "ast_hash": "0c2ebf8049d6b9b639a177a0fe598900",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

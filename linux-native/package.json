@@ -23,7 +23,7 @@
   "dependencies": { "ws": "8.23.4", "tough-cookie": "6.1.1" },
   "devDependencies": {
     "electron": "45.8.2", "electron-builder": "26.18.0",
-    "@hugeicons/core-free-icons": "4.5.1", "@hugeicons/vue": "1.0.9", "@lucide/vue": "1.69.0",
+    "@hugeicons/core-free-icons": "4.5.1", "@hugeicons/vue": "1.0.9", "@lucide/vue": "1.69.0", "@xyflow/vue": "2.1.0",
     "markdown-it": "15.1.1", "monaco-editor": "0.52.2", "motion": "14.9.1", "motion-v": "2.15.0",
     "pinia": "2.3.1", "vue": "3.5.45", "vite": "6.4.5", "@vitejs/plugin-vue": "5.2.4",
     "typescript": "5.9.3", "vue-tsc": "3.3.14"
