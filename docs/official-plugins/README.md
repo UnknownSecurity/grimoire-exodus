@@ -19,8 +19,8 @@ choose **Start server** in its window.
 2. Start Grimoire and select the game-client tab the plugin should control. Log
    into that client before using gameplay controls. Stop its GBot before using
    plugin travel, combat or bank actions.
-3. In the Modern UI, open **Plugins → Plugin Manager**, or select the footer plug
-   icon. A drawer opens from the left. Choose the intended **Client** in the drawer
+3. In the Modern UI, open **Plugins → Plugin Manager**.
+   A drawer opens from the left. Choose the intended **Client** in the drawer
    and select **Load** beside **Official MCP** or **Control Center**. Official
    plugins do not appear in the Plugin Editor's project menu.
 4. In the Legacy UI, open **Plugins** from the tools menu. In **Load plugin**, choose

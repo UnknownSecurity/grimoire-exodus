@@ -546,6 +546,7 @@
     <Compile Include="Grimoire.UI\LegionnaireCharacterPreview.cs" />
     <Compile Include="Grimoire.UI\Root.Accounts.cs" />
     <Compile Include="Grimoire.UI\Root.Legionnaire.cs" />
+    <Compile Include="Grimoire.UI\Root.Footer.cs" />
     <Compile Include="Grimoire.UI\Root.MultiClient.cs">
       <DependentUpon>Root.cs</DependentUpon>
     </Compile>

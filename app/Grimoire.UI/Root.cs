@@ -1011,6 +1011,8 @@ namespace Grimoire.UI
                 / Math.Max(Environment.ProcessorCount, 1)
                 * 100d;
             cpuPercent = Math.Max(0d, Math.Min(100d, cpuPercent));
+            footerCpuPercent = cpuPercent;
+            footerMemoryBytes = metricsProcess.WorkingSet64;
 
             long received;
             long sent;
@@ -1031,6 +1033,7 @@ namespace Grimoire.UI
             lastProcessorTime = processorTime;
             lastNetworkReceived = received;
             lastNetworkSent = sent;
+            RequestModernUiStateRefresh();
         }
 
         private void GetNetworkTotals(out long received, out long sent)

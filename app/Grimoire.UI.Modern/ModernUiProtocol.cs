@@ -139,6 +139,8 @@ namespace Grimoire.UI.Modern
                 "settings.deleteCredentials",
                 "settings.reset",
                 "ui.ready",
+                "ui.footerOverlay",
+                "footer.action",
                 "ui.setGameViewport",
                 "navigation.home",
                 "navigation.client",
@@ -283,6 +285,15 @@ namespace Grimoire.UI.Modern
                 ViewportHeight = viewportHeight
             };
             return true;
+        }
+
+        public static bool TryParseFooterOverlay(JObject parameters, out ModernGameViewport bounds)
+        {
+            bounds = null;
+            if (parameters?["visible"]?.Type != JTokenType.Boolean) return false;
+            if (!parameters.Value<bool>("visible")) return true;
+            return TryParseViewport(parameters, out bounds) && bounds.Width <= 400 && bounds.Height <= 480
+                && bounds.X + bounds.Width <= bounds.ViewportWidth && bounds.Y + bounds.Height <= bounds.ViewportHeight;
         }
 
         public static bool TryParseNotifications(JObject parameters, out JArray notices, out ModernGameViewport bounds)

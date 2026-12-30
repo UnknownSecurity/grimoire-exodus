@@ -25,6 +25,7 @@ internal static class ClientSessionIsolationSmoke
             TestSpammerContinuationContext();
             Run();
             TestOptionReloads();
+            TestClientRename();
             Console.WriteLine("PASS: client context, identity and account reservations, mutable state, load state, and disposal are isolated.");
             return 0;
         }
@@ -32,6 +33,30 @@ internal static class ClientSessionIsolationSmoke
         {
             Console.Error.WriteLine(exception);
             return 1;
+        }
+    }
+
+    private static void TestClientRename()
+    {
+        MethodInfo rename = typeof(ClientSession).GetMethod("Rename", BindingFlags.Instance | BindingFlags.NonPublic);
+        using (var session = new ClientSession("Synthetic original", new FakeFlashBridge("rename")))
+        using (ClientSessionContext.Push(session))
+        {
+            rename.Invoke(session, new object[] { "  Synthetic alias  " });
+            AssertEqual("Synthetic alias", session.DisplayName, "Client rename was not trimmed and applied.");
+            Player.Username = "Synthetic identity";
+            Player.IsLoggedIn = true;
+            Player.IsLoggedIn = false;
+            AssertEqual("Synthetic alias", session.DisplayName, "An identity change overwrote the user-selected alias.");
+            AssertEqual("Synthetic original", session.DefaultDisplayName, "Renaming changed the session's default identity.");
+            foreach (string invalid in new[] { null, " ", new string('x', 61), "name\nline" })
+            {
+                bool rejected = false;
+                try { rename.Invoke(session, new object[] { invalid }); }
+                catch (TargetInvocationException exception) { rejected = exception.InnerException is ArgumentException; }
+                AssertEqual(true, rejected, "An invalid client name was accepted.");
+                AssertEqual("Synthetic alias", session.DisplayName, "An invalid rename changed the existing alias.");
+            }
         }
     }
 

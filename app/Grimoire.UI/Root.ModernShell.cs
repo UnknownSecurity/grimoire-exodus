@@ -209,6 +209,9 @@ namespace Grimoire.UI
 
         private void FallbackToLegacyShell(ModernShellHost failedHost)
         {
+            footerOverlayBounds = Rectangle.Empty;
+            if (clientWorkspaces != null)
+                foreach (var workspace in clientWorkspaces.Values) ApplyFooterClip(workspace.Host);
             if (failedHost != null)
             {
                 failedHost.GameViewportChanged -= ModernShellHost_GameViewportChanged;
@@ -277,6 +280,7 @@ namespace Grimoire.UI
                     : bounds.IsEmpty && (requiresVisibleInitialization || IsSupportControlled(workspace.Session))
                     ? GamePanel.ClientRectangle
                     : bounds;
+                ApplyFooterClip(workspace.Host);
 
                 if (!forceNativeLayout || workspace.Host.Bounds.IsEmpty)
                     continue;
@@ -436,6 +440,9 @@ namespace Grimoire.UI
             return new JObject
             {
                 ["version"] = AppVersion,
+                ["systemMetrics"] = new JObject { ["cpuPercent"] = footerCpuPercent, ["memoryBytes"] = footerMemoryBytes,
+                    ["boosting"] = footerOriginalPriority.HasValue, ["memoryBusy"] = footerMemoryBusy,
+                    ["canReclaimMemory"] = !footerMemoryBusy && DateTime.UtcNow >= footerMemoryCooldown },
                 ["onboardingRequired"] = AppPreferences.IsOnboardingRequired,
                 ["nativeTooltips"] = true,
                 ["workspace"] = modernWorkspace,
@@ -488,6 +495,8 @@ namespace Grimoire.UI
             if (method.StartsWith("repository.", StringComparison.Ordinal)) return InvokeRepository(method, parameters);
             switch (method)
             {
+                case "ui.footerOverlay": return SetFooterOverlay(parameters);
+                case "footer.action": return InvokeFooterAction(parameters);
                 case "app.getBootstrap":
                     return BuildModernUiBootstrap();
                 case "navigation.home":

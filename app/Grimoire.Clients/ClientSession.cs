@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using Grimoire.Botting;
 using Grimoire.Game;
@@ -178,12 +179,24 @@ namespace Grimoire.Clients
             string nextDisplayName = DefaultDisplayName;
             if (GameState.IsLoggedIn && !string.IsNullOrWhiteSpace(GameState.Username))
                 nextDisplayName = GameState.Username.Trim();
+            if (displayNameOverride != null) nextDisplayName = displayNameOverride;
 
             if (string.Equals(displayName, nextDisplayName, StringComparison.Ordinal))
                 return;
 
             displayName = nextDisplayName;
             IdentityChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private string displayNameOverride;
+        internal void Rename(string name)
+        {
+            ThrowIfDisposed();
+            name = (name ?? string.Empty).Trim();
+            if (name.Length == 0 || name.Length > 60 || name.Any(char.IsControl))
+                throw new ArgumentException("Choose a client name of 1–60 printable characters.");
+            displayNameOverride = name;
+            GameState_IdentityChanged(this, EventArgs.Empty);
         }
 
         private void GameState_LoginStateChanged(object sender, EventArgs e)

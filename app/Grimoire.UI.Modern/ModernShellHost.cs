@@ -599,7 +599,8 @@ namespace Grimoire.UI.Modern
 
                 if (disposed || cancellation.IsCancellationRequested) return;
                 Post(ModernUiProtocol.CreateSuccess(request.Id, result));
-                if (!request.Method.StartsWith("ui.tooltip.", StringComparison.Ordinal) && request.Method != "ui.notifications.sync")
+                if (!request.Method.StartsWith("ui.tooltip.", StringComparison.Ordinal)
+                    && request.Method != "ui.notifications.sync" && request.Method != "ui.footerOverlay")
                     ScheduleStatePublication(request.Method == "ui.ready");
             }
             catch (OperationCanceledException)

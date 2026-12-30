@@ -6,9 +6,9 @@ Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It 
 
 The **1.10.0 prerelease preview** brings [Plugin SDK 1.2](docs/sdk-1.2.md), official Control Center and [MCP plugins](docs/official-mcp.md), and a Vue Plugin Manager drawer. It also includes notification overlays that preserve the game viewport, client options restored after relogin/reload, a packet-spammer reliability fix, and Bot Repository support for GBots up to **4 MiB**. Home → Release Notes opens without a hero banner, and **Account Manager** manages saved characters.
 
-The [GitHub preview](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) is an announcement with no application assets attached. Continue using the [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.9.0) until prerelease downloads are published. The repository service already accepts 4 MiB files; released clients retain their current limit until upgraded. Linux remains beta and Ruffle remains experimental.
+The [GitHub prerelease](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) provides Windows MSI and portable ZIP packages, plus native Debian/Ubuntu and Arch packages. Enable experimental updates to receive prerelease builds. The [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.9.0) remains available. Linux remains beta and Ruffle remains experimental.
 
-Build 1.10.0 Windows packages with `exodus.ps1 installer`. The MSI and matching portable ZIP include both official plugin DLLs and offline setup guides in `OfficialPlugins`. Open **Plugins → Plugin Manager** or the footer plug icon, choose a client, and select **Load** beside **Official MCP** or **Control Center**. Use **Browse DLL** for other trusted plugins. The Legacy UI retains its native plugin manager. Read the [installation guide](docs/official-plugins/README.md) and [MCP setup guide](docs/official-mcp.md); MCP starts only when you choose **Start server**, and game control requires explicit permission in its window.
+Build 1.10.0 Windows packages with `exodus.ps1 installer`. The MSI and matching portable ZIP include both official plugin DLLs and offline setup guides in `OfficialPlugins`. Open **Plugins → Plugin Manager**, choose a client, and select **Load** beside **Official MCP** or **Control Center**. Use **Browse DLL** for other trusted plugins. The Legacy UI retains its native plugin manager. Read the [installation guide](docs/official-plugins/README.md) and [MCP setup guide](docs/official-mcp.md); MCP starts only when you choose **Start server**, and game control requires explicit permission in its window.
 
 Existing SDK interfaces, legacy DLL plugins, and `.gbot` files remain supported. See the [1.10.0 preview notes](docs/releases/v1.10.0.md) and [1.9.0 stable notes](docs/releases/v1.9.0.md) for version details.
 
@@ -23,7 +23,7 @@ The checked-in `game-client/grimoire-exodus.swf` bridge is copied into the appli
 
 ## Build from source
 
-The Modern UI includes **Plugins → Plugin Studio** for C# plugin development,
+The Modern UI includes **Plugins → Plugin Studio (Beta)** for C# plugin development,
 with live Roslyn diagnostics, plugin lint guidance, simulated self-tests, client-bound execution, DLL/SDK
 export, and in-app documentation.
 SDK 1.2 includes maps, combat, items, bank operations, client options and native
@@ -111,6 +111,10 @@ When a newer official GitHub release is available, Grimoire shows a download ico
 Action feedback uses the Vue Bits SwipeToast component with swipe/close/Escape dismissal, a countdown that pauses on hover or focus, and reduced-motion behavior. Errors remain until dismissed. Notifications use a nonactivating native overlay above the game without resizing its viewport. Rounded corners and gaps between stacked notices remain transparent; overlays hide while their owner is inactive.
 
 Experimental multi-client mode is off by default under **Settings → General**. While it is off, every Grimoire launch opens an independent desktop window. While it is on, later launches send an add-client request to the first Grimoire window instead of opening another shell. Restart Grimoire once after changing this mode so the selected startup behavior is active.
+
+In the Windows Modern UI, client tabs sit beside the bank shortcut in the footer. Click a tab to switch clients; hover or right-click for open, rename, close, and Legionnaire support actions. These Vue menus dismiss when you leave the tab and menu area; Escape also closes them. Scroll the tab list when it fills the footer. The **+** control follows the last open client and appears when another client is allowed; the six-client limit and advanced override remain in Settings. Support-controlled tabs offer a pause action before manual control.
+
+The footer shows Ping, Grimoire process memory, and CPU usage. Hover or click these metrics to reapply supporter rendering policies, request memory reclamation, or boost this process to Above Normal CPU priority for 30 seconds. Memory reclamation is best effort, and a priority boost does not guarantee faster game performance. Hide these metrics with the existing device-statistics setting.
 
 ## Mobile client
 

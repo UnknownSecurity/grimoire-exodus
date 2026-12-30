@@ -5,6 +5,11 @@ import path from "node:path";
 const monitorSource = readFileSync(path.resolve("../examples/plugins/BotRunMonitor.cs"), "utf8");
 const examples = { BotRunMonitor: monitorSource };
 
+async function pluginManagerEntry(page: import("@playwright/test").Page) {
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Plugins", exact: true }).click();
+  return page.getByRole("navigation", { name: "Plugins actions" }).getByRole("button", { name: "Plugin Manager", exact: true });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript((sources) => {
     const listeners: ((event: { data: unknown }) => void)[] = [];
@@ -87,7 +92,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.setViewportSize({ width: 960, height: 620 });
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
-    const entry = page.getByRole("button", { name: "Open plugins", exact: true });
+    const entry = await pluginManagerEntry(page);
     await entry.click();
     const dialog = page.getByRole("dialog", { name: "Plugin Manager", exact: true });
     await expect(dialog).toBeVisible();
@@ -154,7 +159,7 @@ test("Studio keeps the current project when loading the example fails", async ({
 
 test("Manager supports native menu opening, trusted browsing, cancellation and recoverable errors", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Open plugins", exact: true })).toBeVisible();
+  await expect(page.locator("footer").getByRole("button", { name: "Open plugins", exact: true })).toHaveCount(0);
   await page.evaluate(() => (window as any).openNativePluginManager());
   const dialog = page.getByRole("dialog", { name: "Plugin Manager", exact: true });
   await expect(dialog).toBeVisible();
@@ -177,7 +182,7 @@ test("Manager supports native menu opening, trusted browsing, cancellation and r
 test("Manager disables missing bundles and closed clients, and retries initial failure", async ({ page }) => {
   await page.goto("/");
   await page.evaluate(() => { (window as any).failManager = true; (window as any).setMissingPlugin(); });
-  await page.getByRole("button", { name: "Open plugins", exact: true }).click();
+  await (await pluginManagerEntry(page)).click();
   const dialog = page.getByRole("dialog", { name: "Plugin Manager", exact: true });
   await expect(dialog.getByRole("alert")).toContainText("Catalog unavailable.");
   await page.evaluate(() => { (window as any).failManager = false; });

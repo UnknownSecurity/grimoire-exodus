@@ -10,6 +10,7 @@ import {
   Bot,
   ChevronDown,
   CirclePlus,
+  Cpu,
   Crosshair,
   Download,
   EyeOff,
@@ -27,6 +28,7 @@ import {
   Maximize2,
   Minus,
   Monitor,
+  MemoryStick,
   MousePointer2,
   PackageOpen,
   Palette,
@@ -68,6 +70,7 @@ const PluginManager = defineAsyncComponent(() => import("./components/PluginMana
 import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip.vue";
 import SwipeToast from "./components/vue-bits/SwipeToast.vue";
 import HomeFeed from "./components/HomeFeed.vue";
+import FooterMenu from "./components/FooterMenu.vue";
 import "./homeContent.css";
 import "./workbench.css";
 
@@ -505,6 +508,7 @@ function playRouteMotion() {
 }
 
 async function activateSession(sessionId: string) {
+  closeFooterMenu();
   await closePluginManager(false);
   if (!await leaveBotManagerV2(false)) return;
   if (route.value === "home" || route.value === "client" || isWorkbench.value) route.value = "bots";
@@ -513,10 +517,70 @@ async function activateSession(sessionId: string) {
   reportViewport();
 }
 
-async function closeSession(sessionId: string, event: MouseEvent) {
-  event.stopPropagation();
-  await invoke("sessions.close", { sessionId });
+let footerMenuTimer = 0;
+let footerCloseTimer = 0;
+const footerMenu = ref<{ kind: "client" | "create" | "metrics"; sessionId?: string; anchor: HTMLElement; focusMenu: boolean } | null>(null);
+const footerMenuSession = computed(() => store.snapshot.sessions.find(session => session.id === footerMenu.value?.sessionId));
+function cancelFooterMenu() {
+  window.clearTimeout(footerMenuTimer);
 }
+function keepFooterMenu() {
+  window.clearTimeout(footerCloseTimer);
+}
+function closeFooterMenu(restoreFocus = false) {
+  cancelFooterMenu(); keepFooterMenu();
+  const anchor = footerMenu.value?.anchor;
+  footerMenu.value = null;
+  if (restoreFocus) (anchor?.querySelector<HTMLElement>("button") ?? anchor)?.focus();
+}
+function leaveFooterMenu() {
+  cancelFooterMenu(); keepFooterMenu();
+  footerCloseTimer = window.setTimeout(() => closeFooterMenu(), 180);
+}
+function scrollFooterClients(event: WheelEvent) {
+  const list = event.currentTarget as HTMLElement;
+  if (event.ctrlKey || list.scrollWidth <= list.clientWidth) return;
+  closeFooterMenu();
+  event.preventDefault();
+  list.scrollLeft += event.deltaX || event.deltaY;
+}
+function openFooterMenu(kind: "client" | "create" | "metrics", event: Event, sessionId?: string, delayed = false) {
+  cancelFooterMenu(); keepFooterMenu();
+  const element = event.currentTarget as HTMLElement;
+  const show = () => {
+    if (!element.isConnected || actionPending.value) return;
+    footerMenu.value = { kind, sessionId, anchor: element, focusMenu: event instanceof KeyboardEvent };
+  };
+  if (delayed) footerMenuTimer = window.setTimeout(show, 220);
+  else show();
+}
+async function runFooterAction(value: { action: string; name?: string }) {
+  const sessionId = footerMenu.value?.sessionId;
+  closeFooterMenu();
+  await nextTick();
+  await invoke("footer.action", { ...value, sessionId });
+}
+watch([route, botManagerV2Open, pluginManagerOpen], () => closeFooterMenu());
+watch(() => store.snapshot.sessions.map(session => session.id).join(":"), () => {
+  if (footerMenu.value?.kind === "client" && !footerMenuSession.value) closeFooterMenu();
+});
+watch(() => store.snapshot.activeSessionId, async id => {
+  if (!id) return;
+  await nextTick();
+  const tabs = document.querySelector(".client-tabs");
+  const active = tabs?.querySelector<HTMLElement>(`[data-client-id="${CSS.escape(id)}"]`);
+  const last = store.snapshot.sessions[store.snapshot.sessions.length - 1]?.id === id;
+  (last ? tabs?.querySelector<HTMLElement>(".add-client") ?? active : active)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
+const memoryLabel = computed(() => {
+  const bytes = store.snapshot.systemMetrics?.memoryBytes;
+  return bytes == null ? "--" : `${Math.round(Math.max(0, bytes) / 1048576)} MB`;
+});
+const cpuLabel = computed(() => {
+  const cpu = store.snapshot.systemMetrics?.cpuPercent;
+  return cpu == null ? "--" : `${Math.max(0, Math.min(100, cpu)).toFixed(1)}%`;
+});
 
 async function openTool(tool: string) {
   if (tool === "plugin-manager") { await openPluginManager(); return; }
@@ -1007,6 +1071,7 @@ onMounted(async () => {
     store.apply(snapshot);
     syncLocation(snapshot);
     await bridge.request("ui.ready");
+    if (snapshot.nativeTooltips === true) await bridge.request("ui.footerOverlay", { visible: false });
     await refreshHomeState();
     if (!store.snapshot.homeVisible) route.value = "bots";
     await nextTick();
@@ -1018,6 +1083,7 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+  closeFooterMenu();
   resetControlHold();
   window.removeEventListener("keydown", revealBotManagerV2, true);
   window.removeEventListener("keyup", releaseControlHold, true);
@@ -1153,6 +1219,7 @@ onBeforeUnmount(() => {
         >
           <component :is="item.icon" :size="19" />
           <span class="nav-label">{{ item.label }}</span>
+          <small v-if="item.id === 'plugin-studio'" class="sidebar-beta">BETA</small>
           <span v-if="item.kind === 'option'" class="option-dot" :class="{ on: item.checked }"></span>
         </button></WarmTooltip>
       </TransitionGroup>
@@ -1179,34 +1246,6 @@ onBeforeUnmount(() => {
         <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
         <SwipeToast v-if="route === 'home' && homeNotice" :key="`home-${homeNotice}`" :title="homeNotice" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="homeNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
       </div>
-      <TransitionGroup v-if="store.snapshot.multiClientEnabled" class="client-tabs" name="client-tab" tag="section" aria-label="AQW clients">
-        <button
-          v-for="session in store.snapshot.sessions"
-          :key="session.id"
-          class="client-tab"
-          :class="{ active: session.isActive && !store.snapshot.homeVisible }"
-          :disabled="session.supportControlled"
-          :title="session.supportControlled ? 'Support is controlling this client. Turn off Support in Bots > Legionnaire to control it.' : session.title"
-          type="button"
-          @click="activateSession(session.id)"
-        >
-          <Monitor :size="16" />
-          <span>{{ session.title }}</span><small v-if="session.supportControlled" class="support-client-badge" aria-hidden="true">Support</small>
-          <span class="mini-dot" :class="{ running: session.botRunning }"></span>
-          <X v-if="!session.supportControlled" :size="14" class="tab-close" @click="closeSession(session.id, $event)" />
-        </button>
-        <button
-          key="add-client"
-          class="add-client"
-          type="button"
-          :disabled="!store.snapshot.canCreateClient || actionPending"
-          :title="store.snapshot.multiClientEnabled ? 'Add AQW client' : 'Enable experimental multi-client mode in Settings first'"
-          @click="invoke('sessions.create')"
-        >
-          <CirclePlus :size="17" /> <span>New Client</span>
-        </button>
-      </TransitionGroup>
-
       <section v-if="store.snapshot.homeVisible && route === 'home'" class="home-workspace" data-motion-surface :style="{ '--home-art': `url(${homeArtUrl})` }">
         <template v-if="homePanel === 'news'">
         <button class="android-promo" type="button" @click="openHomeLink('https://github.com/UnknownSecurity/grimoire-mobile/releases/latest')">
@@ -1328,9 +1367,16 @@ onBeforeUnmount(() => {
     <footer class="statusbar">
       <div v-if="nativeNoticeMode && !nativeNoticesOwned && nativeNotices.length" class="notification-fallback" role="status" :title="nativeNotices[0]?.description"><span>{{ nativeNotices[0]?.title }}</span><button type="button" aria-label="Dismiss notification" @click="closeNativeNotice(nativeNotices[0]!.id)"><X :size="12"/></button></div>
       <span><span class="status-dot online"></span>v{{ store.snapshot.version }}</span>
-      <span v-if="!store.snapshot.hideDeviceStats"><Activity :size="15" />PING <strong>{{ activeSession?.ping == null ? "--" : `${activeSession.ping} ms` }}</strong></span>
+      <button v-if="!store.snapshot.hideDeviceStats" class="footer-metrics" type="button" aria-label="Process performance actions"
+        title="Grimoire process metrics. Hover or click for performance actions."
+        @mouseenter="openFooterMenu('metrics', $event, undefined, true)" @mouseleave="leaveFooterMenu"
+        @click="openFooterMenu('metrics', $event)" @contextmenu.prevent="openFooterMenu('metrics', $event)">
+        <span><Activity :size="12" />PING <strong>{{ activeSession?.ping == null ? '--' : `${activeSession.ping} ms` }}</strong></span>
+        <span><MemoryStick :size="12" /><strong>{{ memoryLabel }}</strong></span>
+        <span><Cpu :size="12" /><strong>{{ cpuLabel }}</strong></span>
+      </button>
+      <span v-if="!store.snapshot.hideDeviceStats" class="footer-divider" aria-hidden="true"></span>
       <div class="status-quick-actions">
-        <button class="bank-quick" type="button" title="Plugin Manager" aria-label="Open plugins" :disabled="actionPending" @click="openPluginManager"><Plug :size="16" /></button>
         <button
           v-if="showGame"
           class="bank-quick"
@@ -1344,6 +1390,29 @@ onBeforeUnmount(() => {
         </button>
         <button v-if="route !== 'accounts' && store.snapshot.legionnaire?.enabled && store.snapshot.legionnaire?.canSummon" class="bank-quick" type="button" title="Summon Legionnaire" aria-label="Summon Legionnaire" :disabled="actionPending || !store.snapshot.legionnaire?.enabled || !store.snapshot.legionnaire?.canSummon" @click="invoke('accounts.summon')"><Users :size="16" /></button>
       </div>
+      <div v-if="store.snapshot.multiClientEnabled" class="footer-clients" :inert="botManagerV2Open || pluginManagerOpen">
+        <span class="footer-divider" aria-hidden="true"></span>
+        <TransitionGroup class="client-tabs" name="client-tab" tag="section" aria-label="AQW clients" @wheel="scrollFooterClients">
+          <div v-for="session in store.snapshot.sessions" :key="session.id" class="client-tab-wrap"
+            @mouseenter="openFooterMenu('client', $event, session.id, true)" @mouseleave="leaveFooterMenu"
+            @contextmenu.prevent="openFooterMenu('client', $event, session.id)"
+            @keydown.up.prevent="openFooterMenu('client', $event, session.id)"
+            @keydown.shift.f10.prevent="openFooterMenu('client', $event, session.id)">
+            <button class="client-tab" :data-client-id="session.id" :class="{ active: session.isActive && !store.snapshot.homeVisible }" type="button"
+              :aria-disabled="session.supportControlled || undefined"
+              :title="session.supportControlled ? 'Support controls this client. Hover or right-click to pause Support.' : `${session.title} · Hover or right-click for actions`"
+              @click="session.supportControlled ? openFooterMenu('client', $event, session.id) : activateSession(session.id)">
+              <Monitor :size="12" /><span class="client-tab-title">{{ session.title }}</span>
+              <small v-if="session.supportControlled" class="support-client-badge" aria-hidden="true">Support</small>
+              <span class="mini-dot" :class="{ running: session.botRunning }"></span>
+            </button>
+          </div>
+        <button v-if="store.snapshot.canCreateClient" key="add-client" class="add-client" type="button" aria-label="New client" title="New client · Hover or right-click for options"
+          :disabled="actionPending" @mouseenter="openFooterMenu('create', $event, undefined, true)" @mouseleave="leaveFooterMenu"
+          @click="closeFooterMenu(); invoke('sessions.create')" @contextmenu.prevent="openFooterMenu('create', $event)"
+          @keydown.up.prevent="openFooterMenu('create', $event)"><CirclePlus :size="15" /></button>
+        </TransitionGroup>
+      </div>
       <div class="status-actions">
         <div v-if="store.snapshot.location.available" class="location-controls">
           <label title="Current cell"><span>Cell</span><select v-model="selectedCell" @focus="refreshLocation" @change="refreshPadsForCell"><option value="" disabled>Select cell</option><option v-for="cell in cellOptions" :key="cell" :value="cell">{{ cell }}</option></select></label>
@@ -1355,6 +1424,12 @@ onBeforeUnmount(() => {
       </div>
     </footer>
   </div>
+  <FooterMenu v-if="footerMenu" :kind="footerMenu.kind" :anchor="footerMenu.anchor" :session="footerMenuSession"
+    :focus-menu="footerMenu.focusMenu"
+    :can-create="store.snapshot.canCreateClient" :can-close="store.snapshot.sessions.length > 1"
+    :native-overlay="store.snapshot.nativeTooltips === true" :performance="store.snapshot.systemMetrics"
+    @enter="keepFooterMenu" @leave="leaveFooterMenu" @close="closeFooterMenu" @action="runFooterAction"
+    @error="store.fail('The footer menu could not be displayed. Try again.')" />
   <Onboarding v-if="onboardingOpen" @completed="completeOnboarding" />
   </WarmTooltipGroup>
 </template>

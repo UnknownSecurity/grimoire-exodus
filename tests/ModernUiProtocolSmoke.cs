@@ -3,9 +3,13 @@ using Grimoire.Utils;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Drawing;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Windows.Forms;
 
 internal static class ModernUiProtocolSmoke
 {
+    [STAThread]
     private static int Main()
     {
         try
@@ -15,6 +19,7 @@ internal static class ModernUiProtocolSmoke
             TestRequestValidation();
             TestBotEditorCompatibility();
             TestViewportMapping();
+            TestFooterOverlay();
             TestTooltips();
             TestNotifications();
             TestViewportUpdateGate();
@@ -131,7 +136,7 @@ internal static class ModernUiProtocolSmoke
 
     private static void TestRequestValidation()
     {
-        foreach (string method in new[] { "plugins.manager.state", "plugins.manager.browse", "plugins.manager.load", "plugins.manager.unload" })
+        foreach (string method in new[] { "plugins.manager.state", "plugins.manager.browse", "plugins.manager.load", "plugins.manager.unload", "ui.footerOverlay", "footer.action" })
         {
             var manager = new JObject();
             manager["protocol"] = "1.0"; manager["id"] = "plugin-manager"; manager["method"] = method;
@@ -273,6 +278,41 @@ internal static class ModernUiProtocolSmoke
 
         value["width"] = 0;
         AssertEqual(false, ModernUiProtocol.TryParseViewport(value, out viewport), "zero-width viewport rejection");
+    }
+
+    private static void TestFooterOverlay()
+    {
+        ModernGameViewport bounds;
+        var valid = JObject.Parse("{'visible':true,'x':600,'y':400,'width':276,'height':180,'viewportWidth':960,'viewportHeight':620}");
+        AssertEqual(true, ModernUiProtocol.TryParseFooterOverlay(valid, out bounds), "Vue footer overlay bounds");
+        foreach (Action<JObject> invalidate in new Action<JObject>[] {
+            item => item["visible"] = "true", item => item["width"] = 401,
+            item => item["height"] = 481, item => item["x"] = 950, item => item["y"] = 610,
+            item => item["viewportWidth"] = 0, item => item["x"] = double.NaN
+        })
+        {
+            var invalid = (JObject)valid.DeepClone(); invalidate(invalid);
+            AssertEqual(false, ModernUiProtocol.TryParseFooterOverlay(invalid, out bounds), "invalid footer overlay rejected");
+        }
+        AssertEqual(true, ModernUiProtocol.TryParseFooterOverlay(JObject.Parse("{'visible':false}"), out bounds), "footer overlay dismissal");
+        AssertEqual(null, bounds, "dismissal removes the exclusion");
+        var rootType = typeof(Grimoire.UI.Root);
+        object root = FormatterServices.GetUninitializedObject(rootType);
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var overlay = rootType.GetField("footerOverlayBounds", hidden);
+        var clip = rootType.GetMethod("ApplyFooterClip", hidden);
+        using (var host = new Panel { Bounds = new Rectangle(60, 50, 880, 530) })
+        {
+            Rectangle original = host.Bounds;
+            overlay.SetValue(root, new Rectangle(600, 400, 276, 180));
+            clip.Invoke(root, new object[] { host });
+            AssertEqual(true, host.Region.IsVisible(10, 10), "game remains visible outside Vue menu");
+            AssertEqual(false, host.Region.IsVisible(550, 380), "native game yields the Vue menu footprint");
+            AssertEqual(original, host.Bounds, "overlay never resizes the native game");
+            overlay.SetValue(root, Rectangle.Empty);
+            clip.Invoke(root, new object[] { host });
+            AssertEqual(null, host.Region, "dismissal fully restores the native game region");
+        }
     }
 
     private static void TestViewportUpdateGate()

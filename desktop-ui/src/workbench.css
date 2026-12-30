@@ -1,6 +1,5 @@
 .workbench-host { min-width: 0; min-height: 0; height: 100%; overflow: hidden; }
 .workspace.has-workbench { grid-template-rows: minmax(0, 1fr); }
-.workspace.has-workbench > .client-tabs { display: none; }
 .workbench-panel { height: 100%; min-height: 0; padding: 20px; color: var(--text); background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
 .workbench-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .workbench-title h1 { margin: 4px 0; font-size: 23px; letter-spacing: -.5px; }
@@ -61,8 +60,6 @@
 .support-report { display: block; width: 100%; height: min(450px, 50vh); resize: vertical; margin-top: 12px; font: 11px/1.6 Consolas, monospace !important; }
 @media (max-width: 1000px) { .plugin-studio { padding: 10px; gap: 6px; } .workbench-panel { padding: 12px; } .workbench-title h1 { font-size: 20px; } .setting-row { gap: 10px; } }
 
-.workspace.has-workbench.accounts-with-clients { grid-template-rows:32px minmax(0,1fr); }
-.workspace.has-workbench.accounts-with-clients > .client-tabs { display:flex; }
 .support-client-badge { color:var(--accent-strong); font-size:9px; letter-spacing:.3px; }
 .workspace.accounts-with-clients .accounts-gallery { min-height:280px; grid-template-rows:minmax(280px,1fr); }
 

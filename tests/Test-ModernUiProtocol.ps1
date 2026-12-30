@@ -160,7 +160,7 @@ if (($rootShellText -notmatch 'RestoreModernShellAfterMinimize') -or
     ($shellText -notmatch 'window\.addEventListener\("resize",\s*refreshViewportAfterWindowChange\)')) {
     throw "Restoring a minimized modern window must reapply the native client bounds and republish the web viewport."
 }
-if ($shellText -notmatch 'v-if="store\.snapshot\.multiClientEnabled"\s+class="client-tabs"') {
+if ($shellText -notmatch 'v-if="store\.snapshot\.multiClientEnabled"\s+class="footer-clients"') {
     throw "The modern shell must hide client tabs when experimental multi-client mode is disabled."
 }
 if ($shellText -match 'handleBridgeEvent[\s\S]{0,500}nextTick\(reportViewport\)') {
@@ -355,7 +355,7 @@ if (Test-Path -LiteralPath $clientProbe) {
 
 Copy-Item -LiteralPath $client -Destination $clientProbe
 try {
-    & $compiler /nologo /target:exe /platform:x86 /reference:System.Drawing.dll "/reference:$client" "/reference:$json" "/out:$smokeExecutable" $source
+    & $compiler /nologo /target:exe /platform:x86 /reference:System.Drawing.dll /reference:System.Windows.Forms.dll "/reference:$(Join-Path $outputDirectory 'DarkUI.dll')" "/reference:$client" "/reference:$json" "/out:$smokeExecutable" $source
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the modern UI smoke test failed with exit code $LASTEXITCODE."
     }

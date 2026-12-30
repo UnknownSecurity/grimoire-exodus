@@ -11,7 +11,7 @@ and [tools specification](https://modelcontextprotocol.io/specification/2025-06-
 
 ## Connect
 
-1. Open **Plugins → Plugin Manager**, or select the footer plug icon. In the
+1. Open **Plugins → Plugin Manager**. In the
    Modern UI drawer, choose the intended client and select **Load** beside **Official MCP**.
    In Legacy UI, use the native **...** file picker to load
    `OfficialPlugins/Grimoire.Official.Mcp.dll` beside the executable. See

@@ -61,6 +61,7 @@ export interface LegionnaireSnapshot {
 }
 
 export interface AppSnapshot {
+  systemMetrics?: { cpuPercent: number; memoryBytes: number; boosting?: boolean; memoryBusy?: boolean; canReclaimMemory?: boolean };
   botManagerV2Unlocked?: boolean;
   onboardingRequired?: boolean;
   legionnaire?: LegionnaireSnapshot;

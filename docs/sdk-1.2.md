@@ -87,7 +87,7 @@ plugin model. It does not sandbox ordinary C# code or verify live game behavior.
 
 ## Official plugins
 
-Open **Plugins → Plugin Manager**, or select the footer plug icon. The Modern UI
+Open **Plugins → Plugin Manager**. The Modern UI
 opens a drawer from the left with **Official MCP** and **Control Center**. Choose
 a client in the drawer, then select **Load** beside either plugin. The plugin stays
 bound to that client when tabs change. **Browse DLL** adds a custom library for
