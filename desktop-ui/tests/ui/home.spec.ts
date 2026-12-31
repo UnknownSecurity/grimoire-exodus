@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import path from "node:path";
+import { faqEntries } from "../../src/faqContent";
+
+// Software adapter exercises WebGPU shaders in headless CI, with the browser sandbox intact.
+test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--use-angle=swiftshader'] } });
 
 test.beforeEach(async ({ page }) => {
   // Synthetic host data only; these tests never attach to a native client.
@@ -21,6 +25,18 @@ test.beforeEach(async ({ page }) => {
     const testHost = window as unknown as { nativeRequests: { method: string; params: Record<string, unknown> }[];
       completeSettingsSave?: (outcome?: string) => void; savedPreferences?: unknown; activateNativeClient?: () => void; rejectNativeTooltip?: boolean };
     testHost.nativeRequests = [];
+    (window as any).updateActiveLoading = (progress: number, state: string) => {
+      const session = snapshot.sessions.find((item: any) => item.id === snapshot.activeSessionId);
+      Object.assign(session!, { loadProgress: progress, state, isReady: state === 'Ready' || state === 'Running' });
+      listeners.forEach(listener => listener({ data: { protocol: '1.0', event: 'app.stateChanged', sequence: frameSequence++, payload: structuredClone(snapshot) } }));
+    };
+    (window as any).setClientLoading = (progress: number, state = 'Initializing', engine = 'FlashActiveX') => {
+      Object.assign(snapshot, { homeVisible: false, activeSessionId: 'loading-fixture',
+        sessions: [{ id: 'loading-fixture', title: 'Synthetic client', engine, isActive: true, isLoggedIn: false,
+          state, isReady: state === 'Ready' || state === 'Running', loadProgress: progress, botRunning: state === 'Running',
+          botName: '', botIndex: 0, commandCount: 0, ping: null }] });
+      listeners.forEach(listener => listener({ data: { protocol: '1.0', event: 'app.stateChanged', sequence: frameSequence++, payload: structuredClone(snapshot) } }));
+    };
     testHost.activateNativeClient = () => {
       const id = 'ab232874-66b5-4d8b-b354-26e9c1a9424a';
       Object.assign(snapshot, { nativeTooltips: true, homeVisible: false, activeSessionId: id,
@@ -57,6 +73,7 @@ test.beforeEach(async ({ page }) => {
         if (message.method === "app.getBootstrap") result = snapshot;
         if (message.method === "home.getState") result = { success: true, accounts: [], quickBots: [], quickBotsLoading: false, message: location.search.includes("home-notice") ? "Synthetic Home feedback." : "" };
         if (message.method === "home.content.releases") result = { operationId: "releases" };
+        if (message.method === "home.content.calendar") result = { operationId: "calendar" };
         if (message.method === "plugins.project") result = { name: "MyPlugin", source: "public class Preview { }" };
         if (message.method === "plugins.status") result = { state: "Idle", output: [] };
         if (message.method === "settings.releases") result = { operationId: "versions" };
@@ -73,7 +90,20 @@ test.beforeEach(async ({ page }) => {
           return;
         }
         if (message.method === "workspace.operation" && new URLSearchParams(location.search).has("release-error") && message.params.operationId === "releases") { queueMicrotask(() => reply(undefined, "The public release feed is unavailable.")); return; }
-        if (message.method === "workspace.operation") result = { complete: true, result: message.params.operationId === "check"
+        if (message.method === 'workspace.operation' && message.params.operationId === 'calendar' && location.search.includes('calendar-error') && !(window as any).calendarRecovered) {
+          queueMicrotask(() => reply(undefined, 'Calendar unavailable')); return;
+        }
+        const calendarDay = new Date(), tomorrow = new Date(calendarDay);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const dateKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        if (message.method === "workspace.operation") result = { complete: true, result: message.params.operationId === "calendar"
+          ? { events: location.search.includes('calendar-empty') ? [] : location.search.includes('calendar-next') ? [
+            { title: 'Expired fixture', date: dateKey(new Date(calendarDay.getFullYear(), calendarDay.getMonth(), calendarDay.getDate() - 1)), endExclusive: dateKey(calendarDay), kind: 'boost', url: 'https://www.artix.com/calendar/' },
+            { title: 'Next fixture event', date: dateKey(tomorrow), endExclusive: null, kind: 'boost', url: 'https://www.artix.com/calendar/' }
+          ] : [
+            { title: 'Synthetic boost event', date: dateKey(calendarDay), endExclusive: dateKey(tomorrow), kind: 'boost', url: 'https://www.artix.com/calendar/' }
+          ], source: 'https://www.artix.com/calendar/', fetchedAt: new Date().toISOString() }
+          : message.params.operationId === "check"
           ? { diagnostics: [] } : message.params.operationId === "versions" ? { releases: [
             { tag: "v1.9.0", version: "1.9.0", current: !location.search.includes('refreshed'), refresh: location.search.includes('refreshed'), prerelease: location.search.includes('refreshed'), canInstall: true },
             { tag: "v1.8.0", version: "1.8.0", current: false, prerelease: false, canInstall: true },
@@ -96,6 +126,269 @@ test.beforeEach(async ({ page }) => {
   });
   await page.route("**/Brand/**", route => route.fulfill({ path: path.resolve("../app/Resources/Brand", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
   await page.route("**/Home/images/**", route => route.fulfill({ path: path.resolve("../app/Resources/Home/images", new URL(route.request().url()).pathname.split("/").at(-1)!) }));
+});
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`Modern loading follows native progress and readiness at 960×620 (${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 620 });
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined, configurable: true }));
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Release Notes', exact: true })).toBeVisible();
+    await page.evaluate(() => (window as any).setClientLoading(0));
+    const loader = page.getByRole('region', { name: 'Client loading', exact: true });
+    await expect(loader).toBeVisible();
+    await expect(loader.getByRole('status')).toHaveText('Preparing your client…');
+    await page.evaluate(() => (window as any).setClientLoading(37));
+    await expect(loader.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '37');
+    await expect(loader.locator('.client-loading-percent')).toHaveText('37%');
+    await expect(loader.locator('.client-shard-fallback i')).toHaveCount(16);
+    await expect(loader.locator('.client-shard-fallback i').first()).toHaveCSS('animation-name', 'none');
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/client-loading-${colorScheme}.png` });
+    await page.evaluate(() => (window as any).setClientLoading(100));
+    await expect(loader.getByRole('status')).toHaveText('Connecting the game bridge…');
+    await expect(loader).toBeVisible();
+    await page.evaluate(() => (window as any).setClientLoading(100, 'Ready'));
+    await expect(loader).toHaveCount(0);
+    await page.evaluate(() => (window as any).setClientLoading(100, 'Running'));
+    await expect(loader).toHaveCount(0);
+    await page.evaluate(() => (window as any).setClientLoading(48, 'Faulted'));
+    await expect(loader.getByRole('status')).toHaveText('Client initialization failed');
+    await expect(loader).toHaveAttribute('aria-busy', 'false');
+  });
+}
+
+test('Calendar quick info is a compact event card above Bot Manager', async ({ page }) => {
+  await page.goto('/');
+  const card = page.getByRole('region', { name: 'Calendar quick info' });
+  await expect(card).toContainText('Happening now');
+  await expect(card).toContainText('Synthetic boost event');
+  await expect(card.locator('details')).toHaveCount(0);
+  const cardBounds = await card.boundingBox();
+  const managerBounds = await page.locator('.home-accordion').filter({ hasText: 'Bot Manager' }).boundingBox();
+  expect(cardBounds!.y).toBeLessThan(managerBounds!.y);
+  expect(cardBounds!.height).toBeLessThanOrEqual(60);
+  await card.getByRole('button', { name: 'Open Calendar' }).click();
+  await expect(page.getByRole('region', { name: 'Official calendar' })).toBeVisible();
+});
+
+test('Calendar quick info handles empty and failed feeds with retry', async ({ page }) => {
+  await page.goto('/?calendar-empty');
+  await expect(page.getByRole('region', { name: 'Calendar quick info' })).toContainText('No current events');
+  await page.goto('/?calendar-error');
+  const card = page.getByRole('region', { name: 'Calendar quick info' });
+  await expect(card).toContainText('Calendar unavailable');
+  await page.evaluate(() => (window as any).calendarRecovered = true);
+  await card.getByRole('button', { name: 'Retry calendar summary' }).click();
+  await expect(card).toContainText('Synthetic boost event');
+});
+
+test('Calendar summary excludes an event on its end date and picks the next event', async ({ page }) => {
+  await page.goto('/?calendar-next');
+  const card = page.getByRole('region', { name: 'Calendar quick info' });
+  await expect(card).toContainText('Next on the calendar');
+  await expect(card).toContainText('Next fixture event');
+  await expect(card).not.toContainText('Expired fixture');
+});
+
+test('Vue loading covers Ruffle while keeping its frame mounted', async ({ page }) => {
+  await page.route('http://127.0.0.1:54444/**', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>Fixture game</body>' }));
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Release Notes', exact: true })).toBeVisible();
+  await page.evaluate(() => (window as any).mountRuffleFixtures());
+  const frames = page.locator('.ruffle-frame-stack iframe');
+  await expect(frames).toHaveCount(2);
+  const original = await frames.first().getAttribute('src');
+  await page.evaluate(() => (window as any).updateActiveLoading(33, 'Initializing'));
+  const loader = page.getByRole('region', { name: 'Client loading', exact: true });
+  await expect(loader.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '33');
+  const bounds = (await loader.boundingBox())!;
+  expect(await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('.client-loading')),
+    { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 })).toBe(true);
+  await expect(frames.first()).toHaveAttribute('src', original!);
+  await expect(frames.first()).toHaveCSS('display', 'block');
+  await page.evaluate(() => (window as any).updateActiveLoading(100, 'Ready'));
+  await expect(loader).toHaveCount(0);
+  await expect(frames).toHaveCount(2);
+  await expect(frames.first()).toHaveAttribute('src', original!);
+});
+
+test('FAQ tutorials, search and contact actions work without leaving Home', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 620 });
+  await page.goto('/');
+  const faqButton = page.getByRole('button', { name: 'FAQ', exact: true });
+  const calendarBounds = await page.getByRole('button', { name: 'Calendar', exact: true }).boundingBox();
+  expect((await faqButton.boundingBox())!.y).toBeGreaterThan(calendarBounds!.y);
+  await faqButton.click();
+  const faq = page.getByRole('region', { name: 'Frequently asked questions' });
+  await expect(faq).toBeVisible();
+  const search = faq.getByRole('combobox', { name: 'Search frequently asked questions' });
+  await expect(faq.getByRole('article')).toHaveCount(0);
+  await search.fill('load and start');
+  await faq.getByRole('option', { name: 'How do I load and start a GBot? Tutorials', exact: true }).click();
+  await expect(faq.locator('.faq-answer li')).toHaveCount(4);
+  await expect(faq.getByRole('listbox')).toHaveCount(0);
+  await search.fill('RAM');
+  await faq.getByRole('option', { name: /What does Reclaim unused memory do/ }).click();
+  await expect(faq.getByRole('article')).toContainText('Chromium manages its own JavaScript heap');
+  await search.fill('no such synthetic question');
+  await expect(faq.getByRole('article')).toHaveCount(0);
+  await expect(faq.getByRole('status')).toHaveText('No matching questions. Try another phrase, or contact us below.');
+  await faq.getByRole('button', { name: 'Clear FAQ search' }).click();
+  await faq.getByRole('button', { name: 'Contact on Reddit' }).click();
+  await faq.getByRole('button', { name: 'GitHub issue' }).click();
+  expect(await page.evaluate(() => (window as any).nativeRequests.filter((request: any) => request.method === 'home.link.open').map((request: any) => request.params.address))).toEqual([
+    'https://www.reddit.com/user/Helpful_Cow466/', 'https://github.com/UnknownSecurity/grimoire-exodus/issues/new'
+  ]);
+  await page.screenshot({ path: '../.tools/ui-validation-artifacts/home-faq.png' });
+  await faq.getByRole('button', { name: 'Report issue form' }).click();
+  await expect(page.locator('.report-form')).toBeVisible();
+});
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`FAQ starts with centered search and hidden items at 960×620 (${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 620 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'FAQ', exact: true }).click();
+    const faq = page.getByRole('region', { name: 'Frequently asked questions' });
+    const search = faq.getByRole('combobox');
+    await expect(search).toHaveAttribute('aria-expanded', 'false');
+    await expect(faq.getByRole('article')).toHaveCount(0);
+    await expect(faq.getByRole('option')).toHaveCount(0);
+    await expect(faq.locator('details')).toHaveCount(0);
+    const searchBounds = (await faq.locator('.faq-search-home').boundingBox())!;
+    const area = (await faq.locator('.faq-main').boundingBox())!;
+    expect(Math.abs(searchBounds.x + searchBounds.width / 2 - area.x - area.width / 2)).toBeLessThan(2);
+    expect(Math.abs(searchBounds.y + searchBounds.height / 2 - area.y - area.height / 2)).toBeLessThan(2);
+    await expect(faq.getByRole('button', { name: 'Report issue form' })).toBeInViewport();
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/faq-search-empty-${colorScheme}.png` });
+    await search.fill('bot');
+    await expect(faq.getByRole('option')).toHaveCount(8);
+    await expect(search).toHaveAttribute('aria-expanded', 'true');
+    await expect(faq.getByRole('article')).toHaveCount(0);
+    const popupBounds = (await faq.locator('.faq-autocomplete').boundingBox())!;
+    expect(popupBounds.y + popupBounds.height).toBeLessThanOrEqual(588);
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/faq-search-suggestions-${colorScheme}.png` });
+    await search.press('ArrowDown');
+    const firstId = await faq.getByRole('option').first().getAttribute('id');
+    await expect(search).toHaveAttribute('aria-activedescendant', firstId!);
+    await search.press('ArrowUp');
+    const last = faq.getByRole('option').last();
+    await expect(search).toHaveAttribute('aria-activedescendant', (await last.getAttribute('id'))!);
+    const question = await last.locator('strong').textContent();
+    await search.press('Enter');
+    await expect(faq.getByRole('heading', { name: question!, exact: true })).toBeFocused();
+    await expect(faq.getByRole('listbox')).toHaveCount(0);
+    await expect(faq.getByRole('article')).toHaveCount(1);
+    await faq.getByRole('button', { name: 'Close FAQ answer' }).click();
+    await expect(search).toHaveValue('');
+    await expect(search).toBeFocused();
+    await expect(faq.getByRole('article')).toHaveCount(0);
+  });
+}
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`FAQ view all keeps searchable, expandable questions at 960×620 (${colorScheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 960, height: 620 });
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'FAQ', exact: true }).click();
+    const faq = page.getByRole('region', { name: 'Frequently asked questions' });
+    const viewAll = faq.getByRole('button', { name: 'View all questions', exact: true });
+    await expect(viewAll).toBeInViewport();
+    await viewAll.click();
+    const catalogue = faq.getByRole('region', { name: 'All FAQ questions', exact: true });
+    const search = faq.getByRole('searchbox', { name: 'Search frequently asked questions' });
+    await expect(catalogue.locator('details')).toHaveCount(faqEntries.length);
+    await expect(catalogue.locator('details[open]')).toHaveCount(0);
+    await expect(catalogue.getByRole('status')).toHaveText(`${faqEntries.length} questions`);
+    const firstCard = (await catalogue.locator('details').nth(0).boundingBox())!;
+    const secondCard = (await catalogue.locator('details').nth(1).boundingBox())!;
+    expect(Math.abs(firstCard.y - secondCard.y)).toBeLessThan(2);
+    expect(secondCard.x).toBeGreaterThanOrEqual(firstCard.x + firstCard.width);
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/faq-grid-${colorScheme}.png` });
+    await catalogue.locator('summary').last().scrollIntoViewIfNeeded();
+    await expect(search).not.toBeInViewport();
+    await expect(faq.getByRole('button', { name: 'Back to search' })).not.toBeInViewport();
+    await search.fill('load and start');
+    await expect.poll(() => catalogue.locator('details').count()).toBeLessThan(faqEntries.length);
+    await expect(faq.getByRole('listbox')).toHaveCount(0);
+    const question = catalogue.locator('summary').filter({ hasText: 'How do I load and start a GBot?' });
+    await question.focus();
+    await question.press('Enter');
+    await expect(catalogue.locator('details[open] li')).toHaveCount(4);
+    await expect(catalogue.locator('details[open] li').first()).toBeInViewport();
+    await page.screenshot({ path: `../.tools/ui-validation-artifacts/faq-view-all-${colorScheme}.png` });
+    await search.fill('unmatched synthetic phrase');
+    await expect(catalogue.locator('details')).toHaveCount(0);
+    await expect(catalogue.getByRole('status')).toHaveText(`0 of ${faqEntries.length} questions`);
+    await expect(catalogue).toContainText('No matching questions');
+    await faq.getByRole('button', { name: 'Clear FAQ search' }).click();
+    await expect(catalogue.locator('details')).toHaveCount(faqEntries.length);
+    await faq.getByRole('button', { name: 'Back to search' }).click();
+    await expect(faq.getByRole('combobox')).toHaveValue('');
+    await expect(faq.getByRole('combobox')).toBeFocused();
+    await expect(catalogue).toHaveCount(0);
+    await expect(faq.locator('details')).toHaveCount(0);
+    await expect(faq.getByRole('button', { name: 'View all questions' })).toBeVisible();
+    await faq.getByRole('combobox').fill('RAM');
+    await expect(faq.getByRole('option', { name: /What does Reclaim unused memory do/ })).toBeVisible();
+  });
+}
+
+test('FAQ suggestions dismiss with Escape or blur and contain global update guidance', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'FAQ', exact: true }).click();
+  const faq = page.getByRole('region', { name: 'Frequently asked questions' });
+  const search = faq.getByRole('combobox');
+  await search.fill('prerelease');
+  await expect(faq.getByRole('option', { name: /How do I check for updates and choose stable or experimental releases/ })).toBeVisible();
+  await expect(faq.getByRole('option', { name: /1\.10\.0/ })).toHaveCount(0);
+  await search.press('Escape');
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await expect(faq.getByRole('article')).toHaveCount(0);
+  await search.press('ArrowDown');
+  await expect(search).toHaveAttribute('aria-expanded', 'true');
+  await search.press('Tab');
+  await faq.getByRole('button', { name: 'Contact on Reddit' }).focus();
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await search.fill('prerelease');
+  await faq.getByRole('option', { name: /How do I check for updates and choose stable or experimental releases/ }).click();
+  await expect(faq.getByRole('article')).toContainText('Settings → Advanced');
+  await expect(faq.getByRole('article')).not.toContainText('1.10.0');
+});
+
+test('Community repository is marked done in the Home roadmap', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Development Roadmap' }).click();
+  await expect(page.locator('.roadmap-list li').filter({ hasText: 'Community-maintained bot repository' })).toContainText('Done');
+});
+
+test.describe('WebGPU loader', () => {
+  test('provided AeroShards renders and releases its canvas after readiness', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/');
+    const supported = await page.evaluate(async () => Boolean(await (navigator as any).gpu?.requestAdapter()));
+    test.skip(!supported, 'A WebGPU adapter is unavailable in this graphical environment.');
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await expect(page.getByRole('region', { name: 'Release Notes', exact: true })).toBeVisible();
+    await page.evaluate(() => (window as any).setClientLoading(61));
+    const canvas = page.locator('.aero-shards-canvas');
+    await expect.poll(async () => canvas.evaluateAll(elements => elements.some(element => (element as HTMLCanvasElement).width > 300))).toBe(true);
+    await page.evaluate(() => new Promise<void>(resolve => {
+      let frames = 0;
+      const tick = () => ++frames >= 12 ? resolve() : requestAnimationFrame(tick);
+      requestAnimationFrame(tick);
+    }));
+    await expect(canvas).toBeVisible();
+    await expect(page.locator('.client-shard-fallback')).toHaveCount(0);
+    await page.screenshot({ path: '../.tools/ui-validation-artifacts/client-loading-webgpu.png' });
+    expect(errors).toEqual([]);
+    await page.evaluate(() => (window as any).setClientLoading(100, 'Ready'));
+    await expect(canvas).toHaveCount(0);
+  });
 });
 
 test("News shows current release notes from the Releases feed", async ({ page }) => {

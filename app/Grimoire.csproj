@@ -547,6 +547,7 @@
     <Compile Include="Grimoire.UI\Root.Accounts.cs" />
     <Compile Include="Grimoire.UI\Root.Legionnaire.cs" />
     <Compile Include="Grimoire.UI\Root.Footer.cs" />
+    <Compile Include="Grimoire.Utils\ApplicationProcessTuner.cs" />
     <Compile Include="Grimoire.UI\Root.MultiClient.cs">
       <DependentUpon>Root.cs</DependentUpon>
     </Compile>
@@ -753,6 +754,10 @@
     </Content>
     <Content Include="Resources\ThirdParty\VueBits.LICENSE.txt">
       <Link>ThirdParty\VueBits.LICENSE.txt</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ThirdParty\Vgpu.LICENSE.txt">
+      <Link>ThirdParty\Vgpu.LICENSE.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ThirdParty\Markdown.LICENSES.txt">

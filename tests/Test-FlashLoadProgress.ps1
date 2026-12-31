@@ -46,7 +46,7 @@ foreach ($requiredPath in @($compiler, $source, $manifest, $swf, $client, (Join-
 if (Test-Path -LiteralPath $clientProbe) { throw 'The smoke test will not overwrite an existing assembly probe.' }
 try {
     Copy-Item -LiteralPath $client -Destination $clientProbe
-    & $compiler /nologo /target:exe /platform:x86 /reference:System.dll /reference:System.Windows.Forms.dll /reference:System.Xml.Linq.dll /reference:System.Web.Extensions.dll "/reference:$(Join-Path $outputDirectory 'Newtonsoft.Json.dll')" "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
+    & $compiler /nologo /target:exe /platform:x86 /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Xml.Linq.dll /reference:System.Web.Extensions.dll "/reference:$(Join-Path $outputDirectory 'Newtonsoft.Json.dll')" "/reference:$client" "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the Flash load-progress smoke test failed with exit code $LASTEXITCODE."
     }

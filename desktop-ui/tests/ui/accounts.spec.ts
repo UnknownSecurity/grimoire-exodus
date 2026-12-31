@@ -148,7 +148,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(page.locator(".account-locker")).toHaveCount(0);
     const home = page.getByRole("navigation", { name: "Home actions" });
     const labels = await home.getByRole("button").evaluateAll(elements => elements.map(element => element.getAttribute("aria-label")));
-    expect(labels).toEqual(["Release Notes", "Account Manager", "Bot Repository", "Releases", "Calendar"]);
+    expect(labels).toEqual(["Release Notes", "Account Manager", "Bot Repository", "Releases", "Calendar", "FAQ"]);
     await openAccounts(page);
     await expect(page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".account-card")).toHaveCount(4);

@@ -114,7 +114,11 @@ Experimental multi-client mode is off by default under **Settings → General**.
 
 In the Windows Modern UI, client tabs sit beside the bank shortcut in the footer. Click a tab to switch clients; hover or right-click for open, rename, close, and Legionnaire support actions. These Vue menus dismiss when you leave the tab and menu area; Escape also closes them. Scroll the tab list when it fills the footer. The **+** control follows the last open client and appears when another client is allowed; the six-client limit and advanced override remain in Settings. Support-controlled tabs offer a pause action before manual control.
 
-The footer shows Ping, Grimoire process memory, and CPU usage. Hover or click these metrics to reapply supporter rendering policies, request memory reclamation, or boost this process to Above Normal CPU priority for 30 seconds. Memory reclamation is best effort, and a priority boost does not guarantee faster game performance. Hide these metrics with the existing device-statistics setting.
+The Windows Modern UI footer shows Ping and aggregate memory/CPU usage for Grimoire and its associated WebView2 processes. Hover or click these metrics to reapply supporter rendering policies, request memory reclamation, or request Above Normal CPU priority for 30 seconds. The boost includes browser processes discovered during that interval and restores their original priorities afterward. Process discovery uses Grimoire's WebView2 environments; unrelated browser applications are excluded. Memory reclamation requests .NET collection in Grimoire and trims eligible process working sets; Chromium manages its own JavaScript heap. Trimming is best effort, has a 30-second cooldown, and can briefly stutter while pages return to RAM. These controls do not guarantee faster game performance. Hide the metrics with the existing device-statistics setting.
+
+Modern UI client loading uses Vue Bits AeroShards and StatusMark with the runtime's actual percentage. At 100%, it waits for game-bridge readiness before revealing the game. The shard background falls back to CSS when WebGPU is unavailable and respects reduced motion; Legacy UI retains its native placeholder.
+
+Home → Release Notes includes a compact current/next Calendar event card above Bot Manager. Home → FAQ, below Calendar, opens with a centered search and hidden answers. Type a topic to see matching questions, then click one or use the arrow keys and Enter to open its answer. Choose **View all questions** at the top to browse collapsible questions and filter the full catalogue with search; **Back to search** restores the default view. The FAQ covers current application behavior, guides, GBot and Legionnaire tutorials, accounts, performance, plugins, and updates. Reddit, GitHub issues, and the existing report form remain available below the search.
 
 ## Mobile client
 
@@ -182,7 +186,7 @@ The Linux package embeds a flattened, checksum-pinned [pkgforge-dev Wine AppImag
 | ✅ Completed | Startup diagnostics, conservative orphan-state cleanup, tray controls, and crash recovery |
 | 🧪 Experimental | An opt-in Flash.ocx / Ruffle engine switcher with a per-client bot bridge and socket adapter |
 | ↗ Separate project | Android client development and releases in [`grimoire-mobile`](https://github.com/UnknownSecurity/grimoire-mobile) |
-| 🧪 Initial implementation | Bot Repository with Neon accounts, searchable approved bots, private submissions, versions and moderator review |
+| ✅ Completed | Community-maintained Bot Repository with Neon accounts, searchable approved bots, private submissions, versions and moderator review |
 
 ## Credits
 

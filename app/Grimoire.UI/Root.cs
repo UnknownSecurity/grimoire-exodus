@@ -1011,8 +1011,12 @@ namespace Grimoire.UI
                 / Math.Max(Environment.ProcessorCount, 1)
                 * 100d;
             cpuPercent = Math.Max(0d, Math.Min(100d, cpuPercent));
-            footerCpuPercent = cpuPercent;
-            footerMemoryBytes = metricsProcess.WorkingSet64;
+            if (!modernShellActive)
+            {
+                footerCpuPercent = cpuPercent;
+                footerMemoryBytes = metricsProcess.WorkingSet64;
+            }
+            _ = UpdateFooterProcessMetricsAsync();
 
             long received;
             long sent;
@@ -1986,6 +1990,8 @@ namespace Grimoire.UI
         {
             if (disposing)
             {
+                footerBoostTimer?.Stop();
+                footerProcessTuner?.Dispose();
                 legionnaireTimer?.Dispose();
                 for (int i = 0; i < 4; i++) DisposeLegionnairePreview(i);
                 repositoryAuthentication.Dispose();

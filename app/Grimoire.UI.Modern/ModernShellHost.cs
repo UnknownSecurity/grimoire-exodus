@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -50,6 +51,13 @@ namespace Grimoire.UI.Modern
         private long eventSequence;
         private string lastStateJson;
         private long lastStatePublication;
+
+        internal int[] AssociatedBrowserProcessIds()
+        {
+            // Called on the UI thread; only this environment's process tree is eligible.
+            try { return webView.CoreWebView2?.Environment.GetProcessInfos().Take(128).Select(info => info.ProcessId).ToArray() ?? Array.Empty<int>(); }
+            catch { return Array.Empty<int>(); }
+        }
 
         public ModernShellHost(IModernUiApplication application)
         {

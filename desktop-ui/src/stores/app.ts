@@ -8,6 +8,7 @@ export interface ClientSnapshot {
   isActive: boolean;
   supportControlled?: boolean;
   isLoggedIn: boolean;
+  isReady?: boolean;
   loadProgress: number;
   ping: number | null;
   botRunning: boolean;

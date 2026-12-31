@@ -10,6 +10,7 @@ import {
   Bot,
   ChevronDown,
   CirclePlus,
+  CircleHelp,
   Cpu,
   Crosshair,
   Download,
@@ -71,6 +72,9 @@ import WarmTooltip, { WarmTooltipGroup } from "./components/vue-bits/WarmTooltip
 import SwipeToast from "./components/vue-bits/SwipeToast.vue";
 import HomeFeed from "./components/HomeFeed.vue";
 import FooterMenu from "./components/FooterMenu.vue";
+import ClientLoading from "./components/ClientLoading.vue";
+import HomeEventSummary from "./components/HomeEventSummary.vue";
+import HomeFaq from "./components/HomeFaq.vue";
 import "./homeContent.css";
 import "./workbench.css";
 
@@ -301,6 +305,7 @@ let reportPollCount = 0;
 let routeMotion: { stop: () => void } | undefined;
 
 const activeSession = computed(() => store.activeSession);
+const clientLoading = computed(() => Boolean(activeSession.value) && !(activeSession.value?.isReady ?? ["Ready", "Running"].includes(activeSession.value?.state ?? "")));
 const showGame = computed(() => !onboardingOpen.value && !isWorkbench.value && route.value !== "home" && !store.snapshot.homeVisible && Boolean(activeSession.value));
 const activeRuffleFrame = computed(() => ruffleFrames.value.find(
   (frame) => frame.sessionId === activeSession.value?.id
@@ -362,7 +367,8 @@ const homeActions: ShellAction[] = [
   { id: "accounts", label: "Account Manager", description: "Save, edit, and choose an account to use.", icon: Users },
   { id: "bot-repository", label: "Bot Repository", description: "Browse and download community bots.", icon: Archive },
   { id: "releases", label: "Releases", description: "Browse published GitHub releases.", icon: Download },
-  { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays }
+  { id: "calendar", label: "Calendar", description: "Official Artix events and boosts.", icon: CalendarDays },
+  { id: "faq", label: "FAQ", description: "Guides, tutorials, technical answers, and help.", icon: CircleHelp }
 ];
 
 const toolActions: ShellAction[] = [
@@ -459,6 +465,13 @@ async function invoke(method: string, params: Record<string, unknown> = {}) {
 function showActionNotice(message: string) {
   actionNoticeId.value++;
   actionNotice.value = message;
+}
+
+async function openFaqReport() {
+  homePanel.value = "news";
+  openAccordion.value = "report";
+  await nextTick();
+  document.querySelector(".report-form")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function revealScrollbars() {
@@ -1240,7 +1253,7 @@ onBeforeUnmount(() => {
 
     <Transition name="bot-v2-drawer"><BotManagerV2 v-if="botManagerV2Open" ref="botManagerV2Editor" @close="closeBotManagerV2" /></Transition>
     <Transition name="plugin-manager"><PluginManager v-if="pluginManagerOpen" @close="closePluginManager" /></Transition>
-    <main class="workspace" :inert="botManagerV2Open || pluginManagerOpen" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'has-workbench': isWorkbench, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
+    <main class="workspace" :inert="botManagerV2Open || pluginManagerOpen" :class="{ 'single-client': !store.snapshot.multiClientEnabled, 'has-workbench': isWorkbench, 'loading-client': showGame && clientLoading, 'accounts-with-clients': route === 'legionnaire' && store.snapshot.multiClientEnabled }">
       <div v-if="!nativeNoticesOwned" class="chrome-toasts">
         <SwipeToast v-if="store.error" :key="`error-${errorNoticeId}`" title="Action failed" :description="store.error" role="alert" :duration="0" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="#e25e6d" @close="store.error = ''"><template #icon><X :size="18" /></template></SwipeToast>
         <SwipeToast v-if="actionNotice" :key="`action-${actionNoticeId}`" :title="actionNotice" :duration="4000" inline close-button background="var(--surface-2)" color="var(--text)" fuse-color="var(--accent)" @close="actionNotice = ''"><template #icon><ShieldCheck :size="18" /></template></SwipeToast>
@@ -1262,6 +1275,7 @@ onBeforeUnmount(() => {
         <div class="home-dashboard">
           <HomeFeed kind="releases" :current-version="store.snapshot.version" />
           <section class="home-accordions" aria-label="Grimoire Home tools">
+            <HomeEventSummary @calendar="homePanel = 'calendar'" />
             <article class="home-accordion" :class="{ open: openAccordion === 'bots' }">
               <header>
                 <button type="button" @click="toggleAccordion('bots')"><ListTree :size="17" /><span><strong>Bot Manager</strong><small>View GBots available to Quick Load.</small></span><ChevronDown :size="16" /></button>
@@ -1307,7 +1321,7 @@ onBeforeUnmount(() => {
                     <li><span>✓</span>Startup diagnostics, tray controls, and crash recovery<strong>Done</strong></li>
                     <li><span>✓</span>Flash.ocx / Ruffle engine switcher<strong>Experimental</strong></li>
                     <li><span>•</span>Remote companion control<strong>Planned</strong></li>
-                    <li><span>•</span>Community-maintained bot repository<strong>Planned</strong></li>
+                    <li><span>✓</span>Community-maintained bot repository<strong>Done</strong></li>
                   </ul>
                 </div>
               </Transition>
@@ -1340,6 +1354,7 @@ onBeforeUnmount(() => {
         </div>
 
         </template>
+        <HomeFaq v-else-if="homePanel === 'faq'" @link="openHomeLink" @report="openFaqReport" />
         <HomeFeed v-else :kind="homePanel === 'releases' ? 'releases' : 'calendar'" />
       </section>
 
@@ -1353,12 +1368,8 @@ onBeforeUnmount(() => {
 
       <template v-if="!(store.snapshot.homeVisible && route === 'home') && !isWorkbench">
         <section ref="gameSlot" class="game-slot" aria-label="Native AQW game viewport">
-          <div class="game-loading">
-            <Monitor :size="28" />
-            <strong>{{ activeSession?.title ?? "AQW Client" }}</strong>
-            <span v-if="activeSession?.state === 'Faulted'">Client initialization failed</span>
-            <span v-else>Loading AQW {{ activeSession?.loadProgress ?? 0 }}%</span>
-          </div>
+          <ClientLoading v-if="clientLoading" :title="activeSession?.title ?? 'AQW Client'"
+            :state="activeSession?.state ?? 'Created'" :progress="activeSession?.loadProgress ?? 0" />
         </section>
       </template>
 
@@ -1368,7 +1379,7 @@ onBeforeUnmount(() => {
       <div v-if="nativeNoticeMode && !nativeNoticesOwned && nativeNotices.length" class="notification-fallback" role="status" :title="nativeNotices[0]?.description"><span>{{ nativeNotices[0]?.title }}</span><button type="button" aria-label="Dismiss notification" @click="closeNativeNotice(nativeNotices[0]!.id)"><X :size="12"/></button></div>
       <span><span class="status-dot online"></span>v{{ store.snapshot.version }}</span>
       <button v-if="!store.snapshot.hideDeviceStats" class="footer-metrics" type="button" aria-label="Process performance actions"
-        title="Grimoire process metrics. Hover or click for performance actions."
+        title="Grimoire and associated WebView2 metrics. Hover or click for performance actions."
         @mouseenter="openFooterMenu('metrics', $event, undefined, true)" @mouseleave="leaveFooterMenu"
         @click="openFooterMenu('metrics', $event)" @contextmenu.prevent="openFooterMenu('metrics', $event)">
         <span><Activity :size="12" />PING <strong>{{ activeSession?.ping == null ? '--' : `${activeSession.ping} ms` }}</strong></span>

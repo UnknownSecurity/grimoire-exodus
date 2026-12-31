@@ -280,7 +280,7 @@ namespace Grimoire.UI
                     : bounds.IsEmpty && (requiresVisibleInitialization || IsSupportControlled(workspace.Session))
                     ? GamePanel.ClientRectangle
                     : bounds;
-                ApplyFooterClip(workspace.Host);
+                ApplyClientSurfaceClip(workspace);
 
                 if (!forceNativeLayout || workspace.Host.Bounds.IsEmpty)
                     continue;
@@ -380,6 +380,23 @@ namespace Grimoire.UI
             modernShellHost?.RequestStatePublication();
         }
 
+        private void ApplyClientSurfaceClip(ClientWorkspaceState workspace)
+        {
+            if (modernShellActive && !workspace.Session.IsReady)
+            {
+                if (!workspace.ModernLoadingClipped)
+                {
+                    var previous = workspace.Host.Region;
+                    workspace.Host.Region = new Region(Rectangle.Empty);
+                    previous?.Dispose();
+                    workspace.ModernLoadingClipped = true;
+                }
+                return;
+            }
+            workspace.ModernLoadingClipped = false;
+            ApplyFooterClip(workspace.Host);
+        }
+
         internal JObject BuildModernUiBootstrap()
         {
             // Covers Ctrl held while the windowed Flash control owns keyboard focus.
@@ -407,6 +424,7 @@ namespace Grimoire.UI
                         ["id"] = session.Id.ToString("D"),
                         ["title"] = session.DisplayName,
                         ["state"] = session.State.ToString(),
+                        ["isReady"] = session.IsReady,
                         ["engine"] = session.FlashBridge.Engine.ToString(),
                         ["isActive"] = ReferenceEquals(active, session),
                         ["supportControlled"] = IsSupportControlled(session),
@@ -441,7 +459,7 @@ namespace Grimoire.UI
             {
                 ["version"] = AppVersion,
                 ["systemMetrics"] = new JObject { ["cpuPercent"] = footerCpuPercent, ["memoryBytes"] = footerMemoryBytes,
-                    ["boosting"] = footerOriginalPriority.HasValue, ["memoryBusy"] = footerMemoryBusy,
+                    ["boosting"] = footerBoostActive, ["memoryBusy"] = footerMemoryBusy,
                     ["canReclaimMemory"] = !footerMemoryBusy && DateTime.UtcNow >= footerMemoryCooldown },
                 ["onboardingRequired"] = AppPreferences.IsOnboardingRequired,
                 ["nativeTooltips"] = true,

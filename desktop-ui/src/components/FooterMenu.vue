@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
         <div class="footer-rename-actions"><button type="button" @click="emit('close', true)">Cancel</button><button type="submit" :disabled="!name.trim()">Save</button></div>
       </form>
       <template v-else>
-        <small class="footer-menu-heading">{{ kind === 'metrics' ? 'Grimoire process' : kind === 'create' ? 'Clients' : session?.title }}</small>
+        <small class="footer-menu-heading">{{ kind === 'metrics' ? 'Grimoire + WebView2' : kind === 'create' ? 'Clients' : session?.title }}</small>
         <button v-for="item in items" :key="item.action" type="button" role="menuitem" :class="{ danger: item.danger }"
           :disabled="item.disabled" @click="select(item)"><component :is="item.icon" :size="14" /><span>{{ item.label }}</span></button>
       </template>

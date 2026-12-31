@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
@@ -43,8 +44,12 @@ internal static class FlashLoadProgressSmoke
             };
             bool showFlash = args.Length == 2 && string.Equals(args[1], "--visible", StringComparison.OrdinalIgnoreCase);
             flash = new AxShockwaveFlash { Dock = DockStyle.Fill, Visible = showFlash };
+            // Modern loading clips the host rather than hiding its runtime. Verify
+            // actual Flash progress/readiness callbacks still arrive with an empty region.
+            Panel gameHost = new Panel { Dock = DockStyle.Fill, Region = new Region(Rectangle.Empty) };
             ((ISupportInitialize)flash).BeginInit();
-            host.Controls.Add(flash);
+            host.Controls.Add(gameHost);
+            gameHost.Controls.Add(flash);
             ((ISupportInitialize)flash).EndInit();
             ActiveXFlashBridge bridge = new ActiveXFlashBridge(flash);
             session = new ClientSession("Flash performance test", bridge);
@@ -86,6 +91,9 @@ internal static class FlashLoadProgressSmoke
                 throw new InvalidOperationException("The embedded SWF reported a load failure: " + loadError);
             if (progress < 100 || !callbacksReady || !session.IsReady)
                 throw new TimeoutException("The embedded SWF did not acknowledge callback readiness within 60 seconds.");
+            Region loadingRegion = gameHost.Region;
+            gameHost.Region = null;
+            loadingRegion.Dispose();
 
             foreach (int requested in new[] { 30, 60 })
             {

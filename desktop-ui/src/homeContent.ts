@@ -1,9 +1,13 @@
 import { bridge } from "./bridge";
 
-export async function contentOperation<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+export async function contentOperation<T>(method: string, params: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
+  const checkCancelled = () => { if (signal?.aborted) throw new DOMException("Feed closed", "AbortError"); };
+  checkCancelled();
   const job = await bridge.request<{ operationId: string }>(method, params);
   for (let index = 0; index < 600; index++) {
+    checkCancelled();
     const state = await bridge.request<{ complete: boolean; result: T }>("workspace.operation", job);
+    checkCancelled();
     if (state.complete) return state.result;
     await new Promise(resolve => window.setTimeout(resolve, 400));
   }

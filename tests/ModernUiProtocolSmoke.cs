@@ -20,6 +20,7 @@ internal static class ModernUiProtocolSmoke
             TestBotEditorCompatibility();
             TestViewportMapping();
             TestFooterOverlay();
+            TestClientLoadingClip();
             TestTooltips();
             TestNotifications();
             TestViewportUpdateGate();
@@ -313,6 +314,48 @@ internal static class ModernUiProtocolSmoke
             clip.Invoke(root, new object[] { host });
             AssertEqual(null, host.Region, "dismissal fully restores the native game region");
         }
+    }
+
+    private static void TestClientLoadingClip()
+    {
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        var rootType = typeof(Grimoire.UI.Root);
+        object root = FormatterServices.GetUninitializedObject(rootType);
+        var workspaceType = rootType.GetNestedType("ClientWorkspaceState", BindingFlags.NonPublic);
+        var workspace = Activator.CreateInstance(workspaceType, true);
+        var sessionType = typeof(Grimoire.Clients.ClientSession);
+        var session = FormatterServices.GetUninitializedObject(sessionType);
+        var state = sessionType.GetField("state", hidden);
+        workspaceType.GetField("Session").SetValue(workspace, session);
+        var modern = rootType.GetField("modernShellActive", hidden);
+        var clip = rootType.GetMethod("ApplyClientSurfaceClip", hidden);
+        using (var host = new Panel { Bounds = new Rectangle(60, 50, 880, 530) })
+        {
+            workspaceType.GetField("Host").SetValue(workspace, host);
+            state.SetValue(session, Grimoire.Clients.ClientSessionState.Initializing);
+            modern.SetValue(root, true);
+            clip.Invoke(root, new[] { workspace });
+            AssertEqual(true, host.Visible, "loading never hides the runtime control");
+            AssertEqual(false, host.Region.IsVisible(10, 10), "Vue loading covers native placeholder");
+            rootType.GetField("footerOverlayBounds", hidden).SetValue(root, new Rectangle(600, 400, 276, 180));
+            clip.Invoke(root, new[] { workspace });
+            AssertEqual(false, host.Region.IsVisible(10, 10), "footer menu cannot reveal a loading native control");
+            state.SetValue(session, Grimoire.Clients.ClientSessionState.Ready);
+            clip.Invoke(root, new[] { workspace });
+            AssertEqual(true, host.Region.IsVisible(10, 10), "ready game appears beneath native footer exclusion");
+            AssertEqual(false, host.Region.IsVisible(550, 380), "ready game preserves footer exclusion");
+            rootType.GetField("footerOverlayBounds", hidden).SetValue(root, Rectangle.Empty);
+            state.SetValue(session, Grimoire.Clients.ClientSessionState.Running);
+            clip.Invoke(root, new[] { workspace });
+            AssertEqual(null, host.Region, "running bot remains ready and fully visible");
+            state.SetValue(session, Grimoire.Clients.ClientSessionState.Initializing);
+            modern.SetValue(root, false);
+            clip.Invoke(root, new[] { workspace });
+            AssertEqual(null, host.Region, "Legacy UI retains native loading");
+        }
+        // Uninitialized instances deliberately own no resources; do not run Form finalization.
+        GC.SuppressFinalize(root);
+        GC.SuppressFinalize(session);
     }
 
     private static void TestViewportUpdateGate()

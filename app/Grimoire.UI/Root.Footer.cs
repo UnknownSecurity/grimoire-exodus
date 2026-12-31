@@ -4,10 +4,10 @@ using Grimoire.UI.Modern;
 using Grimoire.Utils;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -21,10 +21,55 @@ namespace Grimoire.UI
         private bool footerMemoryBusy;
         private DateTime footerMemoryCooldown;
         private Timer footerBoostTimer;
-        private ProcessPriorityClass? footerOriginalPriority;
+        private ApplicationProcessTuner footerProcessTuner;
+        private bool footerBoostActive, footerMetricsBusy;
+        private int footerBoostTasks;
+        private long footerBoostRevision;
+        private DateTime footerBoostExpires, footerSampleTime;
+        private Dictionary<string, double> footerCpuSamples = new Dictionary<string, double>();
+        private ApplicationProcessTuner FooterProcessTuner => footerProcessTuner ?? (footerProcessTuner = new ApplicationProcessTuner());
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        private static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr minimum, IntPtr maximum);
+        private int[] FooterProcessIds()
+        {
+            var ids = new HashSet<int>();
+            using (var process = Process.GetCurrentProcess()) ids.Add(process.Id);
+            if (modernShellHost != null)
+                foreach (int id in modernShellHost.AssociatedBrowserProcessIds()) ids.Add(id);
+            if (clientSessions != null)
+                foreach (var session in clientSessions.Sessions)
+                    if (session.FlashBridge is RuffleFlashBridge ruffle)
+                        foreach (int id in ruffle.DiagnosticBrowserProcessIds()) ids.Add(id);
+            return ids.Take(ApplicationProcessTuner.MaximumProcesses).ToArray();
+        }
+
+        private async Task UpdateFooterProcessMetricsAsync()
+        {
+            if (!modernShellActive || footerMetricsBusy || shutdownInProgress) return;
+            footerMetricsBusy = true;
+            try
+            {
+                var ids = FooterProcessIds();
+                var tuner = FooterProcessTuner;
+                var samples = await Task.Run(() => tuner.ReadSamples(ids));
+                if (IsDisposed || Disposing || shutdownInProgress) return;
+                DateTime now = DateTime.UtcNow;
+                double milliseconds = Math.Max(1, (now - footerSampleTime).TotalMilliseconds);
+                double cpu = 0;
+                var next = new Dictionary<string, double>();
+                foreach (var sample in samples)
+                {
+                    double previous;
+                    if (footerCpuSamples.TryGetValue(sample.Key, out previous)) cpu += Math.Max(0, sample.CpuMilliseconds - previous);
+                    next[sample.Key] = sample.CpuMilliseconds;
+                }
+                footerMemoryBytes = samples.Sum(sample => sample.WorkingSet);
+                footerCpuPercent = Math.Max(0, Math.Min(100, cpu / milliseconds / Math.Max(1, Environment.ProcessorCount) * 100));
+                footerCpuSamples = next; footerSampleTime = now;
+                RequestModernUiStateRefresh();
+            }
+            catch { }
+            finally { footerMetricsBusy = false; }
+        }
 
         private JToken SetFooterOverlay(JObject parameters)
         {
@@ -36,7 +81,7 @@ namespace Grimoire.UI
             if (nextBounds == footerOverlayBounds) return Accepted();
             footerOverlayBounds = nextBounds;
             if (clientWorkspaces != null)
-                foreach (var workspace in clientWorkspaces.Values) ApplyFooterClip(workspace.Host);
+                foreach (var workspace in clientWorkspaces.Values) ApplyClientSurfaceClip(workspace);
             return Accepted();
         }
 
@@ -122,11 +167,12 @@ namespace Grimoire.UI
             footerMemoryCooldown = DateTime.UtcNow.AddSeconds(30);
             try
             {
+                var ids = FooterProcessIds();
+                var tuner = FooterProcessTuner;
                 await Task.Run(() =>
                 {
                     GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, false);
-                    using (var process = Process.GetCurrentProcess())
-                        SetProcessWorkingSetSize(process.Handle, new IntPtr(-1), new IntPtr(-1));
+                    tuner.Trim(ids);
                 });
             }
             catch { /* Memory reclamation is best effort and never closes a client. */ }
@@ -135,28 +181,37 @@ namespace Grimoire.UI
 
         private void SetFooterBoost(bool enabled)
         {
-            if (enabled == footerOriginalPriority.HasValue) return;
-            using (var process = Process.GetCurrentProcess())
+            if (enabled == footerBoostActive) return;
+            footerBoostActive = enabled;
+            long revision = ++footerBoostRevision;
+            if (enabled)
             {
-                if (!enabled)
+                footerBoostExpires = DateTime.UtcNow.AddSeconds(30);
+                if (footerBoostTimer == null)
                 {
-                    process.PriorityClass = footerOriginalPriority.Value;
-                    footerOriginalPriority = null; footerBoostTimer?.Stop();
-                }
-                else
-                {
-                    var original = process.PriorityClass;
-                    if (original == ProcessPriorityClass.AboveNormal || original == ProcessPriorityClass.High || original == ProcessPriorityClass.RealTime)
-                        throw new ModernUiActionException("PRIORITY_ALREADY_ELEVATED", "Grimoire's CPU priority is already elevated.");
-                    process.PriorityClass = ProcessPriorityClass.AboveNormal;
-                    footerOriginalPriority = original;
-                    if (footerBoostTimer == null)
+                    footerBoostTimer = new Timer(components) { Interval = 1000 };
+                    footerBoostTimer.Tick += delegate
                     {
-                        footerBoostTimer = new Timer(components) { Interval = 30000 };
-                        footerBoostTimer.Tick += delegate { try { SetFooterBoost(false); } catch { footerBoostTimer.Stop(); } };
-                    }
-                    footerBoostTimer.Start();
+                        if (DateTime.UtcNow >= footerBoostExpires) SetFooterBoost(false);
+                        else if (footerBoostTasks == 0) _ = ApplyFooterBoostAsync(FooterProcessIds(), footerBoostRevision, true);
+                    };
                 }
+                footerBoostTimer.Start();
+            }
+            else footerBoostTimer?.Stop();
+            _ = ApplyFooterBoostAsync(enabled ? FooterProcessIds() : Array.Empty<int>(), revision, enabled);
+        }
+
+        private async Task ApplyFooterBoostAsync(int[] ids, long revision, bool enabled)
+        {
+            footerBoostTasks++;
+            var tuner = FooterProcessTuner;
+            try { await Task.Run(() => tuner.UpdateBoost(ids, revision, enabled)); }
+            catch { }
+            finally
+            {
+                footerBoostTasks--;
+                if (!IsDisposed && !Disposing && !shutdownInProgress) RequestModernUiStateRefresh();
             }
         }
     }

@@ -62,6 +62,7 @@ namespace Grimoire.UI
             public Control ClientControl;
             public AxShockwaveFlash FlashControl;
             public Label Placeholder;
+            public bool ModernLoadingClipped;
             public Button TabButton;
             public bool OpenRequested;
             public bool ShowWhileLoading;
@@ -798,7 +799,8 @@ namespace Grimoire.UI
                 : ready
                     ? session.DisplayName + " · Ready"
                     : session.DisplayName + " · Loading AQW " + progress + "%";
-            workspace.Placeholder.Visible = !ready;
+            workspace.Placeholder.Visible = !ready && !modernShellActive;
+            ApplyClientSurfaceClip(workspace);
             if (ready && workspace.OpenRequested)
                 CompleteGameOpen(workspace);
 
@@ -1269,8 +1271,10 @@ namespace Grimoire.UI
             foreach (ClientWorkspaceState workspace in clientWorkspaces.Values)
             {
                 UpdateSupportRenderingPolicy(workspace.Session);
+                workspace.Placeholder.Visible = !modernShellActive && !workspace.Session.IsReady;
                 if (!modernShellActive)
                 {
+                    ApplyClientSurfaceClip(workspace);
                     if (IsSupportRenderingSuppressed(workspace.Session))
                     {
                         workspace.Host.Dock = DockStyle.None;

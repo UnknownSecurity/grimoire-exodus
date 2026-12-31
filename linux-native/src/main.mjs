@@ -12,6 +12,7 @@ import {createFileActions}from './file-actions.mjs';
 import {backendGameMethods}from './game-methods.mjs';
 import {GameAdmissions}from './game-admissions.mjs';
 import {Buyback}from './buyback.mjs';
+import {homeLink}from './home-links.mjs';
 
 const directory=path.dirname(fileURLToPath(import.meta.url));
 const smoke=process.argv.includes('--smoke-test');
@@ -112,9 +113,7 @@ try{
     if(method==='window.minimize')window.minimize();
     if(method==='window.toggleMaximize'){if(window.isMaximized())window.unmaximize();else window.maximize();controller.windowState=window.isMaximized()?'Maximized':'Normal';controller.publish();}
     if(method==='home.link.open'){
-      let url;try{url=new URL(address);}catch{throw new Error('Invalid link.');}
-      if(url.protocol!=='https:'||url.username||url.password||!['github.com','www.aq.com','www.artix.com'].includes(url.hostname))throw new Error('Untrusted link.');
-      await shell.openExternal(url.href);return {success:true};
+      await shell.openExternal(homeLink(address));return {success:true};
     }
     return {accepted:true};
   }});

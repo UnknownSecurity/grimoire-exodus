@@ -117,6 +117,7 @@ dt { color: var(--muted); } dd { margin: 0; color: var(--text); }
 
 .workspace { position: relative; grid-row: 2; display: grid; grid-template-rows: minmax(0, 1fr); min-width: 0; min-height: 0; padding: 6px 8px 8px; gap: 6px; }
 .workspace.single-client { grid-template-rows: minmax(0, 1fr); }
+.workspace.loading-client { z-index: 11; }
 .client-tabs { display: flex; align-items: center; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .client-tabs::-webkit-scrollbar { display: none; }
 .client-tab-wrap { flex: 0 0 auto; min-width: 0; }
