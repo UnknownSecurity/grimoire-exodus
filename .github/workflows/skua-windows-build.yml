@@ -1,0 +1,40 @@
+name: Skua Windows Build
+
+on:
+  push:
+    branches:
+      - feature/skua-script-host
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Windows client and run Skua host smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Build Release client (MSBuild, net48 x86)
+        shell: pwsh
+        run: .\exodus.ps1 build -Configuration Release
+
+      - name: Skua host smoke test
+        shell: pwsh
+        run: .\tests\Test-SkuaHost.ps1 -Configuration Release
+
+      - name: Package portable build
+        shell: pwsh
+        run: |
+          $zip = "Grimoire-Exodus-Skua-windows.zip"
+          Compress-Archive -Path "app\bin\Release\*" -DestinationPath $zip -Force
+          Get-FileHash $zip -Algorithm SHA256 | Format-List
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Grimoire-Exodus-Skua-release
+          path: Grimoire-Exodus-Skua-windows.zip
+          if-no-files-found: error
