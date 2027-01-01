@@ -744,6 +744,17 @@
     </EmbeddedResource>
     <Compile Include="Grimoire.UI\Root.Workbench.cs" />
     <Compile Include="Grimoire.UI\Root.Repository.cs" />
+    <Compile Include="Grimoire.SkuaIntegration\GrimoireSkuaBackend.cs" />
+    <Compile Include="Grimoire.SkuaIntegration\SkuaScriptHost.cs" />
+    <Compile Include="Grimoire.UI\SkuaScriptForm.cs" />
+    <ProjectReference Include="Grimoire.SkuaCompat\Grimoire.SkuaCompat.csproj">
+      <Project>{5B7E4C1A-9D42-4E6B-8F31-6A0C2D7E9B14}</Project>
+      <Name>Grimoire.SkuaCompat</Name>
+    </ProjectReference>
+    <ProjectReference Include="Grimoire.SkuaScripting\Grimoire.SkuaScripting.csproj">
+      <Project>{7C1D5E2B-3A64-4B9F-AE52-8D4F1C6B7A23}</Project>
+      <Name>Grimoire.SkuaScripting</Name>
+    </ProjectReference>
     <Content Include="Resources\ThirdParty\Monaco.LICENSE.txt">
       <Link>ThirdParty\Monaco.LICENSE.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
