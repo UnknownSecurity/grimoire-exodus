@@ -151,6 +151,8 @@ namespace Grimoire.UI
         private DarkPanel GamePanel;
         private SettingsForm settingsForm;
         private UltraKitForm ultraKitForm;
+        private ToolStripMenuItem skuaScriptToolStripMenuItem;
+        private SkuaScriptForm skuaScriptForm;
         private ClientSessionManager clientSessions;
         private ClientSession primarySession;
         private ClientSession toolbarSession;
@@ -213,6 +215,7 @@ namespace Grimoire.UI
         {
             InitializeComponent();
             InitializeUltraKitMenu();
+            InitializeSkuaScriptMenu();
             Instance = this;
             clientSessions = new ClientSessionManager(GetConfiguredMaximumDesktopClients(), true);
             clientSessions.ActiveSessionChanged += ClientSessions_ActiveSessionChanged;
@@ -1741,6 +1744,29 @@ namespace Grimoire.UI
             if (ultraKitForm == null || ultraKitForm.IsDisposed)
                 ultraKitForm = new UltraKitForm();
             ShowForm(ultraKitForm);
+        }
+
+        private void InitializeSkuaScriptMenu()
+        {
+            skuaScriptToolStripMenuItem = new ToolStripMenuItem
+            {
+                AccessibleDescription = "Loads Skua C# scripts, shows their metadata and options without running them, then compiles and runs them.",
+                BackColor = ToolboxBackgroundColor,
+                ForeColor = Color.FromArgb(245, 32, 71),
+                Name = "skuaScriptToolStripMenuItem",
+                Text = "Skua Script Runner"
+            };
+            skuaScriptToolStripMenuItem.Click += SkuaScriptToolStripMenuItem_Click;
+            int loaderIndex = toolsToolStripMenuItem.DropDownItems.IndexOf(loadersgrabbersToolStripMenuItem);
+            int insertIndex = loaderIndex < 0 ? 0 : Math.Min(loaderIndex + 2, toolsToolStripMenuItem.DropDownItems.Count);
+            toolsToolStripMenuItem.DropDownItems.Insert(insertIndex, skuaScriptToolStripMenuItem);
+        }
+
+        private void SkuaScriptToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            if (skuaScriptForm == null || skuaScriptForm.IsDisposed)
+                skuaScriptForm = new SkuaScriptForm();
+            ShowForm(skuaScriptForm);
         }
 
         private void hotkeysToolStripMenuItem_Click(object sender, EventArgs e)
