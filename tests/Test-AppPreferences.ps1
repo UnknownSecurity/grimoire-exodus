@@ -3,7 +3,8 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
 
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [ValidateSet('x86','x64')][string]$Platform='x86'
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,7 +40,7 @@ foreach ($requiredPath in (@($compiler, $source, $client, $json) + $productionSo
     }
 }
 try {
-    & $compiler /nologo /langversion:7.3 /target:exe /platform:x86 /reference:System.Core.dll "/reference:$json" "/out:$smokeExecutable" $source $productionSources
+    & $compiler /nologo /langversion:7.3 /target:exe "/platform:$Platform" /reference:System.Core.dll "/reference:$json" "/out:$smokeExecutable" $source $productionSources
     if ($LASTEXITCODE -ne 0) {
         throw "Compiling the app-preferences smoke test failed with exit code $LASTEXITCODE."
     }

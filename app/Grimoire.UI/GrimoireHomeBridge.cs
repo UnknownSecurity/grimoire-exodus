@@ -312,7 +312,7 @@ namespace Grimoire.UI
 
                 string gameEngineAvailabilityError = null;
                 if (preferences.GameEngine == GameEngineKind.Ruffle
-                    && RuffleEngineAvailability.TryGetFailure(out string engineFailure))
+                    && GameRuntimeManager.TryGetNativeFailure(out string engineFailure))
                 {
                     gameEngineAvailabilityError = engineFailure;
                 }

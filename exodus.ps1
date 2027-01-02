@@ -9,6 +9,8 @@ param(
     [string]$Part = "patch",
     [string]$Name = "ExodusPlugin",
     [string]$OutputDirectory,
+    [ValidateSet("Unified", "x86", "x64")]
+    [string]$Architecture = "Unified",
     [switch]$NoRestore
 )
 
@@ -241,6 +243,39 @@ function Get-BundledFlashRuntime {
 
     Write-Host "Flash runtime ready: $($script:FlashRuntimePath)" -ForegroundColor Green
     return $script:FlashRuntimePath
+}
+
+function Get-BundledFlashRuntime64 {
+    $expected = '957898B6163D4A3E4E1ED72E71ADE5273EEB77498FA5F9A8351050258431CD49'
+    $destination = Join-Path $script:RootDirectory 'app/Runtime/Flash64/Flash.ocx'
+    if (Test-Path -LiteralPath $destination) {
+        Assert-FileHash $destination $expected 'Bundled x64 Flash runtime'
+        return
+    }
+    $archive = Join-Path $script:RootDirectory '.tools/cache/ChineseFlash-Patched-Win-34.0.0.376.7z'
+    if (!(Test-Path -LiteralPath $archive)) { Invoke-VerifiedDownload $script:FlashRuntimeUrl $archive $script:FlashArchiveHash 'Flash runtime archive' }
+    Assert-FileHash $archive $script:FlashArchiveHash 'Flash runtime archive'
+    $extract = Join-Path $script:RootDirectory 'app/obj/flash64-extract'
+    New-Item -ItemType Directory -Force -Path $extract | Out-Null
+    & tar.exe -xf $archive -C $extract 'flash64/Flash64_34_0_0_376.ocx'
+    if ($LASTEXITCODE) { throw 'Extracting the x64 Flash runtime failed.' }
+    $file = Join-Path $extract 'flash64/Flash64_34_0_0_376.ocx'
+    Assert-FileHash $file $expected 'Extracted x64 Flash runtime'
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+    Copy-Item -LiteralPath $file -Destination $destination
+}
+
+function Build-Native64Output([string]$BuildConfiguration, [string]$Destination, [string]$MSBuild) {
+    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+    $manifestDirectory = Join-Path $script:RootDirectory 'app/obj/native-manifests'
+    New-Item -ItemType Directory -Force -Path $manifestDirectory | Out-Null
+    $manifest = Join-Path $manifestDirectory 'Grimoire.x64.manifest'
+    (Get-Content -LiteralPath $script:ManifestPath -Raw).Replace('processorArchitecture="x86"', 'processorArchitecture="amd64"') |
+        Set-Content -LiteralPath $manifest -Encoding UTF8
+    & $MSBuild $script:SolutionPath "/p:Configuration=$BuildConfiguration" '/p:Platform=Any CPU' '/p:Native64=true' "/p:NativeManifest=$manifest" "/p:OutputPath=$Destination" /m /v:minimal | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE) { throw 'Building the x64 application failed.' }
+    Complete-BrandedOutput $BuildConfiguration $Destination | Out-Null
+    Assert-FileHash (Join-Path $Destination 'Flash.ocx') '957898B6163D4A3E4E1ED72E71ADE5273EEB77498FA5F9A8351050258431CD49' 'Staged x64 Flash runtime'
 }
 
 function Get-BundledRuffleRuntime {
@@ -487,6 +522,10 @@ function Complete-BrandedOutput([string]$BuildConfiguration, [string]$RequestedO
 function Invoke-ExodusBuild([string]$BuildConfiguration, [string]$Verbosity = "minimal", [string]$RequestedOutputDirectory) {
     Get-BundledFlashRuntime | Out-Null
     Get-BundledRuffleRuntime | Out-Null
+    if ($Architecture -ne 'x86') {
+        Get-BundledFlashRuntime64
+        & (Join-Path $script:RootDirectory 'native-runtime/Build-NativeRuntime.ps1') | ForEach-Object { Write-Host $_ }
+    }
     Assert-FileHash $script:DesktopSwfPath $script:DesktopSwfHash "Desktop Flash Player bootstrap"
     $msbuild = Get-MSBuildPath
     Invoke-NuGetRestore $msbuild
@@ -520,13 +559,20 @@ function Invoke-ExodusBuild([string]$BuildConfiguration, [string]$Verbosity = "m
         }
 
         try {
+            if ($Architecture -eq 'x64') {
+                Build-Native64Output $configurationName $buildOutputDirectory $msbuild
+            } else {
             & $msbuild @msbuildArguments |
                 ForEach-Object { Write-Host $_ }
             if ($LASTEXITCODE -ne 0) {
                 throw "$configurationName build failed with exit code $LASTEXITCODE."
             }
 
-            $builtExecutable = Complete-BrandedOutput $configurationName $buildOutputDirectory
+            }
+            $builtExecutable = if ($Architecture -eq 'x64') { Join-Path $buildOutputDirectory 'Grimoire Exodus.exe' } else { Complete-BrandedOutput $configurationName $buildOutputDirectory }
+            if ($Architecture -eq 'Unified') {
+                Build-Native64Output $configurationName (Join-Path $buildOutputDirectory 'x64') $msbuild
+            }
             Assert-CompleteBuildOutput $buildOutputDirectory
             if ($null -ne $stagingDirectory) {
                 Publish-DefaultBuildOutput $stagingDirectory $defaultOutputDirectory
@@ -607,7 +653,7 @@ function Add-OfficialPluginPayload([string]$StageDirectory) {
         $project = Join-Path $script:RootDirectory "examples\plugins\$name\$name.csproj"
         $output = Join-Path $script:RootDirectory "installer\obj\official-plugins\$name"
         $arguments = @($project, "/p:Configuration=Release", "/p:Platform=AnyCPU",
-            "/p:OutputPath=$output\", "/p:AppendTargetFrameworkToOutputPath=false", "/v:minimal")
+            "/p:OutputPath=$output\", "/p:AppendTargetFrameworkToOutputPath=false", "/p:DebugType=none", "/p:DebugSymbols=false", "/v:minimal")
         if (-not $NoRestore) { $arguments += "/restore" }
         Write-Host "Building official plugin: $name" -ForegroundColor Cyan
         & $msbuild @arguments | ForEach-Object { Write-Host $_ }
@@ -649,6 +695,16 @@ function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
         }
         Copy-Item -LiteralPath $runtimeDirectory -Destination $StageDirectory -Recurse
     }
+    # Stage only runtime content from the x64 build, excluding compiler symbols.
+    $nativeSource = Join-Path $SourceDirectory 'x64'
+    $nativeStage = Join-Path $StageDirectory 'x64'
+    New-Item -ItemType Directory -Force -Path $nativeStage | Out-Null
+    Get-ChildItem -LiteralPath $nativeSource -File |
+        Where-Object { $runtimeExtensions -contains $_.Extension.ToLowerInvariant() } |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $nativeStage }
+    foreach ($directory in @('Resources','Ruffle','RuffleNative','runtimes','ThirdParty','Bot')) {
+        Copy-Item -LiteralPath (Join-Path $nativeSource $directory) -Destination $nativeStage -Recurse
+    }
     $communityBots = Join-Path $SourceDirectory "Bot"
     if (-not (Test-Path -LiteralPath $communityBots)) {
         throw "Release output is missing the bundled Community Bot directory."
@@ -657,6 +713,7 @@ function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
     Copy-Item -LiteralPath (Join-Path $script:RootDirectory "LICENSE") -Destination $StageDirectory
     Copy-Item -LiteralPath (Join-Path $script:RootDirectory "README.md") -Destination $StageDirectory
     Add-OfficialPluginPayload $StageDirectory
+    Copy-Item -LiteralPath (Join-Path $StageDirectory 'OfficialPlugins') -Destination (Join-Path $StageDirectory 'x64') -Recurse
     $releaseNotes = Get-Content -LiteralPath (Join-Path $script:RootDirectory "docs\releases\v$(Get-ExodusProductVersion).md") -Raw
     $releaseNotes = $releaseNotes.Replace('(../sdk-1.2.md)', '(OfficialPlugins/SDK-REFERENCE.md)').Replace('(../official-mcp.md)', '(OfficialPlugins/MCP-SETUP.md)').Replace('(../official-plugins/README.md)', '(OfficialPlugins/README.md)')
     [IO.File]::WriteAllText((Join-Path $StageDirectory "RELEASE-NOTES.md"), $releaseNotes, [Text.UTF8Encoding]::new($false))
@@ -689,6 +746,7 @@ function New-InstallerStage([string]$SourceDirectory, [string]$StageDirectory) {
 }
 
 function New-ExodusInstaller {
+    if ($Architecture -ne "Unified") { throw "Installer builds always use Unified architecture." }
     $isolatedBuildDirectory = [IO.Path]::GetFullPath((Join-Path $script:RootDirectory "installer\obj\build"))
     $objectRoot = [IO.Path]::GetFullPath((Join-Path $script:RootDirectory "installer\obj")).TrimEnd('\') + '\'
     if (-not $isolatedBuildDirectory.StartsWith($objectRoot, [StringComparison]::OrdinalIgnoreCase)) {
@@ -718,6 +776,21 @@ function New-ExodusInstaller {
     & (Join-Path $wixDirectory "heat.exe") dir $stageDirectory -nologo -ag -cg ApplicationFiles -dr INSTALLFOLDER -srd -sfrag -sreg -scom -var var.SourceDir -out $harvestSource
     if ($LASTEXITCODE -ne 0) {
         throw "WiX heat failed with exit code $LASTEXITCODE."
+    }
+
+    # The single x86 MSI installs the x64 runtime subtree only on 64-bit Windows.
+    [xml]$harvest = Get-Content -LiteralPath $harvestSource -Raw
+    $namespace = New-Object Xml.XmlNamespaceManager($harvest.NameTable)
+    $namespace.AddNamespace('w', 'http://schemas.microsoft.com/wix/2006/wi')
+    foreach ($component in $harvest.SelectNodes('//w:Component[w:File[contains(@Source, "\x64\")]]', $namespace)) {
+        $condition = $harvest.CreateElement('Condition', 'http://schemas.microsoft.com/wix/2006/wi')
+        $condition.InnerText = 'VersionNT64'
+        [void]$component.PrependChild($condition)
+    }
+    $harvest.Save($harvestSource)
+
+    foreach ($file in @('x64/Grimoire Exodus.exe','x64/Flash.ocx','x64/RuffleNative/exodus_ruffle.dll','x64/RuffleNative/runtime.json','x64/RuffleNative/LICENSE-GPL-3.0.txt','x64/RuffleNative/NOTICE.md')) {
+        if (!(Test-Path -LiteralPath (Join-Path $stageDirectory $file))) { throw 'The unified installer is missing an architecture-specific runtime component.' }
     }
 
     Write-Host "Compiling installer..." -ForegroundColor Cyan

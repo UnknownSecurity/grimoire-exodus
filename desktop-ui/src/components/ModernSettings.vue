@@ -15,6 +15,8 @@ interface Preferences {
 interface Binding { action: number; label: string; key: number; modifiers: number; display: string; defaultKey: number }
 interface Release { tag: string; version: string; prerelease: boolean; refresh?: boolean; current: boolean; canInstall: boolean }
 const preferences = ref<Preferences>();
+const nativeRuffleAvailable = ref(false);
+const gameEngineAtStartup = ref(0);
 const bindings = ref<Binding[]>([]);
 const currentVersion = ref("");
 const releases = ref<Release[]>([]);
@@ -41,14 +43,19 @@ async function operation<T>(method: string, params: Record<string, unknown> = {}
   throw new Error("The operation is taking longer than expected. Check its status before trying again.");
 }
 async function load() {
-  const state = await bridge.request<{ preferences: Preferences; bindings: Binding[]; currentVersion: string }>("settings.load");
-  preferences.value = state.preferences; bindings.value = state.bindings; currentVersion.value = state.currentVersion; dirty.value = false;
+  const state = await bridge.request<{ preferences: Preferences; bindings: Binding[]; currentVersion: string; nativeRuffleAvailable: boolean; gameEngineAtStartup: number }>("settings.load");
+  gameEngineAtStartup.value = state.gameEngineAtStartup;
+  nativeRuffleAvailable.value = state.nativeRuffleAvailable; preferences.value = state.preferences; bindings.value = state.bindings; currentVersion.value = state.currentVersion; dirty.value = false;
 }
 async function save() {
   const result = await bridge.request<{ saved?: boolean; cancelled?: boolean; message: string }>("settings.save", { preferences: preferences.value, bindings: bindings.value });
   notice.value = result.cancelled ? "Settings were not changed." : result.message;
   if (result.cancelled) actionState.value = "cancelled";
   if (result.saved) dirty.value = false;
+}
+async function restartSavedEngine() {
+  const result = await bridge.request<{ cancelled?: boolean }>("settings.restart");
+  if (result.cancelled) notice.value = "Restart cancelled.";
 }
 async function redoOnboarding() {
   await bridge.request("settings.onboarding.reset");
@@ -104,10 +111,11 @@ onMounted(() => void perform(async () => { await load(); if (props.tab === "logs
           <label class="setting-row"><span><strong>Enable multi-client mode</strong><small>Experimental; up to six independent clients. Restart after changing launch behavior.</small></span><SettingsSwitch v-model="preferences.EnableMultiClient" label="Enable multi-client mode" @change="dirty = true; multiClientChanged()" /></label>
         </template>
         <template v-else-if="tab === 'performance'">
-          <label class="setting-row"><span><strong>AQW engine</strong><small>Applies to newly created clients.</small></span><select v-model.number="preferences.GameEngine"><option :value="0">Flash.ocx (recommended)</option><option :value="1">Ruffle (experimental)</option></select></label>
+          <label class="setting-row"><span><strong>AQW engine</strong><small>Requires a full application restart.</small></span><select v-model.number="preferences.GameEngine"><option :value="0">Flash.ocx (recommended)</option><option v-if="nativeRuffleAvailable" :value="1">Ruffle Beta (native)</option></select></label>
+          <div v-if="preferences.GameEngine !== gameEngineAtStartup" class="setting-row"><span><strong>Restart required</strong><small>Save your changes before restarting.</small></span><button type="button" :disabled="dirty || busy" @click="perform(restartSavedEngine)">Restart with saved engine</button></div>
           <label class="setting-row"><span><strong>Flash rendering profile</strong><small>GPU presentation can cause graphical artifacts on some systems.</small></span><select v-model.number="preferences.RenderingProfile"><option :value="0">Automatic</option><option :value="1">Direct</option><option :value="2">GPU (experimental)</option></select></label>
           <label class="setting-row"><span><strong>Flash render quality</strong></span><select v-model.number="preferences.RenderQuality"><option :value="0">Automatic</option><option :value="1">High</option><option :value="2">Medium</option><option :value="3">Low</option></select></label>
-          <label class="setting-row"><span><strong>Ruffle renderer</strong><small>New Ruffle clients only. The preferred backend may fall back; check the capture report.</small></span><select v-model.number="preferences.RuffleRenderer" :disabled="preferences.GameEngine !== 1"><option :value="0">Automatic</option><option :value="1">WGPU / WebGL</option><option :value="2">WebGL</option><option :value="3">Canvas</option><option :value="4">WebGPU (experimental)</option></select></label>
+          <label class="setting-row"><span><strong>Ruffle renderer</strong><small>The native engine chooses a supported GPU backend.</small></span><select :value="0" disabled><option :value="0">Automatic (native GPU)</option></select></label>
           <label class="setting-row"><span><strong>Ruffle quality</strong><small>New Ruffle clients only. Automatic uses the runtime default. The game may change quality.</small></span><select v-model.number="preferences.RuffleQuality" :disabled="preferences.GameEngine !== 1"><option :value="0">Automatic</option><option :value="1">High</option><option :value="2">Medium</option><option :value="3">Low</option><option :value="4">Best</option></select></label>
           <label class="setting-row"><span><strong>Use active-client frame rate</strong></span><SettingsSwitch v-model="preferences.UseActiveClientFrameRate" label="Use active-client frame rate" @change="dirty = true" /></label>
           <label class="setting-row"><span><strong>Active-client FPS</strong><small>1–240 frames per second.</small></span><input v-model.number="preferences.ActiveClientFramesPerSecond" type="number" min="1" max="240" :disabled="!preferences.UseActiveClientFrameRate" /></label>

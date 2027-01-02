@@ -1160,7 +1160,7 @@ onBeforeUnmount(() => {
         <Download v-else :size="18" />
       </button>
       <span class="window-drag-space" aria-hidden="true"></span>
-      <span v-if="isRuffleActive" class="engine-badge" title="AQW is running with the experimental Ruffle engine">
+      <span v-if="isRuffleActive" class="engine-badge" title="AQW is running with the native Ruffle Beta engine">
         <img :src="ruffleBadgeUrl" alt="Ruffle engine" />
       </span>
       <span v-else-if="isFlashActive" class="engine-badge flash" title="AQW is running with the bundled Flash.ocx engine">

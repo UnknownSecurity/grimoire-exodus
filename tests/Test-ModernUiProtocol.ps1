@@ -223,10 +223,12 @@ if (($shellHostText -notmatch 'IRuffleFrameHost') -or
     ($shellHostText -notmatch 'AddHostObjectToScript')) {
     throw "Modern Ruffle must reuse the shell WebView2 through a frame host instead of creating a second browser control."
 }
-if (($rootMultiClientText -notmatch 'new\s+RuffleFlashBridge\([\s\S]{0,180}modernShellHost') -or
+if (($rootMultiClientText -notmatch 'new\s+NativeRuffleFlashBridge\(') -or
+    ($rootMultiClientText -match 'new\s+RuffleFlashBridge\(') -or
+    ($rootMultiClientText -notmatch 'GameRuntimeManager\.SelectedEngine') -or
     ($rootMultiClientText -notmatch 'UsesSharedHost') -or
     ($rootMultiClientText -notmatch 'GameEngineKind\.Ruffle\s*\?\s*240\s*:\s*60')) {
-    throw "Modern client creation must attach Ruffle to the existing shell WebView2 and keep its native placeholder hidden."
+    throw "Production client creation must select the process-owned native Ruffle adapter while retaining the explicit web diagnostic host."
 }
 if (($shellText -notmatch 'engine\.ruffle\.mount') -or
     ($shellText -notmatch '<iframe[\s\S]{0,350}:name="frame\.name"')) {

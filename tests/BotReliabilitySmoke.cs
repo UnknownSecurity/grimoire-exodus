@@ -2,9 +2,13 @@ using AxShockwaveFlashObjects;
 using DarkUI.Controls;
 using Grimoire.Botting;
 using Grimoire.Botting.Commands.Misc;
+using Grimoire.Botting.Commands.Misc.Statements;
+using Grimoire.Botting.Commands.Quest;
 using Grimoire.Clients;
 using Grimoire.Game;
 using Grimoire.Game.Data;
+using Grimoire.Networking;
+using Grimoire.Networking.Handlers;
 using Grimoire.UI;
 using System;
 using System.Collections.Generic;
@@ -31,10 +35,15 @@ internal static class BotReliabilitySmoke
             CheckJumpDestinations();
             CheckRestartExecution();
             CheckWaitCancellation();
+            CheckBridgeFailureOwnership();
+            CheckQueuedSelection();
+            CheckQuestInitialization();
+            CheckBotOptions();
+            CheckCrowdedRoomReloads();
             CheckEquipment(GameEngineKind.FlashActiveX);
             CheckEquipment(GameEngineKind.Ruffle);
             CheckDrawing(args[0]);
-            Console.WriteLine("PASS: command destinations, restart execution, owned wait cancellation, fresh equipment acknowledgement, client isolation and drawing ownership.");
+            Console.WriteLine("PASS: command flow, quest initialization/cancellation, saved bot options, Provoke isolation, equipment and drawing ownership.");
             return 0;
         }
         catch (Exception exception)
@@ -127,6 +136,70 @@ internal static class BotReliabilitySmoke
         return (IDisposable)OperationContext.GetMethod("Push", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { token, session });
     }
 
+    private static void CheckBridgeFailureOwnership()
+    {
+        using (ClientSession session = new ClientSession("Synthetic bridge ownership", new FakeBridge(), new Bot()))
+        using (ClientSessionContext.Push(session))
+        {
+            Bot engine = (Bot)session.BotEngine;
+            Type context = typeof(Bot).GetNestedType("BotRunContext", BindingFlags.NonPublic);
+            FieldInfo current = typeof(Bot).GetField("_currentRun", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo fail = typeof(Bot).GetMethod("CancelForBridgeFailure", BindingFlags.Instance | BindingFlags.NonPublic);
+            object oldRun = Activator.CreateInstance(context, new object[] { new Configuration() });
+            object newRun = Activator.CreateInstance(context, new object[] { new Configuration() });
+            var oldCancellation = (CancellationTokenSource)context.GetProperty("Cancellation").GetValue(oldRun, null);
+            var newCancellation = (CancellationTokenSource)context.GetProperty("Cancellation").GetValue(newRun, null);
+            try
+            {
+                current.SetValue(engine, newRun);
+                engine.IsRunning = true;
+                fail.Invoke(engine, new object[] { oldCancellation.Token, new TimeoutException("Synthetic busy runtime") });
+                Assert(!newCancellation.IsCancellationRequested && engine.IsRunning, "An old bridge failure stopped a newer run.");
+                fail.Invoke(engine, new object[] { CancellationToken.None, new TimeoutException("Synthetic UI read") });
+                Assert(!newCancellation.IsCancellationRequested, "A UI timeout cancelled an unrelated bot.");
+                fail.Invoke(engine, new object[] { newCancellation.Token, new TimeoutException("Synthetic busy runtime") });
+                Assert(newCancellation.IsCancellationRequested && !engine.IsRunning, "A timed-out run continued after an uncertain game operation.");
+            }
+            finally
+            {
+                current.SetValue(engine, null);
+                engine.IsRunning = false;
+                ((IDisposable)oldRun).Dispose(); ((IDisposable)newRun).Dispose();
+            }
+        }
+    }
+
+    private static void CheckQueuedSelection()
+    {
+        using (ClientSession first = new ClientSession("Synthetic selection A", new FakeBridge(), new Bot()))
+        using (ClientSession second = new ClientSession("Synthetic selection B", new FakeBridge(), new Bot()))
+        using (ClientSessionContext.Push(first))
+        using (BotManager editor = new BotManager())
+        {
+            IntPtr handle = editor.Handle;
+            FieldInfo owner = typeof(BotManager).GetField("_boundSession", BindingFlags.Instance | BindingFlags.NonPublic);
+            owner.SetValue(editor, first);
+            editor.lstCommands.Items.Clear();
+            editor.lstCommands.Items.AddRange(new object[] { "A", "B", "C" });
+            Task.Run(() => editor.OnIndexChanged(2)).GetAwaiter().GetResult();
+            editor.lstCommands.Items.Clear();
+            Application.DoEvents();
+            Assert(editor.lstCommands.SelectedIndex == -1, "A stale index was selected after the command list shrank.");
+            editor.lstCommands.Items.AddRange(new object[] { "A", "B", "C" });
+            Task.Run(() => editor.OnIndexChanged(1)).GetAwaiter().GetResult();
+            owner.SetValue(editor, second);
+            Application.DoEvents();
+            Assert(editor.lstCommands.SelectedIndex == -1, "A previous client selected an entry in the new client's list.");
+            editor.OnIndexChanged(int.MaxValue);
+            owner.SetValue(editor, first);
+            editor.lstSkills.Items.AddRange(new object[] { "1", "2", "3" });
+            Task.Run(() => editor.OnSkillIndexChanged(2)).GetAwaiter().GetResult();
+            editor.lstSkills.Items.Clear();
+            Application.DoEvents();
+            Assert(editor.lstSkills.SelectedIndex == -1, "A stale skill index was selected after its list shrank.");
+        }
+    }
+
     private static void CheckWaitCancellation()
     {
         using (ClientSession session = new ClientSession("Synthetic waiting client", new FakeBridge(), new Bot()))
@@ -145,6 +218,91 @@ internal static class BotReliabilitySmoke
             {
                 Task wait = session.BotEngine.WaitUntil(() => { cancellation.Cancel(); return true; }, () => true);
                 AssertCancelled(wait, "Cancellation during a bridge read was ignored.");
+            }
+        }
+    }
+
+    private static void CheckQuestInitialization()
+    {
+        var bridge = new FakeBridge();
+        using (var session = new ClientSession("Synthetic quest client", bridge, new Bot()))
+        using (ClientSessionContext.Push(session))
+        {
+            var configuration = new Configuration();
+            configuration.Commands.Add(new CmdAcceptQuest { Quest = new Quest { Id = 701 } });
+            configuration.Commands.Add(new CmdAcceptQuest2 { QuestID = "702" });
+            configuration.Commands.Add(new CmdAcceptQuest2 { QuestID = "[quest]" });
+            configuration.Commands.Add(new CmdQuestlist { state = CmdQuestlist.State.Clear });
+            configuration.Commands.Add(new CmdQuestAvailable { Value1 = "" });
+            configuration.Quests.Add(new Quest { Id = 701 });
+            configuration.Quests.Add(new Quest { Id = 703 });
+            session.BotEngine.Configuration = configuration;
+            session.BotEngine.GetBotQuests().GetAwaiter().GetResult();
+            Assert(BotData.BotQuests.SequenceEqual(new[] { 701, 702, 703 }), "Quest discovery lost legacy models, literals or ordering.");
+            configuration.Quests.Clear();
+            Player.Quests.LoadedQuests.AddRange(new[] { new Quest { Id = 701 }, new Quest { Id = 702 } });
+            session.BotEngine.LoadBotQuests().GetAwaiter().GetResult();
+            Assert(bridge.QuestRequests == 0 && BotUtilities.HasLoadedQuests, "Cached quests were unnecessarily requested again.");
+
+            configuration.Commands.Clear();
+            for (int i = 0; i < 31; i++) configuration.Commands.Add(new CmdAcceptQuest2 { QuestID = (800 + i).ToString() });
+            BotUtilities.HasLoadedQuests = false;
+            session.BotEngine.IsRunning = true;
+            bridge.LoadRequestedQuests = true;
+            using (var cancellation = new CancellationTokenSource())
+            using (PushOperation(cancellation.Token, session))
+            {
+                Task loading = session.BotEngine.LoadBotQuests();
+                Assert(bridge.QuestRequests == 1 && !loading.IsCompleted, "Quest batching did not wait between requests.");
+                cancellation.Cancel();
+                AssertCancelled(loading, "Quest batching ignored its run cancellation.");
+                Assert(bridge.QuestRequests == 1 && !BotUtilities.HasLoadedQuests, "Cancelled initialization sent another batch or marked quests ready.");
+            }
+            session.BotEngine.IsRunning = false;
+        }
+    }
+
+    private static void CheckBotOptions()
+    {
+        using (var session = new ClientSession("Synthetic options client", new FakeBridge(), new Bot()))
+        using (var other = new ClientSession("Synthetic independent client", new FakeBridge(), new Bot()))
+        using (ClientSessionContext.Push(session))
+        {
+            var configuration = new Configuration { HidePlayers = true, DisableAnimations = true,
+                InfiniteAttackRange = true, EnemyMagnet = true, SkipCutscenes = true, Untarget = true, WalkSpeed = 12 };
+            session.BotEngine.Configuration = configuration;
+            typeof(OptionsManager).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { configuration });
+            Assert(session.OptionState.HidePlayers && session.OptionState.DisableAnimations && session.OptionState.InfiniteRange
+                && session.OptionState.EnemyMagnet && session.OptionState.SkipCutscenes && session.OptionState.Untarget
+                && session.OptionState.WalkSpeed == 12, "Starting a GBot lost its saved performance options.");
+            Task.Run(async () => {
+                await new CmdToggleProvoke { Type = 1 }.Execute(session.BotEngine);
+                Assert(OptionsManager.ProvokeMonsters, "Provoke did not enable for the owning client.");
+                await new CmdToggleProvoke { Type = 2 }.Execute(session.BotEngine);
+                Assert(!OptionsManager.ProvokeMonsters, "Provoke toggle did not disable for the owning client.");
+            }).GetAwaiter().GetResult();
+            Assert(!other.OptionState.HidePlayers && !other.OptionState.DisableAnimations && !other.OptionState.ProvokeMonsters,
+                "A bot option command changed another client.");
+            OptionsManager.Stop();
+        }
+    }
+
+    private static void CheckCrowdedRoomReloads()
+    {
+        foreach (GameEngineKind kind in new[] { GameEngineKind.Ruffle, GameEngineKind.FlashActiveX })
+        {
+            var bridge = new FakeBridge { EngineValue = kind };
+            using (var session = new ClientSession("Synthetic reload client", bridge))
+            using (ClientSessionContext.Push(session))
+            {
+                // Hold login false so the settings worker cannot race this
+                // ingress-only assertion. Reload intent must still be retained.
+                session.OptionState.HidePlayers = true;
+                var handler = new HandlerXtCellJoin();
+                for (int i = 0; i < 40; i++) handler.Handle(new XtMessage("%xt%moveToCell%"));
+                Assert(bridge.HideRequests == (kind == GameEngineKind.Ruffle ? 0 : 40),
+                    "Ruffle reload bursts performed inline avatar scans or changed Flash behavior.");
+                Assert(session.OptionState.HidePlayers, "A reload discarded the requested visibility option.");
             }
         }
     }
@@ -283,7 +441,8 @@ internal static class BotReliabilitySmoke
     private sealed class FakeBridge : IFlashBridge
     {
         internal GameEngineKind EngineValue = GameEngineKind.FlashActiveX;
-        internal int EquipRequests, InventoryReads;
+        internal int EquipRequests, InventoryReads, QuestRequests, HideRequests;
+        internal bool LoadRequestedQuests;
         internal Action<string> During;
         public T Call<T>(string function, params object[] args)
         {
@@ -292,6 +451,13 @@ internal static class BotReliabilitySmoke
             if (function == "Health") value = 100;
             if (function == "IsActionAvailable") value = true;
             if (function == "Equip") EquipRequests++;
+            if (function == "DestroyPlayers") HideRequests++;
+            if (function == "GetQuests")
+            {
+                QuestRequests++;
+                if (LoadRequestedQuests)
+                    foreach (string id in ((string)args[0]).Split(',')) Player.Quests.LoadedQuests.Add(new Quest { Id = int.Parse(id) });
+            }
             if (function == "GetInventoryItems")
             {
                 InventoryReads++;

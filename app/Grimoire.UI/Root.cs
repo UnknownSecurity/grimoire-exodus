@@ -193,11 +193,11 @@ namespace Grimoire.UI
                 {
                     if (root.InvokeRequired)
                     {
-                        root.BeginInvoke(new Action(GrimoireForm.ApplyNativeTitleBarThemeToOpenForms));
+                        root.BeginInvoke(new Action(ApplyApplicationTheme));
                     }
                     else
                     {
-                        GrimoireForm.ApplyNativeTitleBarThemeToOpenForms();
+                        ApplyApplicationTheme();
                     }
                 }
                 catch (InvalidOperationException)
@@ -205,6 +205,15 @@ namespace Grimoire.UI
                     // The window may be closing while a theme change arrives.
                 }
             }
+        }
+
+        private static void ApplyApplicationTheme()
+        {
+            GrimoireForm.ApplyNativeTitleBarThemeToOpenForms();
+            Root root = Instance;
+            if (root == null || root.IsDisposed || root.ClientSessions == null) return;
+            foreach (ClientSession session in root.ClientSessions.Sessions)
+                (session.FlashBridge as NativeRuffleFlashBridge)?.ApplyTheme(lightMode);
         }
 
         public static bool LeanMode { get; set; } = false;
@@ -311,6 +320,29 @@ namespace Grimoire.UI
         {
             ClientSession session = clientSessions?.ActiveSession;
             return session != null && !session.IsDisposed ? session : null;
+        }
+
+        internal void RefreshProvokeControls(ClientSession session)
+        {
+            if (session == null || IsDisposed || Disposing || !IsHandleCreated) return;
+            Action update = delegate
+            {
+                if (IsDisposed || Disposing || session.IsDisposed || !ReferenceEquals(toolbarSession, session)) return;
+                bool previousBinding = isBindingToolbar;
+                isBindingToolbar = true;
+                try
+                {
+                    provokeToolStripMenuItem1.Checked = session.OptionState.ProvokeMonsters;
+                    BotManager.Instance.RefreshProvokeControl(session);
+                }
+                finally { isBindingToolbar = previousBinding; }
+            };
+            try
+            {
+                if (InvokeRequired) BeginInvoke(update);
+                else update();
+            }
+            catch (InvalidOperationException) { /* The owning window may be closing. */ }
         }
 
         private bool HasRunningBots()
@@ -3415,7 +3447,15 @@ namespace Grimoire.UI
         public void RestartAfterFullReset()
         {
             fullResetShutdownRequested = true;
-            Application.Restart();
+            Program.RequestRestart();
+        }
+
+        public bool RestartForSavedPreferences()
+        {
+            if ((HasRunningBots() || HasLoggedInClients())
+                && !ConfirmWorkbench("Restart Grimoire?", "Restarting closes active clients and stops running bots. Restart now?")) return false;
+            BeginInvoke(new Action(Program.RequestRestart));
+            return true;
         }
 
         protected override CreateParams CreateParams

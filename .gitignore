@@ -39,6 +39,8 @@ website/worker/**/.wrangler-dist/
 # Downloaded build tools and the redistributable app-local Flash runtime
 .tools/
 app/Runtime/Flash/Flash.ocx
+app/Runtime/Flash64/
+app/Runtime/RuffleNative/
 app/Runtime/Ruffle/*
 !app/Runtime/Ruffle/README.md
 installer/obj/

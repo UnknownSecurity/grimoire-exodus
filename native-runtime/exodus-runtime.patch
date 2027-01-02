@@ -1,0 +1,3104 @@
+diff --git a/engine/ruffle/Cargo.lock b/engine/ruffle/Cargo.lock
+index 5bf6926..6116b74 100644
+--- a/engine/ruffle/Cargo.lock
++++ b/engine/ruffle/Cargo.lock
+@@ -7545,8 +7545,6 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+ [[package]]
+ name = "winit"
+ version = "0.30.13"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a6755fa58a9f8350bd1e472d4c3fcc25f824ec358933bba33306d0b63df5978d"
+ dependencies = [
+  "ahash",
+  "android-activity",
+diff --git a/engine/ruffle/Cargo.toml b/engine/ruffle/Cargo.toml
+index 5e749ff..349fca1 100644
+--- a/engine/ruffle/Cargo.toml
++++ b/engine/ruffle/Cargo.toml
+@@ -163,7 +163,8 @@ opt-level = 0
+ panic = "unwind"
+ 
+ [profile.release]
+-panic = "abort"
++# An embedded engine must unwind into its session boundary, never abort the CLR host.
++panic = "unwind"
+ 
+ [profile.dist]
+ inherits = "release"
+@@ -210,6 +211,7 @@ codegen-units = 64
+ 
+ # AQW build: wgpu-core with O(used) usage-scope reset (see patches/wgpu-core/src/track/metadata.rs).
+ [patch.crates-io]
++winit = { path = "patches/exodus-winit" }
+ wgpu-core = { path = "patches/wgpu-core" }
+ wgpu-hal = { path = "patches/wgpu-hal" }
+ gc-arena = { path = "patches/gc-arena" }
+diff --git a/engine/ruffle/desktop/Cargo.toml b/engine/ruffle/desktop/Cargo.toml
+index cef3e9f..03d35a6 100644
+--- a/engine/ruffle/desktop/Cargo.toml
++++ b/engine/ruffle/desktop/Cargo.toml
+@@ -8,7 +8,7 @@ repository.workspace = true
+ version.workspace = true
+ 
+ [lib]
+-name = "grimcodex_engine"
++name = "exodus_ruffle"
+ path = "src/lib.rs"
+ crate-type = ["cdylib", "rlib"]
+ 
+@@ -93,19 +93,21 @@ winresource = "0.1"
+ 
+ [package.metadata.winresource]
+ # https://learn.microsoft.com/en-us/windows/win32/menurc/stringfileinfo-block
+-ProductName = "GrimCodex Ruffle"
+-FileDescription = "GrimCodex Ruffle Engine"
+-CompanyName = "GrimCodex"
++ProductName = "Grimoire Exodus"
++FileDescription = "Exodus Native Ruffle Engine"
++CompanyName = "Grimoire Exodus"
+ LegalCopyright = "GrimCodex Ruffle; based on Ruffle, Copyright © 2018 Ruffle LLC and Ruffle contributors"
+-ProductVersion = "1.5.8"
+-FileVersion = "1.5.8 (Ruffle 0.8.0-nightly.2026.11.10)"
++ProductVersion = "1.10.0"
++FileVersion = "1.10.0 (Ruffle 0.8.0-nightly.2026.11.10)"
+ # InternalName should be the same as the module name
+ InternalName = "ruffle_desktop"
+-OriginalFilename = "grimcodex_engine.dll"
++OriginalFilename = "exodus_ruffle.dll"
+ 
+ [features]
+ default = ["software_video", "external_video", "lzma", "fontconfig", "freetype"]
+ codex-host = []
++# Fault injection is excluded from distributed builds.
++exodus-test-hooks = ["ruffle_render_wgpu/exodus-test-hooks"]
+ shell-completions = ["dep:clap_complete"]
+ jpegxr = ["ruffle_core/jpegxr"]
+ 
+diff --git a/engine/ruffle/desktop/build.rs b/engine/ruffle/desktop/build.rs
+index 2761fdd..4490902 100644
+--- a/engine/ruffle/desktop/build.rs
++++ b/engine/ruffle/desktop/build.rs
+@@ -70,7 +70,7 @@ fn set_windows_resource() -> Result<(), Box<dyn Error>> {
+ 
+     // Set the application icon
+     let manifest_dir = env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR not set");
+-    let icon_path = format!("{manifest_dir}/assets/favicon.ico");
++    let icon_path = format!("{manifest_dir}/assets/exodus.ico");
+ 
+     println!("cargo:rerun-if-changed={icon_path}");
+     println!("cargo:rerun-if-changed={manifest_dir}/Cargo.toml");
+diff --git a/engine/ruffle/desktop/src/app.rs b/engine/ruffle/desktop/src/app.rs
+index 26f4f42..16001a0 100644
+--- a/engine/ruffle/desktop/src/app.rs
++++ b/engine/ruffle/desktop/src/app.rs
+@@ -68,6 +68,7 @@ struct MainWindow {
+     /// A SWF frame ran since the last draw; see `check_redraw`.
+     frame_since_render: bool,
+     shape_sweep: ruffle_core::ShapeSweep,
++    memory_watch: MemoryWatch,
+     last_redraw: Instant,
+     /// With frame interpolation on: when the next in-between draw is due (see `pace_interpolation`).
+     next_draw_time: Option<Instant>,
+@@ -546,12 +547,7 @@ const LIMIT_WAIT_SECS: u64 = 20;
+ /// And at the most, while the freeing does not hold (see `memory_watch`).
+ const LIMIT_WAIT_MAX_SECS: u64 = 300;
+ 
+-fn memory_watch(
+-    player: &mut ruffle_core::Player,
+-    sweep: &mut ruffle_core::ShapeSweep,
+-    background: bool,
+-) {
+-    struct Watch {
++struct MemoryWatch {
+         pressure: bool,
+         over_limit: bool,
+         low_since: Option<Instant>,
+@@ -563,18 +559,24 @@ fn memory_watch(
+         limit_wait_secs: u64,
+         /// The limit those two belong to: another limit starts afresh.
+         limit_seen_mb: u64,
++
++}
++impl Default for MemoryWatch {
++    fn default() -> Self {
++        Self {
++            pressure: false, over_limit: false, low_since: None,
++            last_log: None, last_sweep: None, last_limit_trim: None,
++            limit_wait_secs: LIMIT_WAIT_SECS, limit_seen_mb: 0,
++        }
+     }
+-    static WATCH: std::sync::Mutex<Watch> = std::sync::Mutex::new(Watch {
+-        pressure: false,
+-        over_limit: false,
+-        low_since: None,
+-        last_log: None,
+-        last_sweep: None,
+-        last_limit_trim: None,
+-        limit_wait_secs: LIMIT_WAIT_SECS,
+-        limit_seen_mb: 0,
+-    });
+-    let mut watch = WATCH.lock().unwrap_or_else(|e| e.into_inner());
++}
++
++fn memory_watch(
++    player: &mut ruffle_core::Player,
++    sweep: &mut ruffle_core::ShapeSweep,
++    background: bool,
++    watch: &mut MemoryWatch,
++) {
+     // AQW build: on every GPU (and every OS), once a minute, free the tessellations of shapes
+     // not drawn for a while: other maps, the gear of players who left. AQW keeps every SWF
+     // it has loaded, so shape geometry otherwise grows for the whole session (800 MB in four
+@@ -806,18 +808,25 @@ impl MainWindow {
+ 
+     pub fn window_event(&mut self, event_loop: &ActiveEventLoop, event: WindowEvent) {
+         if matches!(event, WindowEvent::RedrawRequested) {
+-            if ruffle_render_wgpu::is_device_lost() {
+-                if let Some(reason) = ruffle_render_wgpu::take_device_lost_notice() {
++            if self.gui.descriptors().errors.is_device_lost() {
++                if let Some(reason) = self.gui.descriptors().errors.take_device_lost_notice() {
+                     let report = format!(
+-                        "[GPU DEVICE LOST] GrimCodex Ruffle {} | phase={}\nReason: {reason}\n------------------------------------------------------------------------\n",
++                        "[GPU DEVICE LOST] Exodus Native Ruffle {} | phase={}\nReason: {reason}\n------------------------------------------------------------------------\n",
+                         crate::grimcodex::VERSION,
+                         crate::grimcodex::exit_phase(),
+                     );
+                     let _ = crate::grimcodex::append_crash_log(&report);
+-                    crate::grimcodex::add_title_note(
+-                        "GPU reset — bots still active; restart to restore graphics",
+-                    );
+-                    self.gui.window().set_title(&crate::window_title());
++                    if let Some(ipc) = &self.grim_ipc {
++                        ipc.call_host("runtimeError", &[]);
++                        // The host has stopped this session's bot. Release the failed
++                        // player's CPU/GPU resources instead of keeping a black VM alive.
++                        event_loop.exit();
++                    } else {
++                        crate::grimcodex::add_title_note(
++                            "GPU reset — bots still active; restart to restore graphics",
++                        );
++                        self.gui.window().set_title(&crate::window_title());
++                    }
+                 }
+                 return;
+             }
+@@ -1544,10 +1553,11 @@ impl MainWindow {
+                 }
+             }
+             Setting::RestartWithGraphics(choice) => {
++                if self.preferences.cli.parent_hwnd.is_some() { return; }
+                 #[cfg(any(windows, target_os = "linux"))]
+                 grimcodex::save_graphics(choice);
+                 tracing::info!(
+-                    "Graphics changed to {}; starting GrimCodex again",
++                    "Graphics changed to {}; starting Exodus again",
+                     choice.map_or("Automatic", grimcodex::Graphics::name)
+                 );
+                 // Closed like any other time (the player and renderer let go of while the
+@@ -1556,7 +1566,8 @@ impl MainWindow {
+                 let _ = self.event_loop_proxy.send_event(RuffleEvent::ExitRequested);
+             }
+             Setting::Restart => {
+-                tracing::info!("Starting GrimCodex again (asked for in a prompt)");
++                if self.preferences.cli.parent_hwnd.is_some() { return; }
++                tracing::info!("Starting Exodus again (asked for in a prompt)");
+                 grimcodex::start_again_after_exit();
+                 let _ = self.event_loop_proxy.send_event(RuffleEvent::ExitRequested);
+             }
+@@ -1897,6 +1908,7 @@ impl MainWindow {
+                 self.time = new_time;
+                 let background = self.is_minimized() || self.low_resource;
+                 let sweep = &mut self.shape_sweep;
++                let memory_watch_state = &mut self.memory_watch;
+                 let perf = &mut self.perf;
+                 let frame_since_render = &mut self.frame_since_render;
+                 let frame_cost_ms = &mut self.frame_cost_ms;
+@@ -1964,7 +1976,7 @@ impl MainWindow {
+                                 "render thread: calls that waited for a picture: {waits}"
+                             );
+                         }
+-                        memory_watch(&mut player, sweep, background);
++                        memory_watch(&mut player, sweep, background, memory_watch_state);
+                         perf.log_object_counts(&mut player);
+                         crate::grimcodex::low_quality_tick(&mut player, perf.last_drawn_fps, events);
+                         crate::grimcodex::performance_offer_tick(
+@@ -2531,7 +2543,7 @@ impl App {
+         let descriptors = main_window.gui.descriptors().clone();
+         let surface_format = main_window.gui.surface_format();
+ 
+-        let icon_bytes = include_bytes!("../assets/grimcodex-icon-64.rgba");
++        let icon_bytes = include_bytes!("../assets/exodus-icon-64.rgba");
+         let icon = Icon::from_rgba(icon_bytes.to_vec(), 64, 64).ok();
+ 
+         let mut attrs = WindowAttributes::default()
+@@ -2794,7 +2806,7 @@ impl ApplicationHandler<RuffleEvent> for App {
+                 .or_else(|| self.preferences.cli.movie_url.clone());
+             let parent_hwnd = self.preferences.cli.parent_hwnd;
+             // GrimCodex Ruffle icon (64 px so the taskbar copy stays sharp).
+-            let icon_bytes = include_bytes!("../assets/grimcodex-icon-64.rgba");
++            let icon_bytes = include_bytes!("../assets/exodus-icon-64.rgba");
+             let icon =
+                 Icon::from_rgba(icon_bytes.to_vec(), 64, 64).expect("App icon should be correct");
+ 
+@@ -2982,6 +2994,7 @@ impl ApplicationHandler<RuffleEvent> for App {
+                 perf: PerfStats::default(),
+                 frame_since_render: true,
+                 shape_sweep: Default::default(),
++                memory_watch: Default::default(),
+                 last_redraw: Instant::now(),
+                 next_draw_time: None,
+                 draw_started: Instant::now(),
+@@ -3142,7 +3155,63 @@ impl ApplicationHandler<RuffleEvent> for App {
+             (Some(main_window), RuffleEvent::GrimIpc(cmd)) => {
+                 use crate::grim_ipc::{CallReply, GrimIpcCommand};
+                 match cmd {
++                    GrimIpcCommand::NativeCall { reply, name, args, control } => {
++                        use std::sync::atomic::Ordering;
++                        if control.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire).is_err() { return; }
++                        #[cfg(feature = "exodus-test-hooks")]
++                        if name == "__exodus_test_ui_theme" {
++                            control.store(2, Ordering::Release);
++                            let _ = reply.send(ruffle_core::external::Value::String(main_window.gui.host_theme_label().into()));
++                            return;
++                        }
++                        #[cfg(feature = "exodus-test-hooks")]
++                        if name == "__exodus_test_memory" {
++                            let report = main_window.player.get().map(|mut player| {
++                                let player_report = player.aqw_memory_report();
++                                let renderer = ruffle_render_wgpu::render_thread::with_wgpu_backend(
++                                    player.renderer_mut(),
++                                    |backend: &mut ruffle_render_wgpu::backend::WgpuRenderBackend<crate::gui::MovieView>| backend.aqw_memory_report(),
++                                );
++                                serde_json::json!({
++                                    "rustHeapBytes": crate::HEAP_BYTES.load(std::sync::atomic::Ordering::Relaxed),
++                                    "player": player_report, "renderer": renderer,
++                                    "windowsHeaps": crate::memory_split::report(),
++                                }).to_string()
++                            });
++                            control.store(2, Ordering::Release);
++                            let _ = reply.send(report.map(ruffle_core::external::Value::String).unwrap_or(ruffle_core::external::Value::Null));
++                            return;
++                        }
++                        #[cfg(feature = "exodus-test-hooks")]
++                        if name == "__exodus_test_gpu_resources" || name == "__exodus_test_assert_gpu_healthy" {
++                            let ok = if name == "__exodus_test_gpu_resources" {
++                                main_window.player.get().is_some_and(|mut player| {
++                                    ruffle_render_wgpu::render_thread::with_wgpu_backend(
++                                        player.renderer_mut(),
++                                        |backend: &mut ruffle_render_wgpu::backend::WgpuRenderBackend<crate::gui::MovieView>| backend.test_allocation_recovery(),
++                                    ).is_some()
++                                })
++                            } else { !main_window.gui.descriptors().errors.is_device_lost() };
++                            control.store(2, Ordering::Release);
++                            let _ = reply.send(ruffle_core::external::Value::Bool(ok));
++                            return;
++                        }
++                        let value = if let Some(mut player) = main_window.player.get() {
++                            player.call_internal_interface(&name, args)
++                        } else { ruffle_core::external::Value::Null };
++                        control.store(2, Ordering::Release);
++                        let _ = reply.send(value);
++                    }
+                     GrimIpcCommand::Call { reply, name, args } => {
++                        #[cfg(feature = "exodus-test-hooks")]
++                        {
++                            if name == "__exodus_test_device_loss" {
++                                main_window.gui.descriptors().errors.mark_device_lost("Synthetic per-device loss");
++                                main_window.gui.window().request_redraw();
++                            }
++                            if name == "__exodus_test_block" { std::thread::sleep(std::time::Duration::from_millis(2600)); }
++                            if name == "__exodus_test_panic" { panic!("Synthetic isolated native session failure"); }
++                        }
+                         let (ok, value) = if let Some(mut player) = main_window.player.get() {
+                             (true, player.call_internal_interface(&name, args))
+                         } else {
+@@ -3270,6 +3339,9 @@ impl ApplicationHandler<RuffleEvent> for App {
+                             if enabled { "enabled (Flash GPU render suspended)" } else { "disabled (render resumed)" }
+                         );
+                     }
++                    GrimIpcCommand::SetTheme { light } => {
++                        main_window.gui.set_host_theme(light);
++                    }
+                     GrimIpcCommand::SetMinimized { minimized } => {
+                         if main_window.host_minimized != minimized {
+                             main_window.host_minimized = minimized;
+diff --git a/engine/ruffle/desktop/src/backends/ui.rs b/engine/ruffle/desktop/src/backends/ui.rs
+index 07cf029..30c7604 100644
+--- a/engine/ruffle/desktop/src/backends/ui.rs
++++ b/engine/ruffle/desktop/src/backends/ui.rs
+@@ -274,7 +274,7 @@ impl UiBackend for DesktopUiBackend {
+             .event_loop
+             .send_event(RuffleEvent::OpenDialog(DialogDescriptor::ShowMessage(
+                 MessageDialogConfiguration::new(
+-                    LocalizableText::NonLocalizedText("GrimCodex Ruffle".into()),
++                    LocalizableText::NonLocalizedText("Exodus Ruffle".into()),
+                     LocalizableText::NonLocalizedText(message.to_string().into()),
+                 ),
+             )));
+diff --git a/engine/ruffle/desktop/src/cli.rs b/engine/ruffle/desktop/src/cli.rs
+index 6c3e9de..8e670be 100644
+--- a/engine/ruffle/desktop/src/cli.rs
++++ b/engine/ruffle/desktop/src/cli.rs
+@@ -16,6 +16,7 @@ use std::time::Duration;
+ use url::Url;
+ 
+ fn get_default_save_directory() -> std::path::PathBuf {
++    if let Some(path) = crate::grimcodex::exodus_data_path("shared-objects") { return path; }
+     dirs::data_local_dir()
+         .expect("Couldn't find a valid data_local dir")
+         .join("ruffle")
+@@ -23,12 +24,14 @@ fn get_default_save_directory() -> std::path::PathBuf {
+ }
+ 
+ fn get_default_config_directory() -> std::path::PathBuf {
++    if let Some(path) = crate::grimcodex::exodus_data_path("config") { return path; }
+     dirs::config_local_dir()
+         .expect("Couldn't find a valid config_local dir")
+         .join("ruffle")
+ }
+ 
+ fn get_default_cache_directory() -> std::path::PathBuf {
++    if let Some(path) = crate::grimcodex::exodus_data_path("cache") { return path; }
+     dirs::cache_dir()
+         .expect("Couldn't find a valid cache dir")
+         .join("ruffle")
+diff --git a/engine/ruffle/desktop/src/grim_ffi.rs b/engine/ruffle/desktop/src/grim_ffi.rs
+index e6b7493..a1da622 100644
+--- a/engine/ruffle/desktop/src/grim_ffi.rs
++++ b/engine/ruffle/desktop/src/grim_ffi.rs
+@@ -15,6 +15,7 @@ use clap::Parser;
+ use ruffle_render::quality::StageQuality;
+ use std::ffi::{CStr, CString, OsString, c_char};
+ use std::sync::{Arc, Mutex, OnceLock, mpsc};
++use std::sync::atomic::{AtomicU8, Ordering};
+ use std::thread::JoinHandle;
+ use std::time::Duration;
+ use winit::event_loop::EventLoopProxy;
+@@ -25,6 +26,7 @@ static LOG_GUARDS: OnceLock<Mutex<Vec<tracing_appender::non_blocking::WorkerGuar
+ pub struct GrimEngineHandle {
+     proxy: EventLoopProxy<RuffleEvent>,
+     thread: Option<JoinHandle<()>>,
++    state: Arc<AtomicU8>,
+ }
+ 
+ unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> Option<&'a str> {
+@@ -53,52 +55,8 @@ pub(crate) fn init_codex_logging(preferences: &GlobalPreferences) {
+ }
+ 
+ fn init_in_process_logging(preferences: &GlobalPreferences) {
+-    let guards = LOG_GUARDS.get_or_init(|| Mutex::new(Vec::new()));
+-    let logs_path = &preferences.cli.cache_directory.join("log");
+-    crate::grimcodex::set_log_folder(logs_path.clone());
+-    let log_path = preferences.log_filename_pattern().create_path(logs_path);
+-    if let Some(parent) = log_path.parent() {
+-        let _ = std::fs::create_dir_all(parent);
+-    }
+-    let _ = crate::migrate_logs(preferences, logs_path);
+-
+-    let Ok(file) = std::fs::File::create(&log_path) else {
+-        return;
+-    };
+-    let (non_blocking_file, file_guard) = tracing_appender::non_blocking(file);
+-
+-    let verbose_log = crate::grimcodex::exe_flag("verbose-log");
+-    let perf_log = crate::grimcodex::exe_flag("perf-log");
+-    let default_filter = if verbose_log {
+-        "warn,ruffle=info,grimcodex_engine=info,ruffle_aqw_perf=info,avm_trace=info"
+-    } else if perf_log {
+-        "warn,ruffle_desktop=info,grimcodex_engine=info,ruffle_aqw_perf=info,ruffle_core=warn,ruffle_core::avm2=off,ruffle_core::stub=off,avm_trace=off"
+-    } else {
+-        "warn,ruffle_desktop=info,grimcodex_engine=info,ruffle_aqw_perf=warn,ruffle_core=warn,ruffle_core::avm2=off,ruffle_core::stub=off,avm_trace=off"
+-    };
+-    let env_filter = tracing_subscriber::EnvFilter::builder()
+-        .parse_lossy(std::env::var("RUST_LOG").as_deref().unwrap_or(default_filter));
+-
+-    use tracing_subscriber::layer::SubscriberExt;
+-    use tracing_subscriber::util::SubscriberInitExt;
+-    let subscriber = tracing_subscriber::registry()
+-        .with(env_filter)
+-        .with(
+-            tracing_subscriber::fmt::Layer::new()
+-                .with_writer(non_blocking_file)
+-                .with_ansi(false),
+-        );
+-
+-    if subscriber.try_init().is_ok() {
+-        if let Ok(mut list) = guards.lock() {
+-            list.push(file_guard);
+-        }
+-        tracing::info!(
+-            "GrimCodex Ruffle {} (in-process engine, Ruffle {})",
+-            crate::grimcodex::VERSION,
+-            crate::RUFFLE_VERSION
+-        );
+-    }
++    // Host diagnostics are bounded and routed through AppPaths.
++    let _ = preferences;
+ }
+ 
+ /// Starts the Ruffle engine on a dedicated 4 MB-stack thread inside the host process and embeds
+@@ -106,8 +64,12 @@ fn init_in_process_logging(preferences: &GlobalPreferences) {
+ ///
+ /// Returns an opaque handle to pass to the other `grim_engine_*` functions, or null on failure.
+ #[unsafe(no_mangle)]
+-pub unsafe extern "C" fn grim_engine_start(
++pub extern "C" fn exodus_engine_abi_version() -> u32 { 2 }
++
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn exodus_engine_start(
+     parent_hwnd: u64,
++    data_directory: *const c_char,
+     swf_path: *const c_char,
+     base_url: *const c_char,
+     spoof_url: *const c_char,
+@@ -118,6 +80,9 @@ pub unsafe extern "C" fn grim_engine_start(
+     user_data: usize,
+ ) -> *mut GrimEngineHandle {
+     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++        let Some(data) = (unsafe { cstr_to_str(data_directory) }) else { return std::ptr::null_mut(); };
++        if !std::path::Path::new(data).is_absolute() { return std::ptr::null_mut(); }
++        if !crate::grimcodex::set_exodus_data_directory(std::path::PathBuf::from(data)) { return std::ptr::null_mut(); }
+         let Some(swf) = (unsafe { cstr_to_str(swf_path) }).map(str::to_owned) else {
+             return std::ptr::null_mut();
+         };
+@@ -125,11 +90,17 @@ pub unsafe extern "C" fn grim_engine_start(
+         let spoof = unsafe { cstr_to_str(spoof_url) }.map(str::to_owned);
+ 
+         let mut raw_args: Vec<OsString> = vec![
+-            OsString::from("grimcodex_engine"),
++            OsString::from("exodus_ruffle"),
+             OsString::from("--swf"),
+             OsString::from(swf),
+             OsString::from("--parent-hwnd"),
+             OsString::from(parent_hwnd.to_string()),
++            OsString::from("-P"),
++            OsString::from("grimoireRuffle=1"),
++            OsString::from("--tcp-connections"),
++            OsString::from("allow"),
++            OsString::from("--open-url-mode"),
++            OsString::from("deny"),
+             OsString::from("--width"),
+             OsString::from(width.max(1).to_string()),
+             OsString::from("--height"),
+@@ -154,7 +125,7 @@ pub unsafe extern "C" fn grim_engine_start(
+         crate::grimcodex::install_panic_hook();
+         #[cfg(windows)]
+         {
+-            crate::windows::install_crash_handler();
++            // The CLR host owns native and managed unhandled-exception dispatch.
+             crate::windows::aqw_tune_process();
+         }
+ 
+@@ -171,14 +142,19 @@ pub unsafe extern "C" fn grim_engine_start(
+         let bridge = GrimIpcBridge::in_process(user_data, on_ready, on_ext_call);
+         let (proxy_tx, proxy_rx) = mpsc::sync_channel::<Result<EventLoopProxy<RuffleEvent>, String>>(1);
+ 
++        let state = Arc::new(AtomicU8::new(0));
++        let worker_state = state.clone();
+         let thread_res = std::thread::Builder::new()
+-            .name("grimcodex-engine".to_string())
++            .name("exodus-native-engine".to_string())
+             .stack_size(4 * 1024 * 1024)
+             .spawn(move || {
+-                match App::new_in_process(preferences, bridge) {
++                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++                match App::new_in_process(preferences, bridge.clone()) {
+                     Ok((mut app, event_loop)) => {
+                         let proxy = event_loop.create_proxy();
+-                        let _ = proxy_tx.send(Ok(proxy));
++                        // A timed-out start must not leave a detached engine using host callbacks.
++                        if proxy_tx.send(Ok(proxy)).is_err() { return; }
++                        worker_state.store(1, Ordering::Release);
+                         if let Err(err) = event_loop.run_app(&mut app) {
+                             tracing::error!("In-process Ruffle event loop exited with error: {err}");
+                         }
+@@ -189,6 +165,9 @@ pub unsafe extern "C" fn grim_engine_start(
+                         let _ = proxy_tx.send(Err(msg));
+                     }
+                 }
++                }));
++                worker_state.store(if outcome.is_err() { 3 } else { 2 }, Ordering::Release);
++                if outcome.is_err() { bridge.call_host("runtimeError", &[]); }
+             });
+ 
+         let Ok(thread) = thread_res else {
+@@ -199,8 +178,9 @@ pub unsafe extern "C" fn grim_engine_start(
+             Ok(Ok(proxy)) => Box::into_raw(Box::new(GrimEngineHandle {
+                 proxy,
+                 thread: Some(thread),
++                state,
+             })),
+-            _ => std::ptr::null_mut(),
++            _ => { drop(proxy_rx); let _ = thread.join(); std::ptr::null_mut() },
+         }
+     }));
+ 
+@@ -260,6 +240,50 @@ pub unsafe extern "C" fn grim_engine_call(
+     result.unwrap_or(std::ptr::null_mut())
+ }
+ 
++/// ABI 2: 0 success, 1 expired before dispatch, 2 timed out while executing,
++/// 3 engine stopped, 4 invalid request. A queued expiration is never executed later.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn exodus_engine_call(
++    handle: *mut GrimEngineHandle, name: *const c_char, args_json: *const c_char,
++    timeout_ms: u32, status: *mut u32,
++) -> *mut c_char {
++    if status.is_null() { return std::ptr::null_mut(); }
++    unsafe { *status = 4; }
++    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++        if handle.is_null() { return std::ptr::null_mut(); }
++        let handle = unsafe { &*handle };
++        if handle.state.load(Ordering::Acquire) >= 2 { unsafe { *status = 3; } return std::ptr::null_mut(); }
++        let Some(name) = (unsafe { cstr_to_str(name) }) else { return std::ptr::null_mut(); };
++        let args = parse_args_json(args_json);
++        let control = Arc::new(AtomicU8::new(0));
++        let (tx, rx) = mpsc::channel();
++        if handle.proxy.send_event(RuffleEvent::GrimIpc(GrimIpcCommand::NativeCall {
++            reply: tx, name: name.to_owned(), args, control: control.clone(),
++        })).is_err() { unsafe { *status = 3; } return std::ptr::null_mut(); }
++        match rx.recv_timeout(Duration::from_millis(u64::from(timeout_ms.max(1)))) {
++            Ok(value) => {
++                let json = serde_json::to_string(&external_value_to_json(&value)).unwrap_or_else(|_| "null".into());
++                let result = CString::new(json).map(CString::into_raw).unwrap_or(std::ptr::null_mut());
++                unsafe { *status = if result.is_null() { 4 } else { 0 }; }
++                result
++            }
++            Err(mpsc::RecvTimeoutError::Disconnected) => { unsafe { *status = 3; } std::ptr::null_mut() }
++            Err(mpsc::RecvTimeoutError::Timeout) => {
++                let cancelled = control.compare_exchange(0, 3, Ordering::AcqRel, Ordering::Acquire).is_ok();
++                unsafe { *status = if cancelled { 1 } else { 2 }; }
++                std::ptr::null_mut()
++            }
++        }
++    }));
++    outcome.unwrap_or(std::ptr::null_mut())
++}
++
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn exodus_engine_state(handle: *mut GrimEngineHandle) -> u32 {
++    if handle.is_null() { return 2; }
++    unsafe { &*handle }.state.load(Ordering::Acquire) as u32
++}
++
+ /// Fire-and-forget Flash callback invocation (returns immediately without waiting for a result).
+ #[unsafe(no_mangle)]
+ pub unsafe extern "C" fn grim_engine_call_fire_and_forget(
+@@ -398,6 +422,16 @@ pub unsafe extern "C" fn grim_engine_set_minimized(
+     result.unwrap_or(0)
+ }
+ 
++/// Additive ABI 2 capability: enqueue the host theme without blocking its UI thread.
++#[unsafe(no_mangle)]
++pub unsafe extern "C" fn exodus_engine_set_theme(handle: *mut GrimEngineHandle, light: u8) -> i32 {
++    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
++        if handle.is_null() { return 0; }
++        let handle = unsafe { &*handle };
++        i32::from(handle.proxy.send_event(RuffleEvent::GrimIpc(GrimIpcCommand::SetTheme { light: light != 0 })).is_ok())
++    })).unwrap_or(0)
++}
++
+ /// Requests the engine to free unused SWF libraries (when `thorough != 0`), unused shape
+ /// tessellations, idle GPU textures, and compact Windows process heaps.
+ #[unsafe(no_mangle)]
+@@ -674,13 +708,8 @@ pub unsafe extern "C" fn grim_engine_shutdown(handle: *mut GrimEngineHandle) {
+             .proxy
+             .send_event(RuffleEvent::GrimIpc(GrimIpcCommand::Shutdown));
+         if let Some(thread) = boxed.thread.take() {
+-            // Join cleanly (best-effort wait on a helper if shutdown ever stalls).
+-            let (done_tx, done_rx) = mpsc::channel();
+-            let _ = std::thread::spawn(move || {
+-                let _ = thread.join();
+-                let _ = done_tx.send(());
+-            });
+-            let _ = done_rx.recv_timeout(Duration::from_secs(3));
++            // Host callbacks remain rooted until this join actually finishes.
++            let _ = thread.join();
+         }
+     }));
+ }
+diff --git a/engine/ruffle/desktop/src/grim_ipc.rs b/engine/ruffle/desktop/src/grim_ipc.rs
+index 0e34635..52e2b64 100644
+--- a/engine/ruffle/desktop/src/grim_ipc.rs
++++ b/engine/ruffle/desktop/src/grim_ipc.rs
+@@ -26,6 +26,12 @@ pub enum CallReply {
+ }
+ 
+ pub enum GrimIpcCommand {
++    NativeCall {
++        reply: mpsc::Sender<ExternalValue>,
++        name: String,
++        args: Vec<ExternalValue>,
++        control: Arc<std::sync::atomic::AtomicU8>,
++    },
+     Call {
+         reply: Option<CallReply>,
+         name: String,
+@@ -44,6 +50,9 @@ pub enum GrimIpcCommand {
+     SetMinimized {
+         minimized: bool,
+     },
++    SetTheme {
++        light: bool,
++    },
+     FreeMemory {
+         thorough: bool,
+     },
+diff --git a/engine/ruffle/desktop/src/grimcodex.rs b/engine/ruffle/desktop/src/grimcodex.rs
+index 9068e46..5413587 100644
+--- a/engine/ruffle/desktop/src/grimcodex.rs
++++ b/engine/ruffle/desktop/src/grimcodex.rs
+@@ -17,9 +17,9 @@ static TITLE_NOTES: Mutex<Vec<String>> = Mutex::new(Vec::new());
+ pub fn window_title() -> String {
+     let notes = TITLE_NOTES.lock().unwrap_or_else(|e| e.into_inner());
+     if notes.is_empty() {
+-        "GrimCodex Ruffle".to_string()
++        "Exodus Native Ruffle".to_string()
+     } else {
+-        format!("GrimCodex Ruffle – {}", notes.join(" · "))
++        format!("Exodus Native Ruffle – {}", notes.join(" · "))
+     }
+ }
+ 
+@@ -32,8 +32,54 @@ pub fn add_title_note(note: impl Into<String>) {
+ 
+ /// GrimCodex's own files (markers) live next to Ruffle's settings: %LOCALAPPDATA%\ruffle.
+ /// Always the default directory, as `grimcodex_args` needs it before the options are parsed.
++const LEGACY_SETTING_SUFFIXES: &[&str] = &[
++    "dx12-crashed.txt",
++    "fps-limit.txt",
++    "gl-crashed.txt",
++    "gpu-tip-shown",
++    "graphics.txt",
++    "low-quality-tip-shown",
++    "memory-limit.txt",
++    "muted.txt",
++    "no-interpolation.txt",
++    "no-update-reminders",
++    "performance-offered",
++    "performance.txt",
++    "show-fps.txt",
++    "uncapped.txt",
++    "update-notified",
++    "vulkan-crashed.txt",
++    "vulkan-warning-shown",
++];
++
++static EXODUS_DATA: OnceLock<PathBuf> = OnceLock::new();
++pub fn set_exodus_data_directory(path: PathBuf) -> bool {
++    if EXODUS_DATA.get_or_init(|| path.clone()) != &path { return false; }
++    static MIGRATE: std::sync::Once = std::sync::Once::new();
++    MIGRATE.call_once(|| {
++        // Only known application-owned files, with no overwrite or deletion.
++        // Keep the old names solely for compatibility with existing profiles.
++        let config = path.join("config");
++        for suffix in LEGACY_SETTING_SUFFIXES {
++            let old = config.join(format!("grimcodex-{suffix}"));
++            let new = config.join(format!("exodus-{suffix}"));
++            if let Ok(mut input) = std::fs::File::open(&old) {
++                if let Ok(mut output) = std::fs::OpenOptions::new().write(true).create_new(true).open(&new) {
++                    if std::io::copy(&mut input, &mut output).is_err() {
++                        drop(output);
++                        let _ = std::fs::remove_file(&new);
++                    }
++                }
++            }
++        }
++    });
++    true
++}
++pub fn exodus_data_path(child: &str) -> Option<PathBuf> {
++    EXODUS_DATA.get().map(|root| root.join(child))
++}
+ fn config_dir() -> Option<PathBuf> {
+-    dirs::config_local_dir().map(|dir| dir.join("ruffle"))
++    exodus_data_path("config").or_else(|| dirs::config_local_dir().map(|dir| dir.join("ruffle")))
+ }
+ 
+ /// A file named `name` next to GrimCodex's program exists (`verbose-log`, `no-update-check`).
+@@ -73,7 +119,7 @@ pub fn exe_flag(name: &str) -> bool {
+ // DirectX 12 on this PC. Vulkan is tried again after a graphics driver update (the crashed
+ // file's path or date changes: drivers live in a new folder per version).
+ 
+-const VULKAN_CRASH_MARKER: &str = "grimcodex-vulkan-crashed.txt";
++const VULKAN_CRASH_MARKER: &str = "exodus-vulkan-crashed.txt";
+ 
+ /// How long after the first frame a crash still counts as "while Vulkan was starting".
+ const VULKAN_STARTUP_WINDOW: Duration = Duration::from_secs(10);
+@@ -162,7 +208,7 @@ fn write_crash_marker(marker: &str, module: &Path) {
+ // remembered, and from then on GrimCodex starts on Vulkan on this PC, until the crashed file
+ // changes (a driver or Windows update).
+ 
+-const DX12_CRASH_MARKER: &str = "grimcodex-dx12-crashed.txt";
++const DX12_CRASH_MARKER: &str = "exodus-dx12-crashed.txt";
+ 
+ /// Remembers that DirectX 12 crashed in `module` (full path of the crashed file) while
+ /// GrimCodex was starting. Only Windows has the crash handler that calls this.
+@@ -183,7 +229,7 @@ pub fn dx12_crashed_before() -> Option<PathBuf> {
+ 
+ // --- OpenGL crashes -------------------------------------------------------------------------
+ 
+-const GL_CRASH_MARKER: &str = "grimcodex-gl-crashed.txt";
++const GL_CRASH_MARKER: &str = "exodus-gl-crashed.txt";
+ 
+ /// Remembers that OpenGL crashed in `module` while GrimCodex was starting.
+ #[cfg(windows)]
+@@ -217,7 +263,7 @@ pub fn next_fallback_after_crash(failed: Graphics) -> Option<Graphics> {
+ /// The graphics API the player picked in the title-bar menu (`windows::add_graphics_menu`),
+ /// saved in this file as "vulkan", "dx12", or "gl"; no file means automatic. On macOS the file
+ /// holds "metal" (the only backend the AQW build offers there).
+-const GRAPHICS_CHOICE_FILE: &str = "grimcodex-graphics.txt";
++const GRAPHICS_CHOICE_FILE: &str = "exodus-graphics.txt";
+ 
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+ pub enum Graphics {
+@@ -306,7 +352,7 @@ pub fn save_graphics(choice: Option<Graphics>) {
+ 
+ /// Frame interpolation (on by default; see `ruffle_core::frame_interpolation`):
+ /// `NO_INTERPOLATION_FILE` exists only while the user explicitly turned Smooth Motion off.
+-const NO_INTERPOLATION_FILE: &str = "grimcodex-no-interpolation.txt";
++const NO_INTERPOLATION_FILE: &str = "exodus-no-interpolation.txt";
+ 
+ pub fn saved_interpolation() -> bool {
+     !config_dir().is_some_and(|dir| dir.join(NO_INTERPOLATION_FILE).exists())
+@@ -531,7 +577,7 @@ impl MenuSettings {
+ // a short stutter. Off by default.
+ 
+ /// Holds the limit in MB while one is set; no file means none.
+-const MEMORY_LIMIT_FILE: &str = "grimcodex-memory-limit.txt";
++const MEMORY_LIMIT_FILE: &str = "exodus-memory-limit.txt";
+ 
+ static MEMORY_LIMIT_MB: AtomicU32 = AtomicU32::new(0);
+ 
+@@ -697,7 +743,7 @@ pub fn memory_now_mb() -> u64 {
+ 
+ pub const SCALE_MIN_PERCENT: u8 = 50;
+ pub const SCALE_MAX_PERCENT: u8 = 100;
+-pub const DEFAULT_SCALE_PERCENT: u8 = 95;
++pub const DEFAULT_SCALE_PERCENT: u8 = 100;
+ 
+ /// Clamps a custom render scale percentage into `50..=100`.
+ pub fn clamp_scale_percent(percent: u8) -> u8 {
+@@ -733,8 +779,8 @@ impl Performance {
+ }
+ 
+ /// Holds the saved render scale percentage ("50".."100", or legacy "balanced"/"fast");
+-/// no file means `DEFAULT_SCALE_PERCENT` (95%).
+-const PERFORMANCE_FILE: &str = "grimcodex-performance.txt";
++/// No saved preference means native resolution (100%). Explicit saved scales are preserved.
++const PERFORMANCE_FILE: &str = "exodus-performance.txt";
+ 
+ static RENDER_SCALE_PERCENT: std::sync::atomic::AtomicU8 =
+     std::sync::atomic::AtomicU8::new(DEFAULT_SCALE_PERCENT);
+@@ -797,7 +843,7 @@ pub fn is_integrated_gpu() -> bool {
+     BUILT_IN_GRAPHICS.get().is_some()
+ }
+ 
+-/// The share of the window's width and height the game is drawn at (default 0.95).
++/// The share of the window's width and height the game is drawn at (default 1.0).
+ pub fn render_scale() -> f64 {
+     f64::from(render_scale_percent()) / 100.0
+ }
+@@ -842,7 +888,7 @@ pub fn drawn_len(len: u32) -> u32 {
+ }
+ 
+ /// The FPS counter (GrimCodex's settings; off by default): this file exists while it's on.
+-const SHOW_FPS_FILE: &str = "grimcodex-show-fps.txt";
++const SHOW_FPS_FILE: &str = "exodus-show-fps.txt";
+ 
+ static SHOW_FPS: AtomicBool = AtomicBool::new(false);
+ 
+@@ -878,7 +924,7 @@ pub fn set_show_fps(on: bool) {
+     }
+ }
+ 
+-const MUTED_FILE: &str = "grimcodex-muted.txt";
++const MUTED_FILE: &str = "exodus-muted.txt";
+ static MUTED: AtomicBool = AtomicBool::new(false);
+ 
+ pub fn load_muted() {
+@@ -921,11 +967,11 @@ pub fn active_backend_label() -> &'static str {
+ /// FreeSync), which show every picture for as long as it took, at any rate. On a monitor
+ /// with a fixed rate that tears. Only with frame interpolation: without it there is one
+ /// picture per game frame either way. This file exists while it's on.
+-const UNCAPPED_FILE: &str = "grimcodex-uncapped.txt";
++const UNCAPPED_FILE: &str = "exodus-uncapped.txt";
+ 
+ /// The most pictures a second while uncapped, if one was picked (the file holds `screen` or
+ /// a number).
+-const FPS_LIMIT_FILE: &str = "grimcodex-fps-limit.txt";
++const FPS_LIMIT_FILE: &str = "exodus-fps-limit.txt";
+ 
+ static UNCAPPED: AtomicBool = AtomicBool::new(false);
+ 
+@@ -1046,6 +1092,7 @@ pub fn log_folder() -> Option<&'static PathBuf> {
+ 
+ /// Unified single-file crash log path (`<exe_dir>\Logs\crash.log`), shared with C# CrashWatchdog.
+ pub fn unified_crash_log_path() -> PathBuf {
++    if let Some(path) = exodus_data_path("logs") { return path.join("crash.log"); }
+     if let Ok(exe) = std::env::current_exe()
+         && let Some(dir) = exe.parent()
+     {
+@@ -1121,7 +1168,7 @@ pub fn install_panic_hook() {
+                 .to_string();
+             let bt = std::backtrace::Backtrace::force_capture();
+             let report = format!(
+-                "[RUST PANIC] GrimCodex Ruffle {VERSION} | thread={thread_name} | phase={}\n{info}\nBacktrace:\n{bt}\n------------------------------------------------------------------------\n",
++                "[RUST PANIC] Exodus Native Ruffle {VERSION} | thread={thread_name} | phase={}\n{info}\nBacktrace:\n{bt}\n------------------------------------------------------------------------\n",
+                 exit_phase()
+             );
+             let _ = append_crash_log(&report);
+@@ -1580,7 +1627,7 @@ static SLOW_WINDOWS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32
+ /// Perf windows seen (the test switch waits a while, so there's time to log in first).
+ static WINDOWS_SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+ 
+-const LOW_TIP_MARKER: &str = "grimcodex-low-quality-tip-shown";
++const LOW_TIP_MARKER: &str = "exodus-low-quality-tip-shown";
+ 
+ /// Called on the main thread after each 5-second perf window, with that window's drawn FPS.
+ /// `RUFFLE_TEST_LOW_PROMPT=1` shows the tip on any graphics, ~30 s after starting (testing).
+@@ -1656,7 +1703,7 @@ static PERFORMANCE_SLOW_WINDOWS: std::sync::atomic::AtomicU32 =
+ static PERFORMANCE_WINDOWS_SEEN: std::sync::atomic::AtomicU32 =
+     std::sync::atomic::AtomicU32::new(0);
+ 
+-const PERFORMANCE_OFFER_MARKER: &str = "grimcodex-performance-offered";
++const PERFORMANCE_OFFER_MARKER: &str = "exodus-performance-offered";
+ 
+ /// Called on the main thread after each 5-second perf window, with that window's drawn FPS.
+ /// `RUFFLE_TEST_PERFORMANCE_OFFER=1` makes the offer on any graphics, ~30 s after starting
+@@ -1778,7 +1825,7 @@ pub fn check_gpu_choice(
+             // (The test switch shows it every time: it doesn't use the marker.)
+             if !test {
+                 let Some(dir) = config_dir() else { return };
+-                let marker = dir.join("grimcodex-gpu-tip-shown");
++                let marker = dir.join("exodus-gpu-tip-shown");
+                 if marker.exists() {
+                     return;
+                 }
+@@ -1805,7 +1852,7 @@ pub fn spawn_update_check(
+ 
+ pub fn open_releases_page() {}
+ 
+-const UPDATE_SKIPPED_FILE: &str = "grimcodex-update-notified";
++const UPDATE_SKIPPED_FILE: &str = "exodus-update-notified";
+ 
+ pub fn skip_update(version: &str) {
+     let Some(dir) = config_dir() else {
+@@ -1815,7 +1862,7 @@ pub fn skip_update(version: &str) {
+     let _ = std::fs::write(dir.join(UPDATE_SKIPPED_FILE), version);
+ }
+ 
+-const NO_UPDATE_REMINDERS_FILE: &str = "grimcodex-no-update-reminders";
++const NO_UPDATE_REMINDERS_FILE: &str = "exodus-no-update-reminders";
+ 
+ pub fn update_reminders() -> bool {
+     false
+diff --git a/engine/ruffle/desktop/src/gui/context_menu.rs b/engine/ruffle/desktop/src/gui/context_menu.rs
+index 063dfbf..9a4dac9 100644
+--- a/engine/ruffle/desktop/src/gui/context_menu.rs
++++ b/engine/ruffle/desktop/src/gui/context_menu.rs
+@@ -46,7 +46,7 @@ impl ContextMenu {
+         fullscreen: bool,
+     ) -> bool {
+         if let Some(settings) = self.settings {
+-            return self.show_grimcodex(egui_ctx, event_loop, settings);
++            return self.show_exodus(egui_ctx, event_loop, settings);
+         }
+         let mut item_clicked = false;
+         self.position = self.position.or(egui_ctx.pointer_latest_pos());
+@@ -106,8 +106,8 @@ impl ContextMenu {
+         !should_close
+     }
+ 
+-    /// iOS Control Center Bento Platter panel.
+-    fn show_grimcodex(
++    /// Exodus native game settings panel.
++    fn show_exodus(
+         &mut self,
+         egui_ctx: &egui::Context,
+         event_loop: &EventLoopProxy<RuffleEvent>,
+@@ -116,12 +116,12 @@ impl ContextMenu {
+         let mut item_clicked = false;
+         if self.position.is_none() {
+             egui_ctx.data_mut(|data| {
+-                data.remove::<bool>(Id::new(("ios_mem_limit_open", MENU_ID)));
+-                data.remove::<String>(Id::new(("ios_scale_input", format!("scale_{MENU_ID}"))));
++                data.remove::<bool>(Id::new(("exodus_mem_limit_open", MENU_ID)));
++                data.remove::<String>(Id::new(("exodus_scale_input", format!("scale_{MENU_ID}"))));
+             });
+         }
+         self.position = self.position.or(egui_ctx.pointer_latest_pos());
+-        let z = (egui_ctx.content_rect().height() / 1000.0).clamp(0.72, 1.0);
++        let z = (egui_ctx.content_rect().height() / 720.0).clamp(0.82, 1.0);
+         let send = |event| {
+             let _ = event_loop.send_event(event);
+         };
+@@ -135,9 +135,9 @@ impl ContextMenu {
+             .show(egui_ctx, |ui| {
+                 panel_style(ui.style_mut());
+                 Frame::new()
+-                    .fill(PANEL)
+-                    .stroke(Stroke::new(1.0, GLASS_RIM))
+-                    .corner_radius(CornerRadius::same((18.0 * z) as u8))
++                    .fill(palette(ui.visuals().dark_mode).panel)
++                    .stroke(Stroke::new(1.0, palette(ui.visuals().dark_mode).rim))
++                    .corner_radius(CornerRadius::same((10.0 * z) as u8))
+                     .inner_margin(Margin::same((14.0 * z) as i8))
+                     .shadow(Shadow {
+                         offset: [0, (12.0 * z) as i8],
+@@ -149,33 +149,13 @@ impl ContextMenu {
+                         ui.set_width(WIDTH * z);
+                         ui.spacing_mut().item_spacing = vec2(0.0, 8.0 * z);
+ 
+-                        // Clean iOS sheet header
+-                        let (hdr, _) =
+-                            ui.allocate_exact_size(vec2(WIDTH * z, 20.0 * z), Sense::hover());
+-                        ui.painter().text(
+-                            pos2(hdr.left() + 4.0 * z, hdr.center().y),
+-                            Align2::LEFT_CENTER,
+-                            "GrimCodex",
+-                            FontId::proportional(14.5 * z),
+-                            TEXT,
+-                        );
+-                        ui.painter().text(
+-                            pos2(hdr.right() - 4.0 * z, hdr.center().y),
+-                            Align2::RIGHT_CENTER,
+-                            format!(
+-                                "{}  ·  {}",
+-                                crate::grimcodex::active_backend_label(),
+-                                crate::grimcodex::VERSION
+-                            ),
+-                            FontId::proportional(12.0 * z),
+-                            MUTED,
+-                        );
++                        header(ui, z, crate::grimcodex::active_backend_label());
+ 
+                         // Custom SWF context menu items (if any non-AQW movie adds them)
+                         if !self.items.is_empty() {
+                             let platter_r = CornerRadius::same((12.0 * z) as u8);
+                             Frame::new()
+-                                .fill(PLATTER)
++                                .fill(palette(ui.visuals().dark_mode).surface)
+                                 .corner_radius(platter_r)
+                                 .inner_margin(Margin::symmetric((8.0 * z) as i8, (4.0 * z) as i8))
+                                 .show(ui, |ui| {
+@@ -198,9 +178,11 @@ impl ContextMenu {
+                                 });
+                         }
+ 
+-                        if settings_rows(ui, z, &settings, MENU_ID, &mut changes) {
+-                            item_clicked = true;
+-                        }
++                        egui::ScrollArea::vertical()
++                            .max_height((egui_ctx.content_rect().height() - 100.0 * z).max(100.0))
++                            .show(ui, |ui| {
++                                if settings_rows(ui, z, &settings, MENU_ID, &mut changes) { item_clicked = true; }
++                            });
+                     })
+             });
+ 
+@@ -233,35 +215,43 @@ impl ContextMenu {
+     }
+ }
+ 
+-// --- Apple iOS Dark Mode palette (shared with prompt.rs & grimcodex_menu.rs) -----------------
+-
+-pub(crate) const WIDTH: f32 = 306.0;
+-/// Outer Control Center frosted obsidian sheet (`#18181B` @ 95% alpha).
+-pub(crate) const PANEL: Color32 = Color32::from_rgba_premultiplied(24, 24, 27, 242);
+-/// Subtle 9% white specular glass rim on outer sheet.
+-const GLASS_RIM: Color32 = Color32::from_rgba_premultiplied(255, 255, 255, 24);
+-/// Inactive iOS grouped platter (`#2C2C2E`).
+-const PLATTER: Color32 = Color32::from_rgb(44, 44, 46);
+-/// Hovered inactive platter (`#3A3A3C`).
+-pub(crate) const ROW_HOVER: Color32 = Color32::from_rgb(58, 58, 60);
+-/// Recessed segmented-control well & slider track (`#1C1C1E`).
+-pub(crate) const TRACK: Color32 = Color32::from_rgb(28, 28, 30);
+-/// Hairline inset separator inside platters (`#3D3D41`).
+-pub(crate) const EDGE: Color32 = Color32::from_rgb(61, 61, 65);
+-/// iOS active Control Center platter (`#F2F2F7` light ink surface).
+-const ACTIVE_PLATTER: Color32 = Color32::from_rgb(242, 242, 247);
+-const ACTIVE_PLATTER_HOVER: Color32 = Color32::from_rgb(255, 255, 255);
+-const ACTIVE_INK: Color32 = Color32::from_rgb(20, 20, 22);
+-const ACTIVE_SUBINK: Color32 = Color32::from_rgb(88, 88, 96);
+-/// iOS dark-mode `UISegmentedControl` elevated thumb (`#636366`).
+-const SEGMENT_THUMB: Color32 = Color32::from_rgb(99, 99, 102);
+-/// iOS System Blue (`#0A84FF`) used by prompts & focus rings.
+-pub(crate) const ACCENT: Color32 = Color32::from_rgb(10, 132, 255);
+-/// Primary label (`#F5F5F7`) & secondary label (`#98989F`, >=5.2:1 on `#1C1C1E`/`#2C2C2E`).
+-pub(crate) const TEXT: Color32 = Color32::from_rgb(245, 245, 247);
+-pub(crate) const MUTED: Color32 = Color32::from_rgb(152, 152, 159);
+-
+-pub(crate) const MENU_ID: &str = "menu";
++// Exodus surfaces and purple accent, matching the desktop shell.
++pub(crate) const WIDTH: f32 = 332.0;
++
++#[derive(Clone, Copy)]
++pub(crate) struct Palette {
++    pub panel: Color32, pub rim: Color32, pub surface: Color32,
++    pub hover: Color32, pub track: Color32, pub edge: Color32,
++    pub active: Color32, pub active_hover: Color32, pub ink: Color32,
++    pub subink: Color32, pub thumb: Color32, pub accent: Color32,
++    pub text: Color32, pub muted: Color32,
++}
++
++pub(crate) fn palette(dark: bool) -> Palette {
++    if dark {
++        Palette {
++            panel: Color32::from_rgb(17, 19, 23), rim: Color32::from_rgb(92, 57, 128),
++            surface: Color32::from_rgb(24, 27, 32), hover: Color32::from_rgb(39, 32, 51),
++            track: Color32::from_rgb(13, 15, 18), edge: Color32::from_rgb(48, 52, 59),
++            active: Color32::from_rgb(111, 37, 189), active_hover: Color32::from_rgb(132, 54, 208),
++            ink: Color32::WHITE, subink: Color32::from_rgb(233, 207, 255),
++            thumb: Color32::from_rgb(102, 50, 157), accent: Color32::from_rgb(168, 85, 247),
++            text: Color32::from_rgb(244, 241, 251), muted: Color32::from_rgb(166, 171, 180),
++        }
++    } else {
++        Palette {
++            panel: Color32::from_rgb(250, 248, 253), rim: Color32::from_rgb(192, 165, 218),
++            surface: Color32::WHITE, hover: Color32::from_rgb(239, 229, 250),
++            track: Color32::from_rgb(236, 232, 243), edge: Color32::from_rgb(218, 210, 227),
++            active: Color32::from_rgb(111, 37, 189), active_hover: Color32::from_rgb(132, 54, 208),
++            ink: Color32::WHITE, subink: Color32::from_rgb(243, 225, 255),
++            thumb: Color32::from_rgb(220, 193, 246), accent: Color32::from_rgb(124, 58, 185),
++            text: Color32::from_rgb(35, 27, 49), muted: Color32::from_rgb(105, 96, 119),
++        }
++    }
++}
++
++pub(crate) const MENU_ID: &str = "exodus_menu";
+ 
+ fn graphics_options() -> (&'static [&'static str], &'static [Option<Graphics>]) {
+     #[cfg(target_os = "linux")]
+@@ -283,7 +273,30 @@ fn graphics_options() -> (&'static [&'static str], &'static [Option<Graphics>])
+     );
+ }
+ 
+-/// Renders the iOS Control Center Bento layout.
++/// Renders Exodus settings without changing engine-setting semantics.
++pub(crate) fn header(ui: &mut Ui, z: f32, backend: &str) {
++let (hdr, _) = ui.allocate_exact_size(vec2(WIDTH * z, 40.0 * z), Sense::hover());
++let colors = palette(ui.visuals().dark_mode);
++ui.painter().rect_filled(
++    Rect::from_min_size(hdr.left_top(), vec2(3.0 * z, hdr.height())),
++    CornerRadius::same(2), colors.accent,
++);
++ui.painter().text(pos2(hdr.left() + 12.0 * z, hdr.top() + 10.0 * z),
++    Align2::LEFT_CENTER, "EXODUS", FontId::proportional(16.0 * z), colors.text);
++ui.painter().text(pos2(hdr.left() + 12.0 * z, hdr.top() + 29.0 * z),
++    Align2::LEFT_CENTER, format!("Native Ruffle · {}", backend),
++    FontId::proportional(11.5 * z), colors.muted);
++let badge = Rect::from_min_size(pos2(hdr.right() - 44.0 * z, hdr.top()), vec2(44.0 * z, 20.0 * z));
++ui.painter().rect_filled(badge, CornerRadius::same(5), colors.active);
++ui.painter().text(badge.center(), Align2::CENTER_CENTER, "BETA", FontId::proportional(10.0 * z), colors.ink);
++
++}
++
++fn section_heading(ui: &mut Ui, z: f32, label: &str) {
++    ui.add_space(3.0 * z);
++    ui.label(egui::RichText::new(label).size(10.0 * z).strong().color(palette(ui.visuals().dark_mode).muted));
++}
++
+ pub(crate) fn settings_rows(
+     ui: &mut Ui,
+     z: f32,
+@@ -295,16 +308,17 @@ pub(crate) fn settings_rows(
+     let gap = 8.0 * z;
+     let platter_r = CornerRadius::same((12.0 * z) as u8);
+ 
++    section_heading(ui, z, "PLAYBACK");
+     // --- Row 1: Two Paired iOS Toggle Platters (Smooth Motion & Mute Audio) ------------------
+     let tile_w = (WIDTH * z - gap) * 0.5;
+     let tile_h = 52.0 * z;
+     let (row1, _) = ui.allocate_exact_size(vec2(WIDTH * z, tile_h), Sense::hover());
+ 
+     let smooth_rect = Rect::from_min_size(row1.left_top(), vec2(tile_w, tile_h));
+-    if ios_toggle_platter(
++    if toggle_card(
+         ui,
+         z,
+-        Id::new(("ios_smooth", id)),
++        Id::new(("exodus_smooth", id)),
+         smooth_rect,
+         "Smooth Motion",
+         if settings.interpolation { "On" } else { "Off" },
+@@ -318,10 +332,10 @@ pub(crate) fn settings_rows(
+         pos2(row1.left() + tile_w + gap, row1.top()),
+         vec2(tile_w, tile_h),
+     );
+-    if ios_toggle_platter(
++    if toggle_card(
+         ui,
+         z,
+-        Id::new(("ios_mute", id)),
++        Id::new(("exodus_mute", id)),
+         mute_rect,
+         "Mute Audio",
+         if settings.muted { "Muted" } else { "Off" },
+@@ -333,9 +347,10 @@ pub(crate) fn settings_rows(
+         changes.push(Setting::Mute(!settings.muted));
+     }
+ 
++    section_heading(ui, z, "DISPLAY & FRAME PACING");
+     // --- Row 2: Display & Pacing Platter (Inset Grouped Card with iOS Segmented Controls) ----
+     Frame::new()
+-        .fill(PLATTER)
++        .fill(palette(ui.visuals().dark_mode).surface)
+         .corner_radius(platter_r)
+         .inner_margin(Margin::symmetric((10.0 * z) as i8, (8.0 * z) as i8))
+         .show(ui, |ui| {
+@@ -343,7 +358,7 @@ pub(crate) fn settings_rows(
+             ui.set_width(inner_w);
+             ui.spacing_mut().item_spacing = vec2(0.0, 4.0 * z);
+ 
+-            if let Some(pct) = ios_scale_row(
++            if let Some(pct) = scale_row(
+                 ui,
+                 z,
+                 inner_w,
+@@ -360,7 +375,7 @@ pub(crate) fn settings_rows(
+                     .iter()
+                     .position(|&v| v == settings.graphics)
+                     .unwrap_or(0);
+-                if let Some(picked) = ios_segmented_row(
++                if let Some(picked) = segmented_row(
+                     ui,
+                     z,
+                     inner_w,
+@@ -376,7 +391,7 @@ pub(crate) fn settings_rows(
+             if settings.interpolation {
+                 inset_hairline(ui, z, inner_w);
+                 let pacing_idx = if settings.uncapped { 1 } else { 0 };
+-                if let Some(picked) = ios_segmented_row(
++                if let Some(picked) = segmented_row(
+                     ui,
+                     z,
+                     inner_w,
+@@ -399,63 +414,29 @@ pub(crate) fn settings_rows(
+             }
+         });
+ 
+-    // --- Row 3: Asymmetric Bento Bottom (Wide Memory Capsule + Stacked FPS / Clean Pills) ----
+-    let bento_h = 68.0 * z;
+-    let right_w = 96.0 * z;
+-    let left_w = WIDTH * z - right_w - gap;
+-    let (row3, _) = ui.allocate_exact_size(vec2(WIDTH * z, bento_h), Sense::hover());
+-
+-    let mem_open_key = Id::new(("ios_mem_limit_open", id));
++    section_heading(ui, z, "MEMORY & OVERLAY");
++    let (mem_rect, _) = ui.allocate_exact_size(vec2(WIDTH * z, 68.0 * z), Sense::hover());
++    let mem_open_key = Id::new(("exodus_mem_limit_open", id));
+     let mut mem_limit_open = ui.data(|data| data.get_temp::<bool>(mem_open_key)).unwrap_or(false);
+-
+-    let mem_rect = Rect::from_min_size(row3.left_top(), vec2(left_w, bento_h));
+-    if memory_bento_platter(
+-        ui,
+-        z,
+-        Id::new(("ios_mem_platter", id)),
+-        mem_rect,
+-        settings.memory_limit_mb,
+-        mem_limit_open,
+-    ) {
++    if memory_card(ui, z, Id::new(("exodus_memory", id)), mem_rect, settings.memory_limit_mb, mem_limit_open) {
+         mem_limit_open = !mem_limit_open;
+         ui.data_mut(|data| data.insert_temp(mem_open_key, mem_limit_open));
+     }
+-
+-    let pill_h = (bento_h - gap) * 0.5;
+-    let fps_rect = Rect::from_min_size(
+-        pos2(row3.left() + left_w + gap, row3.top()),
+-        vec2(right_w, pill_h),
+-    );
+-    if ios_mini_pill(
+-        ui,
+-        z,
+-        Id::new(("ios_fps_pill", id)),
+-        fps_rect,
+-        "Show FPS",
+-        settings.show_fps,
+-    ) {
++    let action_w = (WIDTH * z - gap) * 0.5;
++    let (actions, _) = ui.allocate_exact_size(vec2(WIDTH * z, 32.0 * z), Sense::hover());
++    let fps_rect = Rect::from_min_size(actions.left_top(), vec2(action_w, actions.height()));
++    if action_button(ui, z, Id::new(("exodus_fps", id)), fps_rect, "Show FPS", settings.show_fps) {
+         changes.push(Setting::ShowFps(!settings.show_fps));
+     }
+-
+-    let clean_rect = Rect::from_min_size(
+-        pos2(row3.left() + left_w + gap, row3.top() + pill_h + gap),
+-        vec2(right_w, pill_h),
+-    );
+-    if ios_mini_pill(
+-        ui,
+-        z,
+-        Id::new(("ios_clean_pill", id)),
+-        clean_rect,
+-        "Clean RAM",
+-        false,
+-    ) {
++    let clean_rect = Rect::from_min_size(pos2(actions.left() + action_w + gap, actions.top()), vec2(action_w, actions.height()));
++    if action_button(ui, z, Id::new(("exodus_cleanup", id)), clean_rect, "Release cache", false) {
+         changes.push(Setting::FreeMemory);
+     }
+ 
+     // Expandable iOS Memory Limit picker platter when the "Limit: ... v" chip is opened
+     if mem_limit_open {
+         Frame::new()
+-            .fill(PLATTER)
++            .fill(palette(ui.visuals().dark_mode).surface)
+             .corner_radius(platter_r)
+             .inner_margin(Margin::symmetric((10.0 * z) as i8, (8.0 * z) as i8))
+             .show(ui, |ui| {
+@@ -486,7 +467,7 @@ enum TileGlyph {
+ }
+ 
+ #[allow(clippy::too_many_arguments)]
+-fn ios_toggle_platter(
++fn toggle_card(
+     ui: &mut Ui,
+     z: f32,
+     id: Id,
+@@ -501,15 +482,15 @@ fn ios_toggle_platter(
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     }
+     let t = ui.ctx().animate_bool_responsive(id, active);
+-    let base_inactive = if resp.hovered() { ROW_HOVER } else { PLATTER };
++    let base_inactive = if resp.hovered() { palette(ui.visuals().dark_mode).hover } else { palette(ui.visuals().dark_mode).surface };
+     let base_active = if resp.hovered() {
+-        ACTIVE_PLATTER_HOVER
++        palette(ui.visuals().dark_mode).active_hover
+     } else {
+-        ACTIVE_PLATTER
++        palette(ui.visuals().dark_mode).active
+     };
+     let fill = lerp_color(base_inactive, base_active, t);
+-    let fg = lerp_color(TEXT, ACTIVE_INK, t);
+-    let sub_fg = lerp_color(MUTED, ACTIVE_SUBINK, t);
++    let fg = lerp_color(palette(ui.visuals().dark_mode).text, palette(ui.visuals().dark_mode).ink, t);
++    let sub_fg = lerp_color(palette(ui.visuals().dark_mode).muted, palette(ui.visuals().dark_mode).subink, t);
+     let icon_bg = lerp_color(
+         Color32::from_rgba_premultiplied(255, 255, 255, 20),
+         Color32::from_rgba_premultiplied(20, 20, 22, 22),
+@@ -604,11 +585,11 @@ fn inset_hairline(ui: &mut Ui, z: f32, width: f32) {
+     ui.painter().hline(
+         (rect.left() + 4.0 * z)..=rect.right(),
+         rect.center().y,
+-        Stroke::new(1.0, EDGE),
++        Stroke::new(1.0, palette(ui.visuals().dark_mode).edge),
+     );
+ }
+ 
+-fn ios_scale_row(
++fn scale_row(
+     ui: &mut Ui,
+     z: f32,
+     width: f32,
+@@ -621,7 +602,7 @@ fn ios_scale_row(
+         Align2::LEFT_CENTER,
+         "Scale",
+         FontId::proportional(13.0 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+ 
+     let ctrl_w = 178.0 * z;
+@@ -631,7 +612,7 @@ fn ios_scale_row(
+     );
+     let radius = CornerRadius::same((7.0 * z) as u8);
+     let thumb_r = CornerRadius::same((5.5 * z) as u8);
+-    ui.painter().rect_filled(rect, radius, TRACK);
++    ui.painter().rect_filled(rect, radius, palette(ui.visuals().dark_mode).track);
+ 
+     let step_w = 42.0 * z;
+     let minus_rect = Rect::from_min_size(rect.left_top(), vec2(step_w, rect.height()));
+@@ -657,9 +638,9 @@ fn ios_scale_row(
+     // Hairline separators for − | 95% | +
+     let div_y = (rect.top() + 5.0 * z)..=(rect.bottom() - 5.0 * z);
+     ui.painter()
+-        .vline(minus_rect.right(), div_y.clone(), Stroke::new(1.0, EDGE));
++        .vline(minus_rect.right(), div_y.clone(), Stroke::new(1.0, palette(ui.visuals().dark_mode).edge));
+     ui.painter()
+-        .vline(plus_rect.left(), div_y, Stroke::new(1.0, EDGE));
++        .vline(plus_rect.left(), div_y, Stroke::new(1.0, palette(ui.visuals().dark_mode).edge));
+ 
+     if minus_resp.hovered() && can_dec {
+         ui.painter().rect_filled(
+@@ -678,12 +659,12 @@ fn ios_scale_row(
+ 
+     // Vector − and + glyphs
+     let minus_col = if can_dec {
+-        TEXT
++        palette(ui.visuals().dark_mode).text
+     } else {
+         Color32::from_rgb(82, 82, 88)
+     };
+     let plus_col = if can_inc {
+-        TEXT
++        palette(ui.visuals().dark_mode).text
+     } else {
+         Color32::from_rgb(82, 82, 88)
+     };
+@@ -711,7 +692,7 @@ fn ios_scale_row(
+     );
+ 
+     // Center editable percentage inside the segmented pill
+-    let key = Id::new(("ios_scale_input", id.to_owned()));
++    let key = Id::new(("exodus_scale_input", id.to_owned()));
+     let mut text = ui
+         .data(|data| data.get_temp::<String>(key))
+         .unwrap_or_else(|| current_percent.to_string());
+@@ -720,7 +701,7 @@ fn ios_scale_row(
+         pos2(center_rect.left() + 14.0 * z, center_rect.top()),
+         vec2((center_rect.width() - 36.0 * z).max(24.0), center_rect.height()),
+     );
+-    let edit_id = Id::new(("ios_scale_edit", id));
++    let edit_id = Id::new(("exodus_scale_edit", id));
+     let response = ui.put(
+         edit_rect,
+         egui::TextEdit::singleline(&mut text)
+@@ -739,7 +720,7 @@ fn ios_scale_row(
+         ui.painter().rect_stroke(
+             center_rect.shrink(1.5 * z),
+             thumb_r,
+-            Stroke::new(1.0, ACCENT),
++            Stroke::new(1.0, palette(ui.visuals().dark_mode).accent),
+             StrokeKind::Inside,
+         );
+     }
+@@ -749,7 +730,7 @@ fn ios_scale_row(
+         Align2::RIGHT_CENTER,
+         "%",
+         FontId::proportional(12.0 * z),
+-        MUTED,
++        palette(ui.visuals().dark_mode).muted,
+     );
+ 
+     text.retain(|c| c.is_ascii_digit());
+@@ -789,7 +770,7 @@ fn ios_scale_row(
+     applied
+ }
+ 
+-fn ios_segmented_row(
++fn segmented_row(
+     ui: &mut Ui,
+     z: f32,
+     width: f32,
+@@ -804,7 +785,7 @@ fn ios_segmented_row(
+         Align2::LEFT_CENTER,
+         label,
+         FontId::proportional(13.0 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+ 
+     let seg_w = if options.len() >= 4 {
+@@ -816,10 +797,10 @@ fn ios_segmented_row(
+         pos2(row.right() - seg_w, row.top() + 1.5 * z),
+         pos2(row.right(), row.bottom() - 1.5 * z),
+     );
+-    ios_segmented_control(ui, z, id, seg_rect, options, selected)
++    segmented_control(ui, z, id, seg_rect, options, selected)
+ }
+ 
+-fn ios_segmented_control(
++fn segmented_control(
+     ui: &mut Ui,
+     z: f32,
+     id: &str,
+@@ -828,7 +809,7 @@ fn ios_segmented_control(
+     selected: usize,
+ ) -> Option<usize> {
+     let radius = CornerRadius::same((7.0 * z) as u8);
+-    ui.painter().rect_filled(rect, radius, TRACK);
++    ui.painter().rect_filled(rect, radius, palette(ui.visuals().dark_mode).track);
+ 
+     let n = options.len().max(1) as f32;
+     let cell_w = rect.width() / n;
+@@ -847,7 +828,7 @@ fn ios_segmented_control(
+             ui.painter().vline(
+                 cell.left(),
+                 (cell.top() + 5.0 * z)..=(cell.bottom() - 5.0 * z),
+-                Stroke::new(1.0, EDGE),
++                Stroke::new(1.0, palette(ui.visuals().dark_mode).edge),
+             );
+         }
+ 
+@@ -856,7 +837,7 @@ fn ios_segmented_control(
+         let thumb_r = CornerRadius::same((5.5 * z) as u8);
+         if active > 0.01 {
+             ui.painter()
+-                .rect_filled(thumb, thumb_r, SEGMENT_THUMB.gamma_multiply(active));
++                .rect_filled(thumb, thumb_r, palette(ui.visuals().dark_mode).thumb.gamma_multiply(active));
+         } else if resp.hovered() {
+             ui.painter()
+                 .rect_filled(thumb, thumb_r, Color32::from_rgba_premultiplied(255, 255, 255, 12));
+@@ -867,7 +848,7 @@ fn ios_segmented_control(
+             Align2::CENTER_CENTER,
+             *option,
+             FontId::proportional(if options.len() >= 4 { 11.2 * z } else { 12.0 * z }),
+-            if i == selected { TEXT } else { MUTED },
++            if i == selected { palette(ui.visuals().dark_mode).text } else { palette(ui.visuals().dark_mode).muted },
+         );
+ 
+         if resp.clicked() && i != selected {
+@@ -879,7 +860,7 @@ fn ios_segmented_control(
+ 
+ /// Draws the wide Memory Bento Platter with a clickable `Limit: ... v` dropdown chip;
+ /// returns `true` when the chip was clicked to toggle the limit picker platter.
+-fn memory_bento_platter(
++fn memory_card(
+     ui: &mut Ui,
+     z: f32,
+     id: Id,
+@@ -888,7 +869,7 @@ fn memory_bento_platter(
+     open: bool,
+ ) -> bool {
+     let radius = CornerRadius::same((12.0 * z) as u8);
+-    ui.painter().rect_filled(rect, radius, PLATTER);
++    ui.painter().rect_filled(rect, radius, palette(ui.visuals().dark_mode).surface);
+ 
+     let now_mb = crate::grimcodex::memory_now_mb();
+     let pad = 10.0 * z;
+@@ -910,14 +891,14 @@ fn memory_bento_platter(
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     }
+     let chip_fill = if open || chip_resp.hovered() {
+-        SEGMENT_THUMB
++        palette(ui.visuals().dark_mode).thumb
+     } else {
+-        TRACK
++        palette(ui.visuals().dark_mode).track
+     };
+     let chip_fg = if open || limit_mb > 0 || chip_resp.hovered() {
+-        TEXT
++        palette(ui.visuals().dark_mode).text
+     } else {
+-        MUTED
++        palette(ui.visuals().dark_mode).muted
+     };
+     ui.painter().rect_filled(
+         chip_rect,
+@@ -948,9 +929,9 @@ fn memory_bento_platter(
+     ui.painter().text(
+         pos2(rect.left() + pad, chip_rect.center().y),
+         Align2::LEFT_CENTER,
+-        format!("RAM {now_mb} MB"),
++        format!("App memory {now_mb} MB"),
+         FontId::proportional(12.5 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+ 
+     // iOS capsule brightness/volume-style smooth bar along the bottom of the platter
+@@ -959,7 +940,7 @@ fn memory_bento_platter(
+         pos2(rect.right() - pad, rect.bottom() - 12.0 * z),
+     );
+     let bar_r = CornerRadius::same((5.0 * z) as u8);
+-    ui.painter().rect_filled(bar_rect, bar_r, TRACK);
++    ui.painter().rect_filled(bar_rect, bar_r, palette(ui.visuals().dark_mode).track);
+ 
+     let denom = if limit_mb > 0 { limit_mb as f32 } else { 2048.0 };
+     let frac = (now_mb as f32 / denom).clamp(0.04, 1.0);
+@@ -970,7 +951,7 @@ fn memory_bento_platter(
+     let bar_color = if limit_mb > 0 && frac >= 0.88 {
+         Color32::from_rgb(255, 159, 10)
+     } else {
+-        ACTIVE_PLATTER
++        palette(ui.visuals().dark_mode).active
+     };
+     ui.painter().rect_filled(fill_rect, bar_r, bar_color);
+ 
+@@ -994,7 +975,7 @@ fn memory_limit_picker(
+         _ => 4,
+     };
+     let (seg_rect, _) = ui.allocate_exact_size(vec2(width, 26.0 * z), Sense::hover());
+-    let mut picked = match ios_segmented_control(ui, z, id, seg_rect, &OPTIONS, selected) {
++    let mut picked = match segmented_control(ui, z, id, seg_rect, &OPTIONS, selected) {
+         Some(0) => Some((0, true)),
+         Some(1) => Some((1024, true)),
+         Some(2) => Some((2048, true)),
+@@ -1014,20 +995,20 @@ fn memory_limit_picker(
+     picked
+ }
+ 
+-fn ios_mini_pill(ui: &mut Ui, z: f32, id: Id, rect: Rect, label: &str, active: bool) -> bool {
++fn action_button(ui: &mut Ui, z: f32, id: Id, rect: Rect, label: &str, active: bool) -> bool {
+     let resp = ui.interact(rect, id, Sense::click());
+     if resp.hovered() {
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     }
+     let t = ui.ctx().animate_bool_responsive(id, active);
+-    let inactive_fill = if resp.hovered() { ROW_HOVER } else { PLATTER };
++    let inactive_fill = if resp.hovered() { palette(ui.visuals().dark_mode).hover } else { palette(ui.visuals().dark_mode).surface };
+     let active_fill = if resp.hovered() {
+-        ACTIVE_PLATTER_HOVER
++        palette(ui.visuals().dark_mode).active_hover
+     } else {
+-        ACTIVE_PLATTER
++        palette(ui.visuals().dark_mode).active
+     };
+     let fill = lerp_color(inactive_fill, active_fill, t);
+-    let fg = lerp_color(TEXT, ACTIVE_INK, t);
++    let fg = lerp_color(palette(ui.visuals().dark_mode).text, palette(ui.visuals().dark_mode).ink, t);
+ 
+     ui.painter()
+         .rect_filled(rect, CornerRadius::same((10.0 * z) as u8), fill);
+@@ -1064,7 +1045,7 @@ fn fps_limit_section(
+             focus_number_row(ui, id);
+         }
+     });
+-    let mut picked = match ios_segmented_row(ui, z, width, id, "FPS Cap", &OPTIONS, selected) {
++    let mut picked = match segmented_row(ui, z, width, id, "FPS Cap", &OPTIONS, selected) {
+         Some(0) => Some((FpsLimit::Off, true)),
+         Some(1) => Some((FpsLimit::Screen, true)),
+         Some(2) => Some((FpsLimit::Fixed(120), true)),
+@@ -1085,7 +1066,7 @@ fn fps_limit_section(
+ }
+ 
+ fn focus_number_row(ui: &Ui, id: &str) {
+-    ui.data_mut(|data| data.insert_temp(Id::new(("grimcodex_number_focus", id)), true));
++    ui.data_mut(|data| data.insert_temp(Id::new(("exodus_number_focus", id)), true));
+ }
+ 
+ #[allow(clippy::too_many_arguments)]
+@@ -1105,24 +1086,24 @@ fn number_row(
+         Align2::LEFT_CENTER,
+         title,
+         FontId::proportional(12.5 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+     let field = Rect::from_min_size(
+         pos2(rect.right() - 68.0 * z, rect.top() + 2.0 * z),
+         vec2(68.0 * z, 24.0 * z),
+     );
+     let field_r = CornerRadius::same((6.0 * z) as u8);
+-    ui.painter().rect_filled(field, field_r, TRACK);
++    ui.painter().rect_filled(field, field_r, palette(ui.visuals().dark_mode).track);
+     ui.painter().text(
+         pos2(field.left() - 8.0 * z, rect.center().y),
+         Align2::RIGHT_CENTER,
+         hint,
+         FontId::proportional(11.0 * z),
+-        MUTED,
++        palette(ui.visuals().dark_mode).muted,
+     );
+-    let key = Id::new(("grimcodex_number", id));
+-    let edit_id = Id::new(("grimcodex_number_edit", id));
+-    let focus_key = Id::new(("grimcodex_number_focus", id));
++    let key = Id::new(("exodus_number", id));
++    let edit_id = Id::new(("exodus_number_edit", id));
++    let focus_key = Id::new(("exodus_number_focus", id));
+     let wants_focus = ui.data(|data| data.get_temp::<bool>(focus_key)).is_some();
+     if wants_focus {
+         ui.data_mut(|data| {
+@@ -1148,7 +1129,7 @@ fn number_row(
+     let edit_has_focus = ui.memory(|mem| mem.has_focus(edit_id));
+     if edit_has_focus {
+         ui.painter()
+-            .rect_stroke(field, field_r, Stroke::new(1.0, ACCENT), StrokeKind::Inside);
++            .rect_stroke(field, field_r, Stroke::new(1.0, palette(ui.visuals().dark_mode).accent), StrokeKind::Inside);
+     }
+     if wants_focus {
+         response.request_focus();
+@@ -1188,10 +1169,10 @@ fn number_row(
+ }
+ 
+ pub(crate) fn panel_style(style: &mut Style) {
+-    style.visuals.override_text_color = Some(TEXT);
+-    style.visuals.selection.bg_fill = ACCENT.gamma_multiply(0.35);
+-    style.visuals.selection.stroke = Stroke::new(1.0, ACCENT);
+-    style.visuals.text_cursor.stroke = Stroke::new(1.5, ACCENT);
++    style.visuals.override_text_color = Some(palette(style.visuals.dark_mode).text);
++    style.visuals.selection.bg_fill = palette(style.visuals.dark_mode).accent.gamma_multiply(0.35);
++    style.visuals.selection.stroke = Stroke::new(1.0, palette(style.visuals.dark_mode).accent);
++    style.visuals.text_cursor.stroke = Stroke::new(1.5, palette(style.visuals.dark_mode).accent);
+     style.spacing.button_padding = vec2(0.0, 0.0);
+     style.interaction.selectable_labels = false;
+ }
+@@ -1201,7 +1182,7 @@ pub(crate) fn action_row(ui: &mut Ui, z: f32, title: &str, right: Option<&str>)
+     let (rect, response) = ui.allocate_exact_size(vec2(w, 28.0 * z), Sense::click());
+     if response.hovered() {
+         ui.painter()
+-            .rect_filled(rect, CornerRadius::same((6.0 * z) as u8), ROW_HOVER);
++            .rect_filled(rect, CornerRadius::same((6.0 * z) as u8), palette(ui.visuals().dark_mode).hover);
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     }
+     ui.painter().text(
+@@ -1209,7 +1190,7 @@ pub(crate) fn action_row(ui: &mut Ui, z: f32, title: &str, right: Option<&str>)
+         Align2::LEFT_CENTER,
+         title,
+         FontId::proportional(13.0 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+     if let Some(right) = right {
+         ui.painter().text(
+@@ -1217,7 +1198,7 @@ pub(crate) fn action_row(ui: &mut Ui, z: f32, title: &str, right: Option<&str>)
+             Align2::RIGHT_CENTER,
+             right,
+             FontId::proportional(12.0 * z),
+-            MUTED,
++            palette(ui.visuals().dark_mode).muted,
+         );
+     }
+     response
+@@ -1240,3 +1221,51 @@ fn set_menu_style(style: &mut Style) {
+     style.visuals.widgets.inactive.weak_bg_fill = Color32::TRANSPARENT;
+     style.visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+ }
++
++#[cfg(test)]
++mod exodus_tests {
++    use super::*;
++
++    #[test]
++    fn exodus_header_and_settings_fit_both_themes() {
++        for dark in [false, true] {
++            for (width, height) in [(960.0, 620.0), (640.0, 400.0), (1920.0, 1080.0)] {
++                let ctx = egui::Context::default();
++                ctx.set_theme(if dark { egui::Theme::Dark } else { egui::Theme::Light });
++                let settings = MenuSettings {
++                    interpolation: true, graphics: None, graphics_choice: true,
++                    show_fps: false, muted: false, update_reminders: false,
++                    uncapped: true, fps_limit: FpsLimit::Fixed(60),
++                    performance: crate::grimcodex::Performance::Off,
++                    render_scale_percent: 100, memory_limit_mb: 0,
++                };
++                let mut labels = String::new();
++                for _ in 0..3 {
++                    let input = egui::RawInput {
++                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, height))),
++                        ..Default::default()
++                    };
++                    let mut output = ctx.run_ui(input, |ui| {
++                        let z = (height / 720.0_f32).clamp(0.82, 1.0);
++                        ui.set_width(WIDTH * z);
++                        header(ui, z, "DirectX 12");
++                        egui::ScrollArea::vertical().max_height(height - 70.0).show(ui, |ui| {
++                            let mut changes = Vec::new();
++                            settings_rows(ui, z, &settings, MENU_ID, &mut changes);
++                            assert!(changes.is_empty());
++                            assert!(ui.min_rect().width() <= WIDTH * z + 2.0);
++                        });
++                    });
++                    for shape in &output.shapes {
++                        if let egui::epaint::Shape::Text(text) = &shape.shape {
++                            labels.push_str(&text.galley.job.text);
++                        }
++                    }
++                    output.textures_delta.clear();
++                }
++                assert!(labels.contains("EXODUS") && labels.contains("BETA"));
++                assert!(labels.contains("Release cache"));
++            }
++        }
++    }
++}
+diff --git a/engine/ruffle/desktop/src/gui/controller.rs b/engine/ruffle/desktop/src/gui/controller.rs
+index a2cb1f1..efb9557 100644
+--- a/engine/ruffle/desktop/src/gui/controller.rs
++++ b/engine/ruffle/desktop/src/gui/controller.rs
+@@ -90,6 +90,7 @@ pub struct GuiController {
+     #[cfg_attr(not(windows), allow(dead_code))]
+     embedded: bool,
+     theme_controller: ThemeController,
++    host_theme: Option<Theme>,
+     #[cfg(feature = "tracy_images")]
+     tracy_frame_captures: crate::tracy::FrameCapturesHolder,
+ }
+@@ -309,15 +310,29 @@ impl GuiController {
+             last_idle_cursor: None,
+             embedded: preferences.cli.parent_hwnd.is_some(),
+             theme_controller,
++            host_theme: None,
+             #[cfg(feature = "tracy_images")]
+             tracy_frame_captures,
+         })
+     }
+ 
+     pub fn set_theme(&self, theme: Theme) {
++        if self.host_theme.is_some() { return; }
+         self.theme_controller.set_theme(theme);
+     }
+ 
++    pub fn set_host_theme(&mut self, light: bool) {
++        let theme = if light { egui::Theme::Light } else { egui::Theme::Dark };
++        self.host_theme = Some(if light { Theme::Light } else { Theme::Dark });
++        self.egui_winit.egui_ctx().set_theme(theme);
++        self.window.request_redraw();
++    }
++
++    #[cfg(feature = "exodus-test-hooks")]
++    pub fn host_theme_label(&self) -> &'static str {
++        match self.host_theme { Some(Theme::Light) => "light", Some(Theme::Dark) => "dark", None => "system" }
++    }
++
+     pub fn descriptors(&self) -> &Arc<Descriptors> {
+         &self.descriptors
+     }
+@@ -812,7 +827,8 @@ impl GuiController {
+ 
+     /// AQW build: see `RuffleGui::offer_interpolation_restart`.
+     pub fn offer_interpolation_restart(&mut self, wanted: bool) {
+-        self.gui.offer_interpolation_restart(wanted);
++        // The host owns restart and running-bot confirmation in embedded mode.
++        self.gui.offer_interpolation_restart(wanted && !self.embedded);
+         self.window.request_redraw();
+     }
+ 
+@@ -1025,7 +1041,7 @@ fn present_frame(
+ ) {
+     // The UI's texture changes first (a font atlas, say): a frame that can't be drawn must not
+     // lose them, or the menus would show missing or garbled text until egui remade them.
+-    if ruffle_render_wgpu::is_device_lost() {
++    if descriptors.errors.is_device_lost() {
+         if !frame.textures_delta.free.is_empty() {
+             let mut guard = lock(egui_renderer);
+             free_textures(&mut guard, &mut frame);
+@@ -1477,7 +1493,7 @@ fn aqw_warn_vulkan_fallback(
+     });
+     window.set_title(&crate::window_title());
+ 
+-    let marker = preferences.cli.config.join("grimcodex-vulkan-warning-shown");
++    let marker = preferences.cli.config.join("exodus-vulkan-warning-shown");
+     if marker.exists() {
+         return;
+     }
+@@ -1496,7 +1512,7 @@ fn fps_counter(ctx: &egui::Context, top: f64) -> usize {
+     let fps = f32::from_bits(crate::grimcodex::SHOWN_FPS.load(std::sync::atomic::Ordering::Relaxed));
+     let mem_mb = crate::grimcodex::memory_now_mb();
+     let text = format!("{fps:.0} FPS  ·  {mem_mb} MB");
+-    let painter = ctx.layer_painter(LayerId::new(Order::Background, Id::new("grimcodex_fps")));
++    let painter = ctx.layer_painter(LayerId::new(Order::Background, Id::new("exodus_fps")));
+     let galley = painter.layout_no_wrap(
+         text,
+         FontId::proportional(12.0),
+diff --git a/engine/ruffle/desktop/src/gui/death_overlay.rs b/engine/ruffle/desktop/src/gui/death_overlay.rs
+index c21fc6e..1f488a6 100644
+--- a/engine/ruffle/desktop/src/gui/death_overlay.rs
++++ b/engine/ruffle/desktop/src/gui/death_overlay.rs
+@@ -113,7 +113,7 @@ impl DeathOverlay {
+         }
+ 
+         let painter = egui_ctx
+-            .layer_painter(LayerId::new(Order::Middle, Id::new("grimcodex_death_overlay")))
++            .layer_painter(LayerId::new(Order::Middle, Id::new("exodus_death_overlay")))
+             .with_clip_rect(screen);
+ 
+         // 1. Signature Elden Ring central dark horizontal band (no full-screen dark filter).
+diff --git a/engine/ruffle/desktop/src/gui/emoji_overlay.rs b/engine/ruffle/desktop/src/gui/emoji_overlay.rs
+index 98393ab..114afc9 100644
+--- a/engine/ruffle/desktop/src/gui/emoji_overlay.rs
++++ b/engine/ruffle/desktop/src/gui/emoji_overlay.rs
+@@ -520,7 +520,7 @@ impl EmojiOverlay {
+                 let screen = egui_ctx.content_rect();
+                 let base_painter = egui_ctx.layer_painter(LayerId::new(
+                     Order::Middle,
+-                    Id::new("grimcodex_emoji_overlay"),
++                    Id::new("exodus_emoji_overlay"),
+                 ));
+ 
+                 let clipped = base_painter.with_clip_rect(screen);
+@@ -688,7 +688,7 @@ impl EmojiOverlay {
+ 
+                 let mut clicked_pos: Option<usize> = None;
+ 
+-                Area::new(Id::new("grimcodex_emoji_autocomplete"))
++                Area::new(Id::new("exodus_emoji_autocomplete"))
+                     .order(Order::Foreground)
+                     .fixed_pos(pos2(popup_x, popup_y))
+                     .interactable(true)
+diff --git a/engine/ruffle/desktop/src/gui/grimcodex_menu.rs b/engine/ruffle/desktop/src/gui/grimcodex_menu.rs
+index fc4fd07..9ad15d0 100644
+--- a/engine/ruffle/desktop/src/gui/grimcodex_menu.rs
++++ b/engine/ruffle/desktop/src/gui/grimcodex_menu.rs
+@@ -4,7 +4,7 @@
+ 
+ use crate::custom_event::RuffleEvent;
+ use crate::gui::context_menu::*;
+-use crate::grimcodex::{MenuSettings, VERSION};
++use crate::grimcodex::{MenuSettings};
+ use egui::*;
+ use winit::event_loop::EventLoopProxy;
+ 
+@@ -23,16 +23,16 @@ pub fn contents(ui: &mut Ui, event_loop: &EventLoopProxy<RuffleEvent>) {
+     ui.painter().text(
+         pos2(rect.left() + 4.0 * z, rect.center().y),
+         Align2::LEFT_CENTER,
+-        "GrimCodex Ruffle",
++        "Exodus Native Ruffle",
+         FontId::proportional(16.0 * z),
+-        TEXT,
++        palette(ui.visuals().dark_mode).text,
+     );
+     ui.painter().text(
+         pos2(rect.right() - 4.0 * z, rect.center().y),
+         Align2::RIGHT_CENTER,
+-        format!("v{VERSION}"),
++        "BETA",
+         FontId::proportional(12.0 * z),
+-        MUTED,
++        palette(ui.visuals().dark_mode).muted,
+     );
+     ui.add_space(4.0 * z);
+ 
+@@ -51,7 +51,7 @@ pub fn menu_button(ui: &mut Ui, event_loop: &EventLoopProxy<RuffleEvent>) {
+     // on any click inside it unless told otherwise). `contents` closes it after a change.
+     let config = egui::containers::menu::MenuConfig::new()
+         .close_behavior(egui::containers::PopupCloseBehavior::CloseOnClickOutside);
+-    egui::containers::menu::MenuButton::new("GrimCodex Ruffle")
++    egui::containers::menu::MenuButton::new("Exodus Native Ruffle")
+         .config(config)
+         .ui(ui, |ui| contents(ui, event_loop));
+ }
+diff --git a/engine/ruffle/desktop/src/gui/join_autocomplete.rs b/engine/ruffle/desktop/src/gui/join_autocomplete.rs
+index ea13547..bc9f87f 100644
+--- a/engine/ruffle/desktop/src/gui/join_autocomplete.rs
++++ b/engine/ruffle/desktop/src/gui/join_autocomplete.rs
+@@ -354,7 +354,7 @@ impl JoinAutocomplete {
+         let visible_end = (visible_start + visible_count).min(total);
+         let mut clicked_pos: Option<usize> = None;
+ 
+-        Area::new(Id::new("grimcodex_join_autocomplete"))
++        Area::new(Id::new("exodus_join_autocomplete"))
+             .order(Order::Foreground)
+             .fixed_pos(pos2(popup_x, popup_y))
+             .interactable(true)
+diff --git a/engine/ruffle/desktop/src/gui/prompt.rs b/engine/ruffle/desktop/src/gui/prompt.rs
+index 2066485..6336499 100644
+--- a/engine/ruffle/desktop/src/gui/prompt.rs
++++ b/engine/ruffle/desktop/src/gui/prompt.rs
+@@ -4,7 +4,7 @@
+ //! handler was never shown (see `gui::RuffleGui::ask_graphics_restart`), and those from
+ //! background threads could open behind the game.
+ 
+-use crate::gui::context_menu::{ACCENT, EDGE, MUTED, PANEL, ROW_HOVER, TEXT, TRACK, panel_style};
++use crate::gui::context_menu::{palette, panel_style};
+ use crate::grimcodex::{Graphics, Notice};
+ use egui::{
+     Align2, Color32, CornerRadius, FontId, Frame, Id, Key, Label, Layout, Margin, Modal,
+@@ -56,7 +56,7 @@ impl Prompt {
+         let name = choice.map_or("automatic", Graphics::name);
+         Self {
+             title: "Restart Engine?".to_string(),
+-            body: format!("GrimCodex Ruffle will restart to use {name} graphics."),
++            body: format!("Exodus Native Ruffle will restart to use {name} graphics."),
+             hint: Some(if cfg!(windows) {
+                 "You can switch again any time: right-click the game."
+             } else {
+@@ -74,7 +74,7 @@ impl Prompt {
+     pub fn interpolation_restart() -> Self {
+         Self {
+             title: "Want full speed? Restart the Engine".to_string(),
+-            body: "With frame interpolation active, restarting moves GrimCodex Ruffle's rendering to a second processor thread making crowded rooms much smoother. It still runs fine without a restart, just a bit slower, and restarting will log you out".to_string(),
++            body: "With frame interpolation active, restarting moves Exodus Native Ruffle's rendering to a second processor thread making crowded rooms much smoother. It still runs fine without a restart, just a bit slower, and restarting will log you out".to_string(),
+             hint: None,
+             buttons: vec![("Restart", Some(Action::Restart)), ("Later", None)],
+             links: Vec::new(),
+@@ -91,7 +91,7 @@ impl Prompt {
+     pub fn notice(notice: Notice) -> Self {
+         match notice {
+             Notice::UpdateAvailable { latest, current } => Self {
+-                title: format!("GrimCodex Ruffle {latest} is available"),
++                title: format!("Exodus Native Ruffle {latest} is available"),
+                 body: format!("You have {current}."),
+                 hint: None,
+                 buttons: vec![("OK", None)],
+@@ -99,19 +99,19 @@ impl Prompt {
+                 asked: false,
+             },
+             Notice::BuiltInGraphics { chosen, dedicated } => Self {
+-                title: "GrimCodex Ruffle is on your built-in graphics".to_string(),
++                title: "Exodus Native Ruffle is on your built-in graphics".to_string(),
+                 body: if cfg!(windows) {
+                     format!(
+                         "It's running on {chosen} instead of your {dedicated}, which is much \
+-                        faster. To switch: in Windows' graphics settings, add ruffle-engine.exe \
++                        faster. To switch: in Windows' graphics settings, add the x64 Grimoire Exodus.exe \
+                         (Browse), click it > Options > High performance > Save. On NVIDIA \
+                         laptops also check NVIDIA Control Panel > Manage 3D settings > Program \
+-                        settings. Then restart GrimCodex Ruffle."
++                        settings. Then restart Exodus Native Ruffle."
+                     )
+                 } else {
+                     format!(
+                         "It's running on {chosen} instead of your {dedicated}, which is much \
+-                        faster. Set GrimCodex Ruffle to use the dedicated graphics card in your \
++                        faster. Set Exodus Native Ruffle to use the dedicated graphics card in your \
+                         system's per-app graphics setting, then restart."
+                     )
+                 },
+@@ -135,7 +135,7 @@ impl Prompt {
+                     change Quality to Low: edges are a little less smooth, but built-in \
+                     graphics usually run AQW several times faster."
+                 ),
+-                hint: Some("GrimCodex Ruffle won't show this again."),
++                hint: Some("Exodus Native Ruffle won't show this again."),
+                 buttons: vec![("OK", None)],
+                 links: Vec::new(),
+                 asked: false,
+@@ -160,7 +160,7 @@ impl Prompt {
+             Notice::VulkanUnavailable { name, slower } => Self {
+                 title: "Vulkan isn't available".to_string(),
+                 body: format!(
+-                    "GrimCodex Ruffle is using {name} instead. {} Updating your graphics driver \
++                    "Exodus Native Ruffle is using {name} instead. {} Updating your graphics driver \
+                     usually makes Vulkan available (NVIDIA GTX 600, AMD Radeon HD 7000, \
+                     Intel 6th-gen Core or newer).",
+                     if slower {
+@@ -199,12 +199,13 @@ impl Prompt {
+         // Sized with the window, like the right-click menu.
+         let z = (egui_ctx.content_rect().height() / 1000.0).clamp(0.6, 1.0);
+         let mut picked = None;
+-        let modal = Modal::new(Id::new("grimcodex_prompt"))
++        let colors = palette(egui_ctx.theme() == egui::Theme::Dark);
++        let modal = Modal::new(Id::new("exodus_prompt"))
+             .backdrop_color(Color32::from_black_alpha(120))
+             .frame(
+                 Frame::new()
+-                    .fill(PANEL)
+-                    .stroke(Stroke::new(1.0, EDGE))
++                    .fill(colors.panel)
++                    .stroke(Stroke::new(1.0, colors.edge))
+                     .corner_radius(CornerRadius::same((12.0 * z) as u8))
+                     .inner_margin(Margin::same((16.0 * z) as i8))
+                     .shadow(Shadow {
+@@ -218,10 +219,10 @@ impl Prompt {
+                 panel_style(ui.style_mut());
+                 ui.set_width(WIDTH * z);
+                 ui.spacing_mut().item_spacing = vec2(0.0, 6.0 * z);
+-                ui.label(RichText::new(&self.title).size(17.0 * z).color(TEXT));
+-                ui.add(Label::new(RichText::new(&self.body).size(14.0 * z).color(TEXT)).wrap());
++                ui.label(RichText::new(&self.title).size(17.0 * z).color(colors.text));
++                ui.add(Label::new(RichText::new(&self.body).size(14.0 * z).color(colors.text)).wrap());
+                 if let Some(hint) = self.hint {
+-                    ui.add(Label::new(RichText::new(hint).size(12.0 * z).color(MUTED)).wrap());
++                    ui.add(Label::new(RichText::new(hint).size(12.0 * z).color(colors.muted)).wrap());
+                 }
+                 ui.add_space(8.0 * z);
+                 // As tall as the buttons: a right-to-left layout centered across takes all the
+@@ -231,9 +232,9 @@ impl Prompt {
+                     ui.spacing_mut().item_spacing = vec2(8.0 * z, 0.0);
+                     for (i, (label, _)) in self.buttons.iter().enumerate() {
+                         let clicked = if i == 0 {
+-                            button(ui, z, label, ACCENT, ACCENT.gamma_multiply(1.15))
++                            button(ui, z, label, colors.accent, colors.accent.gamma_multiply(1.15))
+                         } else {
+-                            button(ui, z, label, TRACK, ROW_HOVER)
++                            button(ui, z, label, colors.track, colors.hover)
+                         }
+                         .clicked();
+                         if clicked {
+@@ -270,12 +271,14 @@ impl Prompt {
+ /// A rounded button in the panel's style, at least 96 points wide.
+ fn button(ui: &mut Ui, z: f32, label: &str, fill: Color32, hover: Color32) -> Response {
+     let font = FontId::proportional(14.0 * z);
+-    let text_width = ui.painter().layout_no_wrap(label.to_string(), font.clone(), TEXT).size().x;
++    let text_width = ui.painter().layout_no_wrap(label.to_string(), font.clone(), palette(ui.visuals().dark_mode).text).size().x;
+     let size = vec2((text_width + 28.0 * z).max(96.0 * z), 32.0 * z);
+     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+     let fill = if response.hovered() { hover } else { fill };
+     ui.painter().rect_filled(rect, CornerRadius::same((10.0 * z) as u8), fill);
+-    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, font, Color32::WHITE);
++    let colors = palette(ui.visuals().dark_mode);
++    let ink = if fill == colors.track || fill == colors.hover { colors.text } else { Color32::WHITE };
++    ui.painter().text(rect.center(), Align2::CENTER_CENTER, label, font, ink);
+     if response.hovered() {
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+     }
+@@ -285,9 +288,9 @@ fn button(ui: &mut Ui, z: f32, label: &str, fill: Color32, hover: Color32) -> Re
+ /// Small gray text that brightens when hovered, for the less common choices.
+ fn link(ui: &mut Ui, z: f32, label: &str) -> Response {
+     let font = FontId::proportional(12.0 * z);
+-    let galley = ui.painter().layout_no_wrap(label.to_string(), font.clone(), MUTED);
++    let galley = ui.painter().layout_no_wrap(label.to_string(), font.clone(), palette(ui.visuals().dark_mode).muted);
+     let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click());
+-    let color = if response.hovered() { TEXT } else { MUTED };
++    let color = if response.hovered() { palette(ui.visuals().dark_mode).text } else { palette(ui.visuals().dark_mode).muted };
+     ui.painter().text(rect.left_center(), Align2::LEFT_CENTER, label, font, color);
+     if response.hovered() {
+         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+@@ -359,7 +362,7 @@ mod tests {
+             assert_eq!(pass(&ctx, prompt, size, Vec::new()), None);
+         }
+         let rect = ctx
+-            .memory(|memory| memory.area_rect(Id::new("grimcodex_prompt")))
++            .memory(|memory| memory.area_rect(Id::new("exodus_prompt")))
+             .expect("the prompt has a box");
+         (ctx, rect)
+     }
+diff --git a/engine/ruffle/desktop/src/lib.rs b/engine/ruffle/desktop/src/lib.rs
+index 1691af4..044dff9 100644
+--- a/engine/ruffle/desktop/src/lib.rs
++++ b/engine/ruffle/desktop/src/lib.rs
+@@ -190,20 +190,20 @@ fn panic_hook(info: &PanicHookInfo) {
+     let description = if GPU_RESET_HINTS.iter().any(|hint| message.contains(hint)) {
+         "The graphics driver stopped responding or was reset by Windows (for example after a \
+         driver update or a driver crash, or because the graphics card ran out of memory), so \
+-        GrimCodex Ruffle has to close.\n\n\
+-        Please start GrimCodex Ruffle again. If this keeps happening in crowded rooms, set Quality to LOW \
++        Exodus Native Ruffle has to close.\n\n\
++        Please start Exodus Native Ruffle again. If this keeps happening in crowded rooms, set Quality to LOW \
+         in AQW's options."
+             .to_string()
+     } else {
+         format!(
+-            "GrimCodex Ruffle ran into an error and has to close.\n\n{message}\n\n\
++            "Exodus Native Ruffle ran into an error and has to close.\n\n{message}\n\n\
+             Details were saved to %LOCALAPPDATA%\\ruffle\\log\\ruffle.log (it is replaced \
+-            the next time GrimCodex Ruffle starts)."
++            the next time Exodus Native Ruffle starts)."
+         )
+     };
+     rfd::MessageDialog::new()
+         .set_level(rfd::MessageLevel::Error)
+-        .set_title("GrimCodex Ruffle")
++        .set_title("Exodus Native Ruffle")
+         .set_description(description)
+         .set_buttons(rfd::MessageButtons::Ok)
+         .show();
+@@ -300,7 +300,8 @@ pub(crate) fn grimcodex_args_from_vec(mut args: Vec<std::ffi::OsString>) -> Vec<
+     let low_power = args.windows(2).any(|pair| {
+         (is(&pair[0], "--power") || is(&pair[0], "-p")) && is(&pair[1], "low")
+     }) || args.iter().any(|a| is(a, "--power=low"));
+-    grimcodex::apply_drawing_switches();
++    static DRAWING_SWITCHES: std::sync::Once = std::sync::Once::new();
++    DRAWING_SWITCHES.call_once(grimcodex::apply_drawing_switches);
+     let graphics = if given("--graphics") || given("-g") {
+         "vulkan" // unused: the given option wins
+     } else if let Some(chosen) = grimcodex::saved_graphics() {
+@@ -472,7 +473,7 @@ pub fn run_standalone() -> Result<(), Error> {
+ 
+     subscriber.init();
+ 
+-    tracing::info!("GrimCodex Ruffle {} (Ruffle {RUFFLE_VERSION})", grimcodex::VERSION);
++    tracing::info!("Exodus Native Ruffle {} (Ruffle {RUFFLE_VERSION})", grimcodex::VERSION);
+     // AQW build: the test switches this run was started with, so a log says which launcher
+     // (or comparison) it is from.
+     let mut switches: Vec<String> = env::vars_os()
+diff --git a/engine/ruffle/desktop/src/main.rs b/engine/ruffle/desktop/src/main.rs
+index 2636f8c..8f741d2 100644
+--- a/engine/ruffle/desktop/src/main.rs
++++ b/engine/ruffle/desktop/src/main.rs
+@@ -1,5 +1,5 @@
+ #![windows_subsystem = "windows"]
+ 
+ fn main() -> anyhow::Result<()> {
+-    grimcodex_engine::run_standalone()
++    exodus_ruffle::run_standalone()
+ }
+diff --git a/engine/ruffle/desktop/src/windows.rs b/engine/ruffle/desktop/src/windows.rs
+index 754807a..c896e3c 100644
+--- a/engine/ruffle/desktop/src/windows.rs
++++ b/engine/ruffle/desktop/src/windows.rs
+@@ -316,7 +316,7 @@ struct CrashFile {
+ impl CrashFile {
+     fn create(record: &str) -> Self {
+         let header = format!(
+-            "[NATIVE CRASH] GrimCodex Ruffle {}\n{record}\n",
++            "[NATIVE CRASH] Exodus Ruffle {}\n{record}\n",
+             crate::grimcodex::VERSION
+         );
+         Self { buf: header }
+@@ -466,7 +466,7 @@ fn message_box(text: &str, ok_cancel: bool) -> bool {
+         IDOK, MB_ICONERROR, MB_OK, MB_OKCANCEL, MB_SETFOREGROUND, MB_TOPMOST, MessageBoxW,
+     };
+     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+-    let (text, title) = (wide(text), wide("GrimCodex Ruffle"));
++    let (text, title) = (wide(text), wide("Exodus Ruffle"));
+     let buttons = if ok_cancel { MB_OKCANCEL } else { MB_OK };
+     // SAFETY: both strings are NUL-terminated UTF-16 that outlive the call.
+     let result = unsafe {
+diff --git a/engine/ruffle/patches/wgpu-core/src/device/life.rs b/engine/ruffle/patches/wgpu-core/src/device/life.rs
+index 729fcb1..2509b2e 100644
+--- a/engine/ruffle/patches/wgpu-core/src/device/life.rs
++++ b/engine/ruffle/patches/wgpu-core/src/device/life.rs
+@@ -439,18 +439,38 @@ impl LifetimeTracker {
+ /// inside `Queue::submit` on the caller's (main) thread. Everything they hold is only kept
+ /// alive for GPU work that has already completed, and resource destruction is thread-safe.
+ /// `WGPU_INLINE_ENCODER_DROP` restores dropping inline.
++/// Exodus: at most two completed batches wait behind the drop worker. Bursts
++/// beyond that release on the producing thread, outside the sender lock.
++#[cfg(feature = "std")]
++const MAX_PENDING_ENCODER_BATCHES: usize = 2;
++
++#[cfg(feature = "std")]
++fn try_defer_drop<T>(
++    sender: &std::sync::Mutex<std::sync::mpsc::SyncSender<Vec<T>>>,
++    batch: Vec<T>,
++) -> Result<(), Vec<T>> {
++    use std::sync::mpsc::TrySendError;
++    match sender.lock() {
++        Ok(sender) => match sender.try_send(batch) {
++            Ok(()) => Ok(()),
++            Err(TrySendError::Full(batch) | TrySendError::Disconnected(batch)) => Err(batch),
++        },
++        Err(_) => Err(batch),
++    }
++}
++
+ #[cfg(feature = "std")]
+ fn drop_finished_encoders(encoders: Vec<EncoderInFlight>) {
+     use std::sync::{mpsc, Mutex, OnceLock};
+     if encoders.is_empty() {
+         return;
+     }
+-    static SENDER: OnceLock<Option<Mutex<mpsc::Sender<Vec<EncoderInFlight>>>>> = OnceLock::new();
++    static SENDER: OnceLock<Option<Mutex<mpsc::SyncSender<Vec<EncoderInFlight>>>>> = OnceLock::new();
+     let sender = SENDER.get_or_init(|| {
+         if std::env::var_os("WGPU_INLINE_ENCODER_DROP").is_some() {
+             return None;
+         }
+-        let (sender, receiver) = mpsc::channel::<Vec<EncoderInFlight>>();
++        let (sender, receiver) = mpsc::sync_channel::<Vec<EncoderInFlight>>(MAX_PENDING_ENCODER_BATCHES);
+         std::thread::Builder::new()
+             .name("wgpu encoder drop".into())
+             .spawn(move || {
+@@ -467,13 +487,15 @@ fn drop_finished_encoders(encoders: Vec<EncoderInFlight>) {
+     });
+     let count = encoders.len();
+     let encoders = match sender {
+-        Some(sender) => match sender.lock().map(|s| {
++        Some(sender) => {
+             crate::aqw_stats::ENCODERS_QUEUED.fetch_add(count, core::sync::atomic::Ordering::Relaxed);
+-            s.send(encoders)
+-        }) {
+-            Ok(Ok(())) => return,
+-            Ok(Err(mpsc::SendError(encoders))) => encoders,
+-            Err(_) => return,
++            match try_defer_drop(sender, encoders) {
++                Ok(()) => return,
++                Err(encoders) => {
++                    crate::aqw_stats::ENCODERS_QUEUED.fetch_sub(count, core::sync::atomic::Ordering::Release);
++                    encoders
++                }
++            }
+         },
+         None => encoders,
+     };
+@@ -481,6 +503,77 @@ fn drop_finished_encoders(encoders: Vec<EncoderInFlight>) {
+     drop(encoders);
+ }
+ 
++#[cfg(all(test, feature = "std"))]
++mod exodus_drop_tests {
++    use alloc::{vec, vec::Vec};
++    use super::{MAX_PENDING_ENCODER_BATCHES, try_defer_drop};
++    use std::sync::{Arc, Mutex, Weak, mpsc};
++    use std::sync::atomic::{AtomicUsize, Ordering};
++    use std::time::Duration;
++
++    struct Tracked {
++        drops: Arc<AtomicUsize>,
++        locked_drops: Arc<AtomicUsize>,
++        sender: Weak<Mutex<mpsc::SyncSender<Vec<Tracked>>>>,
++    }
++
++    impl Drop for Tracked {
++        fn drop(&mut self) {
++            if let Some(sender) = self.sender.upgrade() {
++                if matches!(sender.try_lock(), Err(std::sync::TryLockError::WouldBlock)) {
++                    self.locked_drops.fetch_add(1, Ordering::SeqCst);
++                }
++            }
++            self.drops.fetch_add(1, Ordering::SeqCst);
++        }
++    }
++
++    #[test]
++    fn stalled_cleanup_keeps_a_bounded_backlog_and_releases_overflow() {
++        let (tx, rx) = mpsc::sync_channel::<Vec<Tracked>>(MAX_PENDING_ENCODER_BATCHES);
++        let sender = Arc::new(Mutex::new(tx));
++        let drops = Arc::new(AtomicUsize::new(0));
++        let locked_drops = Arc::new(AtomicUsize::new(0));
++        let (started_tx, started_rx) = mpsc::channel();
++        let (release_tx, release_rx) = mpsc::channel();
++        let worker = std::thread::spawn(move || {
++            let first = rx.recv().unwrap();
++            started_tx.send(()).unwrap();
++            release_rx.recv_timeout(Duration::from_secs(5)).unwrap();
++            drop(first);
++            for batch in rx { drop(batch); }
++        });
++        let batch = || vec![Tracked {
++            drops: drops.clone(), locked_drops: locked_drops.clone(), sender: Arc::downgrade(&sender),
++        }];
++        assert!(try_defer_drop(&sender, batch()).is_ok());
++        started_rx.recv_timeout(Duration::from_secs(5)).unwrap();
++        let mut deferred = 0;
++        for _ in 0..100 {
++            match try_defer_drop(&sender, batch()) {
++                Ok(()) => deferred += 1,
++                Err(batch) => drop(batch),
++            }
++        }
++        assert_eq!(deferred, MAX_PENDING_ENCODER_BATCHES);
++        assert_eq!(drops.load(Ordering::SeqCst), 100 - MAX_PENDING_ENCODER_BATCHES);
++        assert_eq!(locked_drops.load(Ordering::SeqCst), 0);
++        release_tx.send(()).unwrap();
++        drop(sender);
++        worker.join().unwrap();
++        assert_eq!(drops.load(Ordering::SeqCst), 101);
++        assert_eq!(locked_drops.load(Ordering::SeqCst), 0);
++    }
++
++    #[test]
++    fn a_disconnected_cleanup_worker_returns_the_owned_batch() {
++        let (tx, rx) = mpsc::sync_channel::<Vec<u64>>(MAX_PENDING_ENCODER_BATCHES);
++        let sender = Mutex::new(tx);
++        drop(rx);
++        assert_eq!(try_defer_drop(&sender, vec![1, 2, 3]), Err(vec![1, 2, 3]));
++    }
++}
++
+ /// AQW build: waits until the background thread has dropped every command buffer handed to
+ /// it (at most 2 s), including those handed over meanwhile: dropping the last ones of a queue
+ /// can hand over more. Needed before reconfiguring a surface, and while closing.
+diff --git a/engine/ruffle/render/wgpu/Cargo.toml b/engine/ruffle/render/wgpu/Cargo.toml
+index 409bb84..390342d 100644
+--- a/engine/ruffle/render/wgpu/Cargo.toml
++++ b/engine/ruffle/render/wgpu/Cargo.toml
+@@ -44,6 +44,7 @@ workspace = true
+ features = ["HtmlCanvasElement"]
+ 
+ [features]
++exodus-test-hooks = []
+ render_debug_labels = []
+ webgl = ["wgpu/webgl"]
+ profile-with-tracy = ["profiling", "profiling/profile-with-tracy", "wgpu-profiler/tracy"]
+diff --git a/engine/ruffle/render/wgpu/src/arena.rs b/engine/ruffle/render/wgpu/src/arena.rs
+index b369df9..70c52aa 100644
+--- a/engine/ruffle/render/wgpu/src/arena.rs
++++ b/engine/ruffle/render/wgpu/src/arena.rs
+@@ -155,11 +155,12 @@ impl BufferArena {
+     pub fn alloc(
+         &self,
+         device: &wgpu::Device,
++        errors: &crate::DeviceErrorState,
+         staging_belt: &mut wgpu::util::StagingBelt,
+         encoder: &mut wgpu::CommandEncoder,
+         data: &[u8],
+     ) -> Result<Option<ArenaSlice>, ArenaOutOfMemory> {
+-        self.alloc_at_multiple(device, staging_belt, encoder, data, 1)
++        self.alloc_at_multiple(device, errors, staging_belt, encoder, data, 1)
+     }
+ 
+     /// `alloc`, with the data starting at a multiple of `multiple` bytes in the buffer (for
+@@ -168,6 +169,7 @@ impl BufferArena {
+     pub fn alloc_at_multiple(
+         &self,
+         device: &wgpu::Device,
++        errors: &crate::DeviceErrorState,
+         staging_belt: &mut wgpu::util::StagingBelt,
+         encoder: &mut wgpu::CommandEncoder,
+         data: &[u8],
+@@ -211,7 +213,7 @@ impl BufferArena {
+                     usage: inner.usage,
+                     mapped_at_creation: false,
+                 });
+-                if crate::aqw_out_of_memory(scope) {
++                if crate::aqw_out_of_memory(scope, errors) {
+                     return Err(ArenaOutOfMemory);
+                 }
+                 let chunk = Chunk {
+@@ -254,10 +256,17 @@ impl BufferArena {
+         drop(inner);
+ 
+         let data_start = start.next_multiple_of(multiple);
++        // Own the reservation before uploading: failure or unwinding must queue its
++        // return just like dropping a successful mesh, after the GPU reuse delay.
++        let allocation = ArenaSlice {
++            buffer, range: start..start + size, data_start,
++            chunk: chunk_index, arena: Arc::downgrade(&self.inner),
++        };
+         let written = crate::write_staging_buffer(
++            errors,
+             staging_belt,
+             encoder,
+-            &buffer,
++            allocation.buffer(),
+             start,
+             wgpu::BufferSize::new(size).expect("data is not empty"),
+             |dst| {
+@@ -274,13 +283,7 @@ impl BufferArena {
+         if !written {
+             return Ok(None);
+         }
+-        Ok(Some(ArenaSlice {
+-            buffer,
+-            range: start..start + size,
+-            data_start,
+-            chunk: chunk_index,
+-            arena: Arc::downgrade(&self.inner),
+-        }))
++        Ok(Some(allocation))
+     }
+ 
+     /// Call once per rendered frame (after submitting it): ranges freed long enough ago
+diff --git a/engine/ruffle/render/wgpu/src/backend.rs b/engine/ruffle/render/wgpu/src/backend.rs
+index 562400b..430e875 100644
+--- a/engine/ruffle/render/wgpu/src/backend.rs
++++ b/engine/ruffle/render/wgpu/src/backend.rs
+@@ -505,7 +505,31 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+ 
+     /// AQW build: frees every spare pooled texture and lets the GPU release the memory, for
+     /// when the GPU's memory is nearly full (see GrimCodex's memory watch).
++    #[cfg(feature = "exodus-test-hooks")]
++    pub fn test_allocation_recovery(&mut self) {
++        let descriptors = &self.descriptors;
++        let arena = crate::arena::BufferArena::new("Upload failure regression", wgpu::BufferUsages::VERTEX, 4, 4096);
++        let mut belt = wgpu::util::StagingBelt::new(descriptors.device.clone(), 65536);
++        let mut encoder = descriptors.device.create_command_encoder(&Default::default());
++        for _ in 0..32 {
++            descriptors.errors.fail_next_uploads(1);
++            assert!(arena.alloc(&descriptors.device, &descriptors.errors, &mut belt, &mut encoder, &[0; 64]).unwrap().is_none());
++            for _ in 0..4 { arena.end_frame(); }
++            let (chunks, reserved, used) = arena.stats();
++            assert_eq!(used, 0, "Failed upload leaked an arena reservation");
++            assert!(chunks <= 1 && reserved <= 4096, "Failed uploads grew the arena");
++        }
++        let mut pool = TexturePool::default();
++        descriptors.errors.fail_next_buffers(1);
++        let globals = pool.get_globals(descriptors, 321, 123);
++        assert!(Arc::ptr_eq(&globals, &pool.get_globals(descriptors, 321, 123)));
++        assert!(!descriptors.errors.is_device_lost(), "A recoverable allocation failure lost the device");
++        pool.clear_idle();
++        assert_eq!(Arc::strong_count(&globals), 1, "Explicit cleanup kept unused globals cached");
++    }
++
+     pub fn aqw_trim_memory(&mut self) {
++        self.active_frame.trim_upload_buffers(&self.descriptors);
+         self.texture_pool.layer_cache().clear();
+         self.texture_pool.clear_idle();
+         self.offscreen_texture_pool.clear_idle();
+@@ -528,7 +552,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+             crate::perf_counters::timers::TEXTURE_CREATE,
+             || self.descriptors.device.create_texture(desc),
+         );
+-        if !crate::aqw_out_of_memory(scope) {
++        if !crate::aqw_out_of_memory(scope, &self.descriptors.errors) {
+             return Some(texture);
+         }
+         drop(texture);
+@@ -546,7 +570,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+             .device
+             .push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+         let texture = self.descriptors.device.create_texture(desc);
+-        if !crate::aqw_out_of_memory(scope) {
++        if !crate::aqw_out_of_memory(scope, &self.descriptors.errors) {
+             return Some(texture);
+         }
+         tracing::warn!(
+@@ -578,6 +602,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+                     // (A multiple of both vertex sizes, see `CommandRenderer::render_shape`.)
+                     self.mesh_arena.alloc_at_multiple(
+                         device,
++                        &self.descriptors.errors,
+                         &mut frame.staging_belt,
+                         &mut frame.command_encoder,
+                         vertices,
+@@ -585,6 +610,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+                     )?,
+                     self.mesh_arena.alloc(
+                         device,
++                        &self.descriptors.errors,
+                         &mut frame.staging_belt,
+                         &mut frame.command_encoder,
+                         indices,
+@@ -790,7 +816,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+         lyon_mesh: ruffle_render::tessellator::Mesh,
+         bitmap_source: &dyn BitmapSource,
+     ) -> Mesh {
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             return Mesh {
+                 draws: Vec::new(),
+                 bounds,
+@@ -914,7 +940,7 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+         &mut self,
+         gradients: &[ruffle_render::tessellator::Gradient],
+     ) -> Option<Vec<Arc<SharedGradient>>> {
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             return None;
+         }
+         let mut shared = Vec::with_capacity(gradients.len());
+@@ -930,12 +956,13 @@ impl<T: RenderTarget> WgpuRenderBackend<T> {
+                 .uniform_arena
+                 .alloc(
+                     &descriptors.device,
++                    &descriptors.errors,
+                     &mut frame.staging_belt,
+                     &mut frame.command_encoder,
+                     key.uniform_bytes(),
+                 )
+                 .ok()??;
+-            let (made, out_of_memory) = crate::catch_out_of_memory(&descriptors.device, || {
++            let (made, out_of_memory) = crate::catch_out_of_memory(&descriptors.device, &descriptors.errors, || {
+                 SharedGradient::new(descriptors, &key, uniforms)
+             });
+             if out_of_memory {
+@@ -1325,12 +1352,12 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
+         // AQW build: the last frame must reach the queue before this one's work (see
+         // `crate::present`).
+         self.ensure_presented();
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             return;
+         }
+         // AQW build: an allocation ran out of GPU memory since the last frame (see
+         // `crate::gpu_oom`): make room before drawing this one.
+-        if crate::gpu_oom::take_pending() {
++        if self.descriptors.errors.take_pending() {
+             self.texture_pool.layer_cache().clear();
+             self.texture_pool.clear_idle();
+             self.offscreen_texture_pool.clear_idle();
+@@ -1494,6 +1521,12 @@ impl<T: RenderTarget + 'static> RenderBackend for WgpuRenderBackend<T> {
+         self.profiler
+             .resolve_queries(&mut self.active_frame.command_encoder);
+         self.active_frame.staging_belt.finish();
++        // Loading a room can need far more mapped upload memory than steady frames.
++        // Drop that high-water allocation after the burst; recorded command buffers
++        // retain the resources until the GPU finishes using them.
++        if self.descriptors.errors.take_uploaded() > 16 * 1024 * 1024 {
++            self.active_frame.staging_belt = wgpu::util::StagingBelt::new(self.descriptors.device.clone(), 65536);
++        }
+ 
+         // AQW build: from the present thread when there is one (see `crate::present`).
+         self.active_frame
+@@ -2074,7 +2107,6 @@ pub async fn request_adapter_and_device(
+         })?;
+ 
+     let (device, queue) = request_device(&adapter).await?;
+-    crate::gpu_oom::install_error_handler(&device);
+     Ok((adapter, device, queue))
+ }
+ 
+@@ -2205,7 +2237,7 @@ pub(crate) fn empty_texture_apart(
+                 })
+             },
+         );
+-        (!crate::aqw_out_of_memory(scope)).then_some(texture)
++        (!crate::aqw_out_of_memory(scope, &descriptors.errors)).then_some(texture)
+     })?;
+     Some(BitmapHandle(Arc::new(Texture {
+         live: Some(crate::perf_counters::LiveBitmap::new(&texture)),
+@@ -2281,6 +2313,16 @@ impl ActiveFrame {
+         }
+     }
+ 
++    /// A burst must not pin its mapped upload chunks for the rest of the session.
++    /// finish unmaps every active chunk; command buffers keep their own references
++    /// until the copies finish, even after the belt itself is dropped.
++    pub fn trim_upload_buffers(&mut self, descriptors: &Descriptors) {
++        self.ensure_presented();
++        self.staging_belt.finish();
++        self.staging_belt = wgpu::util::StagingBelt::new(descriptors.device.clone(), 65536);
++        descriptors.errors.take_uploaded();
++    }
++
+     /// AQW build: waits until the frame handed to the present thread has been submitted (see
+     /// `crate::present`): before anything that writes GPU memory the frame may read, submits
+     /// work of its own, or recalls the staging belt (its buffers are the frame's: recalled
+@@ -2311,7 +2353,7 @@ impl ActiveFrame {
+         frame: T::Frame,
+     ) -> Option<SubmissionIndex> {
+         self.ensure_presented();
+-        if crate::gpu_oom::is_device_lost() {
++        if descriptors.errors.is_device_lost() {
+             self.draws_since_flush = 0;
+             return None;
+         }
+diff --git a/engine/ruffle/render/wgpu/src/buffer_builder.rs b/engine/ruffle/render/wgpu/src/buffer_builder.rs
+index 08f723a..40c3022 100644
+--- a/engine/ruffle/render/wgpu/src/buffer_builder.rs
++++ b/engine/ruffle/render/wgpu/src/buffer_builder.rs
+@@ -94,13 +94,14 @@ impl BufferBuilder {
+ 
+     pub fn copy_to(
+         self,
++        errors: &crate::DeviceErrorState,
+         staging_belt: &mut wgpu::util::StagingBelt,
+         encoder: &mut wgpu::CommandEncoder,
+         buffer: &wgpu::Buffer,
+     ) {
+         if let Some(length) = wgpu::BufferSize::new(self.inner.len() as u64) {
+             crate::write_staging_buffer(
+-                staging_belt,
++                errors,                staging_belt,
+                 encoder,
+                 buffer,
+                 BufferAddress::default(),
+diff --git a/engine/ruffle/render/wgpu/src/buffer_pool.rs b/engine/ruffle/render/wgpu/src/buffer_pool.rs
+index e884768..80973cb 100644
+--- a/engine/ruffle/render/wgpu/src/buffer_pool.rs
++++ b/engine/ruffle/render/wgpu/src/buffer_pool.rs
+@@ -154,7 +154,7 @@ impl TexturePool {
+         // new texture is invalid, and using it was a fatal error. Free this pool's idle
+         // textures, let the GPU release them, and try once more.
+         let (entry, out_of_memory) =
+-            crate::catch_out_of_memory(&descriptors.device, || self.take_texture(descriptors, key));
++            crate::catch_out_of_memory(&descriptors.device, &descriptors.errors, || self.take_texture(descriptors, key));
+         if out_of_memory {
+             tracing::warn!(
+                 target: "ruffle_aqw_perf",
+@@ -164,6 +164,7 @@ impl TexturePool {
+             );
+             // Don't let the invalid texture go back into a pool.
+             self.pools.clear();
++        self.globals_cache.clear();
+             drop(entry);
+             crate::release_gpu_memory(descriptors);
+             return self.take_texture(descriptors, key);
+@@ -229,25 +230,30 @@ impl TexturePool {
+         viewport_width: u32,
+         viewport_height: u32,
+     ) -> Arc<Globals> {
+-        let (globals, last_used) = self
+-            .globals_cache
+-            .entry(GlobalsKey {
+-                viewport_width,
+-                viewport_height,
+-            })
+-            .or_insert_with(|| {
+-                (
+-                    Arc::new(Globals::new(
+-                        &descriptors.device,
+-                        &descriptors.bind_layouts.globals,
+-                        viewport_width,
+-                        viewport_height,
+-                    )),
+-                    0,
+-                )
+-            });
+-        *last_used = self.frame;
+-        globals.clone()
++        let key = GlobalsKey { viewport_width, viewport_height };
++        if let Some((globals, last_used)) = self.globals_cache.get_mut(&key) {
++            *last_used = self.frame;
++            return globals.clone();
++        }
++        let make = || Globals::try_new(
++            &descriptors.device, &descriptors.errors, &descriptors.bind_layouts.globals,
++            viewport_width, viewport_height,
++        );
++        let globals = match make() {
++            Some(globals) => globals,
++            None => {
++                // Never map or cache the invalid buffer returned after allocation failure.
++                self.clear_idle();
++                crate::release_gpu_memory(descriptors);
++                make().unwrap_or_else(|| {
++                    descriptors.errors.mark_device_lost("GPU memory exhausted after releasing idle resources");
++                    panic!("GPU globals allocation failed after releasing idle resources");
++                })
++            }
++        };
++        let globals = Arc::new(globals);
++        self.globals_cache.insert(key, (globals.clone(), self.frame));
++        globals
+     }
+ 
+     /// AQW build: frees the textures (and cached globals) of sizes that weren't used in the
+@@ -269,6 +275,7 @@ impl TexturePool {
+     /// AQW build: frees every idle pooled texture (textures in use are dropped when released).
+     pub fn clear_idle(&mut self) {
+         self.pools.clear();
++        self.globals_cache.clear();
+     }
+ 
+     pub fn end_frame(&mut self, max_idle_frames: u64) {
+diff --git a/engine/ruffle/render/wgpu/src/descriptors.rs b/engine/ruffle/render/wgpu/src/descriptors.rs
+index 06e0c74..0063ce9 100644
+--- a/engine/ruffle/render/wgpu/src/descriptors.rs
++++ b/engine/ruffle/render/wgpu/src/descriptors.rs
+@@ -15,6 +15,7 @@ pub struct Descriptors {
+     pub wgpu_instance: wgpu::Instance,
+     pub adapter: wgpu::Adapter,
+     pub device: wgpu::Device,
++    pub errors: Arc<crate::DeviceErrorState>,
+     pub limits: wgpu::Limits,
+     pub backend: Backend,
+     pub queue: wgpu::Queue,
+@@ -43,6 +44,7 @@ impl Descriptors {
+         device: wgpu::Device,
+         queue: wgpu::Queue,
+     ) -> Self {
++        let errors = crate::DeviceErrorState::install(&device);
+         let limits = device.limits();
+         let bind_layouts = BindLayouts::new(&device);
+         let bitmap_samplers = BitmapSamplers::new(&device);
+@@ -55,6 +57,7 @@ impl Descriptors {
+             wgpu_instance: instance,
+             adapter,
+             device,
++            errors,
+             limits,
+             backend,
+             queue,
+diff --git a/engine/ruffle/render/wgpu/src/globals.rs b/engine/ruffle/render/wgpu/src/globals.rs
+index b2732a3..cfff6fa 100644
+--- a/engine/ruffle/render/wgpu/src/globals.rs
++++ b/engine/ruffle/render/wgpu/src/globals.rs
+@@ -1,7 +1,7 @@
+ //use super::utils::create_debug_label;
+ use bytemuck::{Pod, Zeroable};
+ use ruffle_render::{matrix3d::Matrix3D, perspective_projection::PerspectiveProjection};
+-use wgpu::util::DeviceExt;
++
+ 
+ #[derive(Debug)]
+ pub struct Globals {
+@@ -16,12 +16,13 @@ pub struct GlobalsUniform {
+ }
+ 
+ impl Globals {
+-    pub fn new(
++    pub fn try_new(
+         device: &wgpu::Device,
++        errors: &crate::DeviceErrorState,
+         layout: &wgpu::BindGroupLayout,
+         viewport_width: u32,
+         viewport_height: u32,
+-    ) -> Self {
++    ) -> Option<Self> {
+         // TODO: Currently, only the fixed default (Default::default) PerspectiveProjection is globally used for all objects.
+         // Should support .transform.perspectiveProjection of each display object.
+         // The global_matrix should be renamed/devided when supporting them.
+@@ -68,13 +69,13 @@ impl Globals {
+         let global_matrix: [[f32; 4]; 4] = bytemuck::cast(global_matrix.raw_data);
+ 
+         let temp_label = create_debug_label!("Globals buffer");
+-        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+-            label: temp_label.as_deref(),
+-            contents: bytemuck::cast_slice(&[GlobalsUniform { global_matrix }]),
+-            usage: wgpu::BufferUsages::UNIFORM,
+-        });
++        let buffer = crate::try_create_buffer_init(
++            device, errors, bytemuck::cast_slice(&[GlobalsUniform { global_matrix }]),
++            wgpu::BufferUsages::UNIFORM, temp_label.as_deref(),
++        )?;
+ 
+         let bind_group_label = create_debug_label!("Globals bind group");
++        let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+             label: bind_group_label.as_deref(),
+             layout,
+@@ -84,10 +85,8 @@ impl Globals {
+             }],
+         });
+ 
+-        Self {
+-            bind_group,
+-            _buffer: buffer,
+-        }
++        if crate::aqw_out_of_memory(memory, errors) { return None; }
++        Some(Self { bind_group, _buffer: buffer })
+     }
+ 
+     pub fn bind_group(&self) -> &wgpu::BindGroup {
+diff --git a/engine/ruffle/render/wgpu/src/lib.rs b/engine/ruffle/render/wgpu/src/lib.rs
+index 8dcd7e1..62ea1d5 100644
+--- a/engine/ruffle/render/wgpu/src/lib.rs
++++ b/engine/ruffle/render/wgpu/src/lib.rs
+@@ -739,10 +739,10 @@ pub mod perf_counters {
+ /// On native wgpu the popped scope's future is ready immediately, so it's polled once right
+ /// here (not with an executor's `block_on`, which panics when called from inside another
+ /// executor, e.g. while a loader task runs).
+-pub(crate) fn aqw_out_of_memory(scope: wgpu::ErrorScopeGuard) -> bool {
++pub(crate) fn aqw_out_of_memory(scope: wgpu::ErrorScopeGuard, errors: &DeviceErrorState) -> bool {
+     let out_of_memory = pop_scope(scope).is_some();
+     if out_of_memory {
+-        gpu_oom::note();
++        errors.note();
+     }
+     out_of_memory
+ }
+@@ -760,11 +760,11 @@ fn pop_scope(scope: wgpu::ErrorScopeGuard) -> Option<wgpu::Error> {
+ /// memory. Also catches the validation errors `f` itself then causes by using what failed (e.g.
+ /// creating a view of a texture that couldn't be allocated); a validation error without an
+ /// out-of-memory error is a bug and stays fatal.
+-pub(crate) fn catch_out_of_memory<R>(device: &wgpu::Device, f: impl FnOnce() -> R) -> (R, bool) {
++pub(crate) fn catch_out_of_memory<R>(device: &wgpu::Device, errors: &DeviceErrorState, f: impl FnOnce() -> R) -> (R, bool) {
+     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+     let result = f();
+-    let out_of_memory = aqw_out_of_memory(memory);
++    let out_of_memory = aqw_out_of_memory(memory, errors);
+     if let Some(error) = pop_scope(validation)
+         && !out_of_memory
+     {
+@@ -794,105 +794,119 @@ pub(crate) fn release_gpu_memory(descriptors: &descriptors::Descriptors) {
+ /// object is invalid, so for a few seconds after an out-of-memory error the validation errors of
+ /// work that used it are logged instead of fatal too: at worst a frame misses something. Any
+ /// other error is still fatal, as before.
++pub use gpu_oom::DeviceErrorState;
++
+ pub(crate) mod gpu_oom {
+-    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
++    use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+     use std::sync::{Arc, Mutex};
+     use std::time::{Duration, Instant};
+ 
+-    static PENDING: AtomicBool = AtomicBool::new(false);
+-    static DEVICE_LOST: AtomicBool = AtomicBool::new(false);
+-    static DEVICE_LOST_NOTIFIED: AtomicBool = AtomicBool::new(false);
+-    static DEVICE_LOST_REASON: Mutex<Option<String>> = Mutex::new(None);
+-    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+-    static LOGGED: AtomicU32 = AtomicU32::new(0);
+-
+-    /// How long after an out-of-memory error its follow-up validation errors are tolerated.
+-    const TOLERANCE: Duration = Duration::from_secs(3);
+-
+-    pub fn is_device_lost() -> bool {
+-        DEVICE_LOST.load(Ordering::Acquire)
+-    }
+-
+-    pub fn mark_device_lost(reason: &str) {
+-        if !DEVICE_LOST.swap(true, Ordering::SeqCst) {
+-            if let Ok(mut guard) = DEVICE_LOST_REASON.lock() {
+-                *guard = Some(reason.to_string());
++    /// Error and upload accounting belongs to one wgpu device. It holds no device,
++    /// so callbacks retaining this state cannot form a resource-ownership cycle.
++    #[derive(Default)]
++    pub struct DeviceErrorState {
++        pending: AtomicBool,
++        lost: AtomicBool,
++        notified: AtomicBool,
++        reason: Mutex<Option<String>>,
++        last: Mutex<Option<Instant>>,
++        logged: AtomicU32,
++        uploaded: AtomicU64,
++        #[cfg(feature = "exodus-test-hooks")]
++        fail_uploads: AtomicU32,
++        #[cfg(feature = "exodus-test-hooks")]
++        fail_buffers: AtomicU32,
++    }
++
++    impl DeviceErrorState {
++        pub fn is_device_lost(&self) -> bool { self.lost.load(Ordering::Acquire) }
++
++        pub fn mark_device_lost(&self, reason: &str) {
++            if !self.lost.swap(true, Ordering::AcqRel) {
++                if let Ok(mut guard) = self.reason.lock() { *guard = Some(reason.to_owned()); }
++                tracing::error!("GPU device lost: {reason}");
+             }
+-            tracing::error!("GPU device lost: {reason}");
+         }
+-    }
+ 
+-    pub fn take_device_lost_notice() -> Option<String> {
+-        if !is_device_lost() || DEVICE_LOST_NOTIFIED.swap(true, Ordering::AcqRel) {
+-            return None;
++        pub fn take_device_lost_notice(&self) -> Option<String> {
++            if !self.is_device_lost() || self.notified.swap(true, Ordering::AcqRel) { return None; }
++            Some(self.reason.lock().ok().and_then(|g| g.clone()).unwrap_or_else(|| "GPU device lost".into()))
+         }
+-        let reason = DEVICE_LOST_REASON
+-            .lock()
+-            .ok()
+-            .and_then(|g| g.clone())
+-            .unwrap_or_else(|| "unknown GPU device loss".to_string());
+-        Some(reason)
+-    }
+-
+-    pub fn install_error_handler(device: &wgpu::Device) {
+-        device.set_device_lost_callback(|reason, message| {
+-            if reason != wgpu::DeviceLostReason::Destroyed {
+-                mark_device_lost(&format!("{reason:?}: {message}"));
+-            }
+-        });
+-        device.on_uncaptured_error(Arc::new(|error: wgpu::Error| {
+-            if is_device_lost() {
+-                if LOGGED.fetch_add(1, Ordering::Relaxed) < 50 {
+-                    tracing::warn!(target: "ruffle_aqw_perf", "GPU error after device lost (ignored): {error}");
+-                }
+-                return;
+-            }
+-            let recent = LAST
+-                .lock()
+-                .ok()
+-                .and_then(|last| *last)
+-                .is_some_and(|last| last.elapsed() < TOLERANCE);
+-            match &error {
+-                wgpu::Error::OutOfMemory { .. } => {
+-                    PENDING.store(true, Ordering::Relaxed);
+-                    if let Ok(mut last) = LAST.lock() {
+-                        *last = Some(Instant::now());
+-                    }
+-                }
+-                wgpu::Error::Validation { .. } if recent => {}
+-                _ => panic!("wgpu error: {error}"),
+-            }
+-            if LOGGED.fetch_add(1, Ordering::Relaxed) < 50 {
+-                tracing::warn!(target: "ruffle_aqw_perf", "GPU error tolerated (out of memory): {error}");
+-            }
+-        }));
+-    }
+ 
+-    /// An out-of-memory error was caught by an error scope: tolerate its follow-up errors too.
+-    pub fn note() {
+-        PENDING.store(true, Ordering::Relaxed);
+-        if let Ok(mut last) = LAST.lock() {
+-            *last = Some(Instant::now());
++        pub(crate) fn note(&self) {
++            self.pending.store(true, Ordering::Release);
++            if let Ok(mut last) = self.last.lock() { *last = Some(Instant::now()); }
+         }
+-    }
+ 
+-    /// Whether an out-of-memory error happened since the last call.
+-    pub fn take_pending() -> bool {
+-        PENDING.swap(false, Ordering::Relaxed)
++        pub(crate) fn take_pending(&self) -> bool { self.pending.swap(false, Ordering::AcqRel) }
++        pub(crate) fn record_upload(&self, bytes: u64) { self.uploaded.fetch_add(bytes, Ordering::Relaxed); }
++        pub(crate) fn take_uploaded(&self) -> u64 { self.uploaded.swap(0, Ordering::Relaxed) }
++
++        #[cfg(feature = "exodus-test-hooks")]
++        pub fn fail_next_uploads(&self, count: u32) { self.fail_uploads.store(count, Ordering::Relaxed); }
++        #[cfg(feature = "exodus-test-hooks")]
++        pub fn fail_next_buffers(&self, count: u32) { self.fail_buffers.store(count, Ordering::Relaxed); }
++        #[cfg(feature = "exodus-test-hooks")]
++        pub(crate) fn fail_upload(&self) -> bool { self.fail_uploads.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_sub(1)).is_ok() }
++        #[cfg(feature = "exodus-test-hooks")]
++        pub(crate) fn fail_buffer(&self) -> bool { self.fail_buffers.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| v.checked_sub(1)).is_ok() }
++
++        pub(crate) fn install(device: &wgpu::Device) -> Arc<Self> {
++            let state = Arc::new(Self::default());
++            let lost = state.clone();
++            device.set_device_lost_callback(move |reason, message| {
++                if reason != wgpu::DeviceLostReason::Destroyed { lost.mark_device_lost(&format!("{reason:?}: {message}")); }
++            });
++            let errors = state.clone();
++            device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {
++                if errors.is_device_lost() { return; }
++                let recent = errors.last.lock().ok().and_then(|v| *v).is_some_and(|last| last.elapsed() < Duration::from_secs(3));
++                match &error {
++                    wgpu::Error::OutOfMemory { .. } => errors.note(),
++                    wgpu::Error::Validation { .. } if recent => {},
++                    _ => panic!("wgpu error: {error}"),
++                }
++                if errors.logged.fetch_add(1, Ordering::Relaxed) < 50 {
++                    tracing::warn!(target: "ruffle_aqw_perf", "GPU allocation failure: {error}");
++                }
++            }));
++            state
++        }
+     }
+ }
+ 
+-pub fn is_device_lost() -> bool {
+-    gpu_oom::is_device_lost()
+-}
+-
+-pub fn take_device_lost_notice() -> Option<String> {
+-    gpu_oom::take_device_lost_notice()
++/// Check allocation errors before mapping. DeviceExt::create_buffer_init maps an
++/// invalid buffer after OOM and panics before callers can inspect their scope.
++pub(crate) fn try_create_buffer_init(
++    device: &wgpu::Device,
++    errors: &DeviceErrorState,
++    contents: &[u8],
++    usage: wgpu::BufferUsages,
++    label: Option<&str>,
++) -> Option<wgpu::Buffer> {
++    if errors.is_device_lost() { return None; }
++    #[cfg(feature = "exodus-test-hooks")]
++    if errors.fail_buffer() { errors.note(); return None; }
++    let size = (contents.len() as u64).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT);
++    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
++    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
++        label, size, usage, mapped_at_creation: size != 0,
++    });
++    if aqw_out_of_memory(memory, errors) { return None; }
++    if size != 0 {
++        match buffer.get_mapped_range_mut(..) {
++            Ok(mut view) => view.slice(..contents.len()).copy_from_slice(contents),
++            Err(_) => { errors.mark_device_lost("GPU upload buffer could not be mapped"); return None; }
++        }
++        buffer.unmap();
++    }
++    Some(buffer)
+ }
+ 
+ /// Writes into a `StagingBelt` slice without panicking if the underlying buffer was destroyed
+ /// (e.g. after GPU device loss). Returns `false` if skipped.
+ pub(crate) fn write_staging_buffer(
++    errors: &DeviceErrorState,
+     staging_belt: &mut wgpu::util::StagingBelt,
+     encoder: &mut wgpu::CommandEncoder,
+     target: &wgpu::Buffer,
+@@ -900,9 +914,12 @@ pub(crate) fn write_staging_buffer(
+     size: wgpu::BufferSize,
+     write_fn: impl FnOnce(&mut wgpu::BufferViewMut),
+ ) -> bool {
+-    if gpu_oom::is_device_lost() {
++    if errors.is_device_lost() {
+         return false;
+     }
++    #[cfg(feature = "exodus-test-hooks")]
++    if errors.fail_upload() { return false; }
++    errors.record_upload(size.get());
+     let slice = staging_belt.allocate(
+         size,
+         const { wgpu::BufferSize::new(wgpu::COPY_BUFFER_ALIGNMENT).unwrap() },
+@@ -921,7 +938,7 @@ pub(crate) fn write_staging_buffer(
+             true
+         }
+         Err(err) => {
+-            gpu_oom::mark_device_lost(&format!("StagingBelt map failed: {err}"));
++            errors.mark_device_lost(&format!("StagingBelt map failed: {err}"));
+             false
+         }
+     }
+diff --git a/engine/ruffle/render/wgpu/src/render_thread.rs b/engine/ruffle/render/wgpu/src/render_thread.rs
+index fe11b8d..84f486e 100644
+--- a/engine/ruffle/render/wgpu/src/render_thread.rs
++++ b/engine/ruffle/render/wgpu/src/render_thread.rs
+@@ -395,15 +395,17 @@ impl<T: RenderTarget + 'static> Drop for ThreadedBackend<T> {
+         // of the device (see `segments::clear`) and ends; only then is the backend dropped,
+         // on this thread, as without the render thread.
+         let started = std::time::Instant::now();
+-        let _ = self.wait();
++        // A renderer fault has already propagated to the session boundary. Cleanup
++        // must join its worker without a second panic during unwinding.
++        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.wait()));
+         // (What `wait` took over from the render thread is this thread's now: let go of it
+         // too, as the frontend did for this thread before it dropped the player.)
+         crate::segments::clear();
+         let waited = started.elapsed();
+         if let Some(thread) = self.thread.take() {
+-            thread.run(Box::new(|| {
++            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| thread.run(Box::new(|| {
+                 crate::segments::clear();
+-            }));
++            }))));
+             drop(thread);
+         }
+         tracing::info!(
+diff --git a/engine/ruffle/render/wgpu/src/shape_uploads.rs b/engine/ruffle/render/wgpu/src/shape_uploads.rs
+index dbdcdf7..87de1bf 100644
+--- a/engine/ruffle/render/wgpu/src/shape_uploads.rs
++++ b/engine/ruffle/render/wgpu/src/shape_uploads.rs
+@@ -106,7 +106,7 @@ impl ShapeUploader {
+     /// The shared GPU gradients for a tessellated shape's gradients, making the ones not live
+     /// yet (as `WgpuRenderBackend::shared_gradients`). `None` if the GPU is out of memory.
+     pub fn gradients(&mut self, gradients: &[Gradient]) -> Option<Vec<Arc<SharedGradient>>> {
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             return None;
+         }
+         let mut shared = Vec::with_capacity(gradients.len());
+@@ -127,12 +127,13 @@ impl ShapeUploader {
+                 .uniform_arena
+                 .alloc(
+                     &descriptors.device,
++                    &descriptors.errors,
+                     &mut self.belt,
+                     encoder,
+                     key.uniform_bytes(),
+                 )
+                 .ok()??;
+-            let (made, out_of_memory) = crate::catch_out_of_memory(&descriptors.device, || {
++            let (made, out_of_memory) = crate::catch_out_of_memory(&descriptors.device, &descriptors.errors, || {
+                 SharedGradient::new(descriptors, &key, uniforms)
+             });
+             if out_of_memory {
+@@ -153,7 +154,7 @@ impl ShapeUploader {
+         vertices: &[u8],
+         indices: &[u8],
+     ) -> Result<(Option<ArenaSlice>, Option<ArenaSlice>), ArenaOutOfMemory> {
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             return Ok((None, None));
+         }
+         let device = &self.descriptors.device;
+@@ -165,13 +166,14 @@ impl ShapeUploader {
+             // (A multiple of both vertex sizes, see `CommandRenderer::render_shape`.)
+             self.mesh_arena.alloc_at_multiple(
+                 device,
++                &self.descriptors.errors,
+                 &mut self.belt,
+                 encoder,
+                 vertices,
+                 crate::surface::commands::VERTEX_BASE_MULTIPLE,
+             )?,
+             self.mesh_arena
+-                .alloc(device, &mut self.belt, encoder, indices)?,
++                .alloc(device, &self.descriptors.errors, &mut self.belt, encoder, indices)?,
+         ))
+     }
+ 
+@@ -180,7 +182,7 @@ impl ShapeUploader {
+     /// buffers come back by themselves once that has happened.
+     pub fn take(&mut self) -> Option<wgpu::CommandEncoder> {
+         let encoder = self.encoder.take()?;
+-        if crate::gpu_oom::is_device_lost() {
++        if self.descriptors.errors.is_device_lost() {
+             self.written = 0;
+             return None;
+         }
+@@ -251,7 +253,7 @@ pub fn upload_shape(
+     // fails, the shape draws nothing (as without the switch).
+     let mut gradients = None;
+     for attempt in 0..2 {
+-        if crate::gpu_oom::is_device_lost() {
++        if descriptors.errors.is_device_lost() {
+             break;
+         }
+         // (Its own statement: see the buffers below.)
+@@ -260,7 +262,7 @@ pub fn upload_shape(
+             gradients = Some(made);
+             break;
+         }
+-        if crate::gpu_oom::is_device_lost() {
++        if descriptors.errors.is_device_lost() {
+             break;
+         }
+         if attempt == 0 {
+@@ -504,6 +506,7 @@ mod tests {
+                     frame_arena
+                         .alloc_at_multiple(
+                             device,
++                            &descriptors.errors,
+                             &mut belt,
+                             &mut encoder,
+                             vertices,
+@@ -511,7 +514,7 @@ mod tests {
+                         )
+                         .expect("memory"),
+                     frame_arena
+-                        .alloc(device, &mut belt, &mut encoder, indices)
++                        .alloc(device, &descriptors.errors, &mut belt, &mut encoder, indices)
+                         .expect("memory"),
+                 )
+             })
+diff --git a/engine/ruffle/render/wgpu/src/surface.rs b/engine/ruffle/render/wgpu/src/surface.rs
+index dcdaeb7..306cb73 100644
+--- a/engine/ruffle/render/wgpu/src/surface.rs
++++ b/engine/ruffle/render/wgpu/src/surface.rs
+@@ -265,9 +265,9 @@ impl ChunkSink<'_> {
+                         && pass_merge_enabled()
+                         && page_blend_of(&chunk).is_none()
+                     {
+-                        transforms.copy_to(staging_belt, draw_encoder, &dynamic_transforms.buffer);
++                        transforms.copy_to(&descriptors.errors, staging_belt, draw_encoder, &dynamic_transforms.buffer);
+                         vertices.copy_to(
+-                            staging_belt,
++            &descriptors.errors,                            staging_belt,
+                             draw_encoder,
+                             &dynamic_transforms.vertex_buffer,
+                         );
+@@ -370,9 +370,9 @@ impl ChunkSink<'_> {
+         texture_pool: &mut TexturePool,
+     ) {
+         let target = self.target;
+-        transforms.copy_to(staging_belt, draw_encoder, &dynamic_transforms.buffer);
++        transforms.copy_to(&descriptors.errors, staging_belt, draw_encoder, &dynamic_transforms.buffer);
+         vertices.copy_to(
+-            staging_belt,
++            &descriptors.errors,            staging_belt,
+             draw_encoder,
+             &dynamic_transforms.vertex_buffer,
+         );

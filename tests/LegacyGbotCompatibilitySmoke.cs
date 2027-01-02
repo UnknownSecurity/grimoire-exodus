@@ -1,5 +1,6 @@
 using Grimoire.Botting;
 using Grimoire.Botting.Commands.Misc;
+using Grimoire.Botting.Commands.Misc.Statements;
 using Newtonsoft.Json;
 using System;
 using System.IO;
@@ -48,9 +49,19 @@ internal static class LegacyGbotCompatibilitySmoke
             if (reloaded == null || reloaded.Commands == null || reloaded.Commands.Count != 1)
                 return Fail("A legacy bot did not survive a current-format round trip.");
 
-            if (args.Length > 0 && Directory.Exists(args[0]))
+            const string legacyAura = @"{'$type':'Grimoire.Botting.Commands.Misc.Statements.CmdTargetAuraGreaterThan, Grimoire',
+                'Value1':'Synthetic aura','Value2':'3'}";
+            IBotCommand aura = JsonConvert.DeserializeObject<IBotCommand>(legacyAura, BotJson.CreateSettings());
+            var comparison = aura as CmdTargetAuraGreaterThan;
+            if (!(aura is CmdTargetAuraGreaterThan) || comparison.Value1 != "Synthetic aura" || comparison.Value2 != "3")
+                return Fail("The legacy aura comparison lost its type or values.");
+            if (!(JsonConvert.DeserializeObject<IBotCommand>(JsonConvert.SerializeObject(aura, BotJson.CreateSettings()), BotJson.CreateSettings()) is CmdTargetAuraGreaterThan))
+                return Fail("The legacy aura comparison type changed during a round trip.");
+
+            if (args.Length > 0 && (Directory.Exists(args[0]) || File.Exists(args[0])))
             {
-                string[] botFiles = Directory.GetFiles(args[0], "*.gbot", SearchOption.AllDirectories);
+                string[] botFiles = File.Exists(args[0]) ? new[] { args[0] }
+                    : Directory.GetFiles(args[0], "*.gbot", SearchOption.AllDirectories);
                 bool failed = false;
                 foreach (string botFile in botFiles)
                 {
@@ -71,6 +82,8 @@ internal static class LegacyGbotCompatibilitySmoke
                         {
                             throw new InvalidDataException("File contains a null runtime collection.");
                         }
+
+                        new Bot { Configuration = bot }.GetBotQuests().GetAwaiter().GetResult();
 
                         string serialized = JsonConvert.SerializeObject(bot, BotJson.CreateSettings());
                         Configuration roundTripped = JsonConvert.DeserializeObject<Configuration>(

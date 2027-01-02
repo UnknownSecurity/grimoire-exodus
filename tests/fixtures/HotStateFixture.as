@@ -16,6 +16,11 @@ package
             game = new FixtureGame(); Root.Game = game; Root.isLoggedIn = true; addChild(game);
             HostBridge.addCallback("GetHotState", HotState.snapshot);
             HostBridge.addCallback("ApplyHotOption", HotState.applyOption);
+            HostBridge.addCallback("getGameObject", Root.getGameObject);
+            HostBridge.addCallback("HasTarget", Player.hasTarget);
+            HostBridge.addCallback("GetVisibleMonstersInCell", function():String { return JSON.stringify([{},{}]); });
+            game.world.myAvatar.dataLeaf.auras = [{nam:"Synthetic Aura",val:2.1}];
+            game.world.monsters[1].dataLeaf.auras = [{nam:"Synthetic Aura",val:2.1}];
             HostBridge.addCallback("Health", Player.health);
             HostBridge.addCallback("HealthMax", Player.maxHealth);
             HostBridge.addCallback("GetSupportTarget", Player.supportTarget);

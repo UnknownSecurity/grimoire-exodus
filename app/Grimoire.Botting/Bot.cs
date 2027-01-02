@@ -299,6 +299,14 @@ namespace Grimoire.Botting
             }
         }
 
+        internal void CancelForBridgeFailure(CancellationToken operation, Exception exception)
+        {
+            BotRunContext run = _currentRun;
+            if (operation.CanBeCanceled && run != null && run.Cancellation.Token == operation
+                && !operation.IsCancellationRequested)
+                FailBot(exception, run);
+        }
+
         private async Task StartRunAsync(Configuration config, int initialIndex)
         {
             owningSession?.HotState.Invalidate();
@@ -335,6 +343,7 @@ namespace Grimoire.Botting
                 BotData.BotState = BotData.State.Others;
                 BotData.SkillSet.Clear();
                 BotUtilities.AddConfigSkills(config);
+                OptionsManager.Start(config);
                 if (config.Items.Count > 0 && config.UnbankOnStart)
                 {
                     foreach (string item in config.Items)
@@ -356,7 +365,6 @@ namespace Grimoire.Botting
                 run.Cancellation.Token.ThrowIfCancellationRequested();
                 run.QuestTask = CheckQuests(run);
                 run.DropTask = World.DropStack.RejectDrops(config, run.Cancellation.Token);
-                OptionsManager.Start(config);
                 run.BotTask = Task.Run(() => Activate(run), run.Cancellation.Token);
                 _questTask = run.QuestTask;
                 _dropTask = run.DropTask;
@@ -376,11 +384,12 @@ namespace Grimoire.Botting
             }
         }
 
-        private async Task StopRunAsync(bool bankItems)
+        private async Task StopRunAsync(bool bankItems, BotRunContext expectedRun = null)
         {
             await _runTransition.WaitAsync();
             try
             {
+                if (expectedRun != null && !ReferenceEquals(_currentRun, expectedRun)) return;
                 await StopCurrentRunAsync(bankItems);
             }
             catch (Exception ex)
@@ -543,7 +552,7 @@ namespace Grimoire.Botting
             LogForm.Instance.AppendBot($"[{DateTime.Now:hh:mm:ss}] Bot error: {message}\r\n");
             if (run != null)
             {
-                ScheduleLifecycle(() => StopRunAsync(bankItems: false));
+                ScheduleLifecycle(() => StopRunAsync(bankItems: false, expectedRun: run));
             }
         }
 

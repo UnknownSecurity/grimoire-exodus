@@ -36,6 +36,7 @@ namespace Grimoire.UI
 {
     public class BotManager : GrimoireForm
     {
+        private readonly int selectionThreadId = System.Threading.Thread.CurrentThread.ManagedThreadId;
         private IBotEngine _activeBotEngine = Bot.Instance;
 
         private ClientSessionManager _sessionManager;
@@ -646,9 +647,7 @@ namespace Grimoire.UI
 
         private void OnBoundIndexChanged(ClientSession session, IBotEngine engine, int index)
         {
-            if (!ReferenceEquals(_boundSession, session) || !ReferenceEquals(session.BotEngine, engine))
-                return;
-            OnIndexChanged(index);
+            QueueCommandSelection(session, engine, index);
         }
 
         private void OnBoundOptionStateChanged(ClientSession session, bool state)
@@ -656,6 +655,15 @@ namespace Grimoire.UI
             if (!ReferenceEquals(_boundSession, session))
                 return;
             OnOptionsStateChanged(state);
+        }
+
+        internal void RefreshProvokeControl(ClientSession session)
+        {
+            if (IsDisposed || Disposing || session == null || session.IsDisposed || !ReferenceEquals(_boundSession, session)) return;
+            bool previousBinding = _isBindingDocument;
+            _isBindingDocument = true;
+            try { chkProvoke.Checked = session.OptionState.ProvokeMonsters; }
+            finally { _isBindingDocument = previousBinding; }
         }
 
         private ListBox SelectedList
@@ -1026,7 +1034,7 @@ namespace Grimoire.UI
                     object[] array = config.Items.ToArray();
                     items.AddRange(array);
                 }
-                numSkillD.Value = config.SkillDelay;
+                SetLoadedNumericValue(numSkillD, config.SkillDelay);
                 chkExitRest.Checked = config.ExitCombatBeforeRest;
                 chkExistQuest.Checked = config.ExitCombatBeforeQuest;
                 chkExitCombatUponStop.Checked = config.ExitCombatBeforeStop;
@@ -1035,9 +1043,9 @@ namespace Grimoire.UI
                     cbServers.SelectedIndex = cbServers.Items.Cast<Server>().ToList().FindIndex((Server s) => s.Name == config.Server.Name);
                 }
                 chkRelog.Checked = config.AutoRelogin;
-                numRelogDelay.Value = config.RelogDelay;
+                SetLoadedNumericValue(numRelogDelay, config.RelogDelay);
                 chkRelogRetry.Checked = config.RelogRetryUponFailure;
-                numBotDelay.Value = config.BotDelay;
+                SetLoadedNumericValue(numBotDelay, config.BotDelay);
                 chkPickup.Checked = config.EnablePickup;
                 chkReject.Checked = config.EnableRejection;
                 chkPickupAll.Checked = config.EnablePickupAll;
@@ -1052,7 +1060,7 @@ namespace Grimoire.UI
                 chkDisableAnims.Checked = config.DisableAnimations;
                 chkUntarget.Checked = config.Untarget;
                 chkSaveState.Checked = config.AutoSaveState;
-                numWalkSpeed.Value = (config.WalkSpeed <= 0) ? 8 : config.WalkSpeed;
+                SetLoadedNumericValue(numWalkSpeed, (config.WalkSpeed <= 0) ? 8 : config.WalkSpeed);
                 List<string> notifyUponDrop = config.NotifyUponDrop;
                 if (notifyUponDrop != null && notifyUponDrop.Count > 0)
                 {
@@ -1061,8 +1069,8 @@ namespace Grimoire.UI
                     object[] items15 = array;
                     items14.AddRange(items15);
                 }
-                numRestMP.Value = config.RestMp;
-                numRest.Value = config.RestHp;
+                SetLoadedNumericValue(numRestMP, config.RestMp);
+                SetLoadedNumericValue(numRest, config.RestHp);
                 chkMP.Checked = config.RestIfMp;
                 chkHP.Checked = config.RestIfHp;
                 chkUntarget.Checked = config.Untarget;
@@ -1073,7 +1081,7 @@ namespace Grimoire.UI
                 chkRelogUponFailBuy.Checked = config.RelogUponItemBuyFailure;
                 chkRestartDeath.Checked = config.RestartUponDeath;
                 chkAFK.Checked = config.AFK;
-                numDropDelay.Value = (config.DropDelay < 0) ? 0 : config.DropDelay;
+                SetLoadedNumericValue(numDropDelay, (config.DropDelay < 0) ? 0 : config.DropDelay);
                 var description = txtSavedDesc.Text ?? "Description";
                 if (description.StartsWith("{\\rtf") || description.StartsWith("{\rtf"))
                     rtbInfo.Rtf = description;
@@ -1081,6 +1089,16 @@ namespace Grimoire.UI
                     rtbInfo.Text = config.Description;
                 LastIndexedSearch = 0;
             }
+        }
+
+        private static void SetLoadedNumericValue(NumericUpDown control, decimal value)
+        {
+            // Legacy configurations can contain zero defaults or values outside
+            // the editor's initial range. Display the stored value faithfully
+            // so loading and starting through the editor do not clamp the bot.
+            if (value < control.Minimum) control.Minimum = value;
+            if (value > control.Maximum) control.Maximum = value;
+            control.Value = value;
         }
 
         public void OnConfigurationChanged(Configuration config)
@@ -1094,20 +1112,27 @@ namespace Grimoire.UI
 
         public void OnIndexChanged(int index)
         {
-            if (index > -1)
+            QueueCommandSelection(_boundSession, _boundSession?.BotEngine, index);
+        }
+
+        private void QueueCommandSelection(ClientSession session, IBotEngine engine, int index)
+        {
+            if (index < 0 || IsDisposed || Disposing) return;
+            Configuration configuration = engine?.Configuration;
+            Action update = delegate
             {
-                if (InvokeRequired)
-                {
-                    BeginInvoke((Action)delegate
-                    {
-                        lstCommands.SelectedIndex = index;
-                    });
-                }
-                else
-                {
-                    lstCommands.SelectedIndex = index;
-                }
+                if (IsDisposed || Disposing || session?.IsDisposed == true || !ReferenceEquals(_boundSession, session)
+                    || !ReferenceEquals(session?.BotEngine, engine)
+                    || !ReferenceEquals(engine?.Configuration, configuration)
+                    || index >= lstCommands.Items.Count) return;
+                lstCommands.SelectedIndex = index;
+            };
+            try
+            {
+                if (System.Threading.Thread.CurrentThread.ManagedThreadId != selectionThreadId) { if (IsHandleCreated) BeginInvoke(update); }
+                else update();
             }
+            catch (InvalidOperationException) { /* The editor may close before delivery. */ }
         }
 
         public void OnSkillIndexChanged(int index)
@@ -1116,16 +1141,24 @@ namespace Grimoire.UI
             if (session != null && !ReferenceEquals(session, _boundSession))
                 return;
 
-            if (index > -1 && index < lstSkills.Items.Count)
+            if (index > -1)
             {
+                ClientSession owner = _boundSession;
+                IBotEngine engine = owner?.BotEngine;
+                Configuration configuration = engine?.Configuration;
                 Action update = delegate
                 {
+                    if (IsDisposed || Disposing || owner?.IsDisposed == true || !ReferenceEquals(owner, _boundSession)
+                        || !ReferenceEquals(engine?.Configuration, configuration)
+                        || index >= lstSkills.Items.Count) return;
                     lstSkills.SelectedIndex = index;
                 };
-                if (InvokeRequired)
-                    BeginInvoke(update);
-                else
-                    update();
+                try
+                {
+                    if (System.Threading.Thread.CurrentThread.ManagedThreadId != selectionThreadId) { if (IsHandleCreated) BeginInvoke(update); }
+                    else update();
+                }
+                catch (InvalidOperationException) { /* The editor may close before delivery. */ }
             }
         }
 

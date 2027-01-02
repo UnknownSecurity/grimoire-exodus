@@ -3,7 +3,8 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
 
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [ValidateSet('x86','x64')][string]$Platform = 'x86'
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,6 +22,7 @@ else {
 $compiler = Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe"
 $source = Join-Path $PSScriptRoot "FlashActivationSmoke.cs"
 $manifest = Join-Path $rootDirectory "app\Grimoire.manifest"
+if ($Platform -eq 'x64') { $manifest = Join-Path $rootDirectory 'app/obj/native-manifests/Grimoire.x64.manifest' }
 $smokeExecutable = Join-Path $outputDirectory "FlashActivationSmoke.exe"
 $axInterop = Join-Path $outputDirectory "AxInterop.ShockwaveFlashObjects.dll"
 $interop = Join-Path $outputDirectory "Interop.ShockwaveFlashObjects.dll"
@@ -31,7 +33,7 @@ foreach ($requiredPath in @($compiler, $source, $manifest, $axInterop, $interop,
     }
 }
 
-& $compiler /nologo /target:exe /platform:x86 /reference:System.Windows.Forms.dll "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
+& $compiler /nologo /target:exe "/platform:$Platform" /reference:System.Windows.Forms.dll "/reference:$axInterop" "/reference:$interop" "/win32manifest:$manifest" "/out:$smokeExecutable" $source
 if ($LASTEXITCODE -ne 0) {
     throw "Compiling the Flash activation smoke test failed with exit code $LASTEXITCODE."
 }

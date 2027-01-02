@@ -7,7 +7,7 @@ const props = defineProps<{ title: string; progress: number; state: string }>();
 const gpuAvailable = ref(typeof navigator !== "undefined" && "gpu" in navigator && Boolean(navigator.gpu));
 const failed = computed(() => props.state === "Faulted");
 const progress = computed(() => Number.isFinite(props.progress) ? Math.round(Math.max(0, Math.min(100, props.progress))) : 0);
-const phase = computed(() => failed.value ? "Client initialization failed" : progress.value === 100
+const phase = computed(() => failed.value ? (progress.value === 100 ? "Client runtime stopped" : "Client initialization failed") : progress.value === 100
   ? "Connecting the game bridge…" : progress.value === 0 ? "Preparing your client…" : "Loading AQW…");
 </script>
 

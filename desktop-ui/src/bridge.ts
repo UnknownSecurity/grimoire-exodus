@@ -98,7 +98,7 @@ class DesktopBridge {
       // Native pickers/confirmations are modal and may remain open while the user
       // chooses a file or reads a warning. Their response arrives on dismiss.
       const interactive = ["footer.action", "accounts.support", "accounts.use", "legionnaire.remove", "plugins.import", "plugins.export", "plugins.exportSdk", "plugins.manager.browse", "settings.save",
-        "settings.install", "settings.deleteCredentials", "settings.reset", "settings.onboarding.restart", "repository.file.choose", "repository.bot.download", "bots.editor.load", "bots.editor.save"].includes(method);
+        "settings.install", "settings.deleteCredentials", "settings.reset", "settings.onboarding.restart", "settings.restart", "repository.file.choose", "repository.bot.download", "bots.editor.load", "bots.editor.save"].includes(method);
       const timer = interactive ? 0 : window.setTimeout(() => {
         this.take(id)?.reject(new BridgeRequestError("Grimoire did not answer the UI request in time.", "REQUEST_TIMEOUT", false));
       }, 10000);

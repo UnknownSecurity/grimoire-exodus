@@ -130,6 +130,7 @@ namespace Grimoire.UI.Modern
                 "settings.onboarding.complete",
                 "settings.onboarding.reset",
                 "settings.onboarding.restart",
+                "settings.restart",
                 "settings.save",
                 "settings.logs",
                 "settings.releases",

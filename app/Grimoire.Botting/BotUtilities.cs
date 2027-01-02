@@ -85,33 +85,38 @@ namespace Grimoire.Botting
             return null;
         }
 
-        public async static Task GetBotQuests(this IBotEngine instance)
+        public static Task GetBotQuests(this IBotEngine instance)
         {
-            PropertyInfo commandProperty;
-            BotData.BotQuests = new List<int>();
+            var quests = new List<int>();
             foreach (IBotCommand command in instance.Configuration.Commands)
             {
-                if (command.GetType().ToString().Contains("Quest"))
-                {
-                    commandProperty = command.GetType().GetProperty("Quest") ?? command.GetType().GetProperty("QuestID") ?? command.GetType().GetProperty("Value1");
-                    if (!commandProperty.GetValue(command).ToString().StartsWith("[") && !string.IsNullOrWhiteSpace(commandProperty.GetValue(command).ToString()))
-                    {
-                        string value = instance.Value(commandProperty.GetValue(command).ToString());
-                        BotData.BotQuests.Add(int.Parse(value));
-                    }
-                }
+                if (command == null || !command.GetType().Name.Contains("Quest")) continue;
+                PropertyInfo property = command.GetType().GetProperty("Quest")
+                    ?? command.GetType().GetProperty("QuestID") ?? command.GetType().GetProperty("Value1");
+                object value = property?.GetValue(command);
+                // Older commands store a Quest model; newer ones store an ID or
+                // a variable resolved by a preceding command during execution.
+                int id;
+                Quest quest = value as Quest;
+                if (quest != null) id = quest.Id;
+                else if (!int.TryParse(value?.ToString(), out id)) continue;
+                if (id > 0) quests.Add(id);
             }
-            BotData.BotQuests.AddRange(instance.Configuration.Quests.ConvertAll(q => q.Id));
-            BotData.BotQuests = (from x in BotData.BotQuests?.GroupBy(id => id)
-                                 select x.First()).ToList();
+            quests.AddRange(instance.Configuration.Quests.Where(q => q != null && q.Id > 0).Select(q => q.Id));
+            BotData.BotQuests = quests.Distinct().ToList();
+            return Task.CompletedTask;
         }
 
         public async static Task LoadBotQuests(this IBotEngine instance)
         {
             if (!HasLoadedQuests)
             {
+                Configuration configuration = instance.Configuration;
+                CancellationToken token = GameBridgeOperationContext.ForSession(ClientSessionContext.Resolve());
+                token.ThrowIfCancellationRequested();
                 await GetBotQuests(instance);
-                List<List<int>> botQuestsList = BotData.BotQuests.Select((x, i) => new { Index = i, Value = x })
+                List<List<int>> botQuestsList = BotData.BotQuests.Where(id => !Player.Quests.LoadedQuests.Any(q => q.Id == id))
+                                                    .Select((x, i) => new { Index = i, Value = x })
                                                     .GroupBy(x => x.Index / 30)
                                                     .Select(x => x.Select(v => v.Value).ToList())
                                                     .ToList();
@@ -126,14 +131,17 @@ namespace Grimoire.Botting
                 }
                 foreach (List<int> botQuests in botQuestsList)
                 {
-                    if (botQuestsList.Count > 1)
+                    if (!ReferenceEquals(instance.Configuration, configuration)) return;
+                    token.ThrowIfCancellationRequested();
+                    if (!ReferenceEquals(botQuests, botQuestsList[0]))
                     {
-                        await Task.Delay(1500);
+                        await Task.Delay(1500, token);
                     }
                     Player.Quests.Get(botQuests);
                     await instance.WaitUntil(() => Player.Quests.LoadedQuests.Any(q => q.Id == botQuests[0]), () => instance.IsRunning, 10, 500);
                 }
-                HasLoadedQuests = true;
+                token.ThrowIfCancellationRequested();
+                if (ReferenceEquals(instance.Configuration, configuration)) HasLoadedQuests = true;
             }
         }
 

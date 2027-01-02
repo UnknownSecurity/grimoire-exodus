@@ -15,6 +15,7 @@ const busy = ref(false);
 const error = ref("");
 const saved = ref(false);
 const restartRequired = ref(false);
+const nativeRuffleAvailable = ref(false);
 const choices = ref({ interfaceMode: 1, enableMultiClient: false, usePrereleaseUpdates: false, gameEngine: 0, renderingProfile: 0 });
 const profile = computed(() => ["Automatic", "Direct", "GPU"][choices.value.renderingProfile]);
 
@@ -22,11 +23,12 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const { preferences: p } = await bridge.request<{ preferences: {
+    const { preferences: p, nativeRuffleAvailable: available } = await bridge.request<{ nativeRuffleAvailable: boolean; preferences: {
       InterfaceMode: number; EnableMultiClient: boolean; UsePrereleaseUpdates: boolean; GameEngine: number; RenderingProfile: number;
     } }>("settings.onboarding.load");
     choices.value = { interfaceMode: p.InterfaceMode, enableMultiClient: p.EnableMultiClient,
       usePrereleaseUpdates: p.UsePrereleaseUpdates, gameEngine: p.GameEngine, renderingProfile: p.RenderingProfile };
+    nativeRuffleAvailable.value = available;
     loaded.value = true;
   } catch (reason) { error.value = reason instanceof Error ? reason.message : "Setup could not load your settings."; }
   finally { loading.value = false; }
@@ -52,8 +54,8 @@ async function restart() {
   error.value = "";
   try {
     const result = await bridge.request<{ cancelled?: boolean }>("settings.onboarding.restart");
-    if (result.cancelled) error.value = "Restart cancelled. Your choices are saved; Legacy UI will open on your next launch.";
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : "Restart failed. Close and reopen Grimoire to use Legacy UI."; }
+    if (result.cancelled) error.value = "Restart cancelled. Your choices are saved and will apply on your next launch.";
+  } catch (reason) { error.value = reason instanceof Error ? reason.message : "Restart failed. Close and reopen Grimoire to apply your choices."; }
   finally { busy.value = false; }
 }
 
@@ -71,7 +73,7 @@ onMounted(() => { dialog.value?.showModal(); void load(); });
       <div class="onboarding-intro">
         <span class="eyebrow">Make yourself at home</span>
         <h1 id="onboarding-title" tabindex="-1">{{ saved ? 'Your setup is saved' : 'Set up Grimoire Exodus' }}</h1>
-        <p>{{ saved ? 'A restart is required to switch to Legacy UI.' : 'Choose how Grimoire looks and runs. You can change these choices in Settings.' }}</p>
+        <p>{{ saved ? 'A restart is required to apply your interface or game engine.' : 'Choose how Grimoire looks and runs. You can change these choices in Settings.' }}</p>
       </div>
       <p v-if="loading" role="status">Loading your settings…</p>
       <div v-else-if="saved" class="onboarding-saved">
@@ -97,12 +99,12 @@ onMounted(() => { dialog.value?.showModal(); void load(); });
         </Step>
         <Step title="Game engine">
           <h2>How should AQW run?</h2>
-          <p>This engine will be used for new game clients.</p>
+          <p>Your game engine takes effect after a full application restart.</p>
           <fieldset class="onboarding-options" :disabled="busy"><legend class="sr-only">Game engine</legend>
             <label><input v-model="choices.gameEngine" type="radio" :value="0" name="engine" /><span><strong>Flash.ocx <small>Recommended</small></strong><span>The established runtime for game and bot compatibility.</span></span></label>
-            <label><input v-model="choices.gameEngine" type="radio" :value="1" name="engine" /><span><strong>Ruffle <small>Experimental</small></strong><span>An alternative runtime. Game and bot behavior may differ.</span></span></label>
+            <label v-if="nativeRuffleAvailable"><input v-model="choices.gameEngine" type="radio" :value="1" name="engine" /><span><strong>Ruffle <small>Beta · Native</small></strong><span>An alternative runtime. Game and bot behavior may differ.</span></span></label>
           </fieldset>
-          <p v-if="choices.gameEngine === 1" class="onboarding-warning" role="status"><AlertTriangle :size="18" />Ruffle is not stable. You may encounter broken game features, rendering issues or incompatible bots. Switch back to Flash in Settings if needed.</p>
+          <p v-if="choices.gameEngine === 1" class="onboarding-warning" role="status"><AlertTriangle :size="18" />Ruffle Beta is under active testing. Rendering, busy-room performance, and bot behavior may differ. Switching engines requires an application restart.</p>
         </Step>
         <Step title="Rendering">
           <h2>Choose a Flash rendering profile</h2>

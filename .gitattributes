@@ -22,3 +22,7 @@ app/Resources/Shell/assets/*.js -whitespace
 linux/*.desktop text eol=lf
 linux/*.xml text eol=lf
 linux/*.md text eol=lf
+
+# Keep Vite HTML injection from mixing CRLF and LF in generated entry points.
+desktop-ui/index.html text eol=lf
+app/Resources/Shell/index.html text eol=lf

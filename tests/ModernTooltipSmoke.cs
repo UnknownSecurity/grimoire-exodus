@@ -1,6 +1,7 @@
 using Grimoire.UI.Modern;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Reflection;
@@ -25,6 +26,11 @@ internal static class ModernTooltipSmoke
             {
                 owner.Controls.Add(host); host.Controls.Add(game); game.Controls.Add(input);
                 owner.Show(); owner.Activate(); input.Focus(); Application.DoEvents();
+                var activation = Stopwatch.StartNew();
+                while (Form.ActiveForm != owner && activation.ElapsedMilliseconds < 5000)
+                {
+                    owner.Activate(); Application.DoEvents(); System.Threading.Thread.Sleep(20);
+                }
                 Assert(Form.ActiveForm == owner, "The verification owner could not become active.");
                 Rectangle gameBounds = game.Bounds;
                 IntPtr gameHandle = game.Handle;

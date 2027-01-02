@@ -128,7 +128,7 @@ namespace Grimoire.Clients
                 ["applicationVersion"] = typeof(ClientSession).Assembly.GetName().Version.ToString(),
                 ["applicationSha256"] = HashFile(typeof(ClientSession).Assembly.Location),
                 ["bootstrapSha256"] = bootstrapHash, ["engine"] = session.FlashBridge.Engine.ToString(),
-                ["host"] = ruffle == null ? "ActiveX" : ruffle.UsesSharedHost ? "SharedWebView2Frame" : "StandaloneWebView2",
+                ["host"] = session.FlashBridge is NativeRuffleFlashBridge ? "NativeRuffleDll" : ruffle == null ? "ActiveX" : ruffle.UsesSharedHost ? "SharedWebView2Frame" : "StandaloneWebView2",
                 ["rufflePackage"] = ruffle?.RuntimeVersion, ["ruffleCommit"] = ruffle?.RuntimeCommit,
                 ["ruffleArchiveSha256"] = ruffle?.RuntimeArchiveSha256, ["webView2Version"] = ruffle?.DiagnosticBrowserVersion,
                 ["notificationMode"] = ruffle?.NotificationMode,

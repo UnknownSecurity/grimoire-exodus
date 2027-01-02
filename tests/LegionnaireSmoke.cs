@@ -450,7 +450,8 @@ internal static class LegionnaireSmoke
             policy.Invoke(root, new object[] { supporter });
             Check(!supportBridge.WorldVisible && !supportBridge.Animations && supportBridge.Rate == 15,
                 "Support did not suppress world rendering, animations and FPS (ready=" + supporter.IsReady
-                + ", world=" + supportBridge.WorldVisible + ", animations=" + supportBridge.Animations + ", fps=" + supportBridge.Rate + ").");
+                + ", loggedIn=" + supporter.GameState.IsLoggedIn + ", world=" + supportBridge.WorldVisible
+                + ", animations=" + supportBridge.Animations + ", fps=" + supportBridge.Rate + ").");
             Check(!supporter.OptionState.LagKiller && !supporter.OptionState.DisableAnimations
                 && supporter.OptionState.DesiredFramesPerSecond == 60, "Support overwrote saved rendering preferences.");
             Set(slot, "Status", "IDLE"); workspaceType.GetField("NextSupportRenderingCheck").SetValue(workspace, DateTime.MinValue);

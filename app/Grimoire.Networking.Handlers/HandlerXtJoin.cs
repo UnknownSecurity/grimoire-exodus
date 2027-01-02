@@ -1,5 +1,6 @@
 ﻿using Grimoire.Botting;
 using Grimoire.Game;
+using Grimoire.Clients;
 using Grimoire.Tools;
 using Grimoire.UI;
 
@@ -40,11 +41,17 @@ namespace Grimoire.Networking.Handlers
 
         public void Handle(XtMessage message)
         {
-            OptionsManager.ReapplyAfterReload(Grimoire.Clients.ClientSessionContext.Resolve());
+            ClientSession session = ClientSessionContext.Resolve();
+            OptionsManager.ReapplyAfterReload(session);
             World.SetSpawnPoint();
-            if (OptionsManager.HideYulgar && Player.Map.ToLower() == "yulgar")
-                OptionsManager.DestroyPlayers(OptionsManager.HideYulgar);
             if (OptionsManager.HidePlayers)
+            {
+                // The owned Ruffle settings worker coalesces reload generations.
+                // Avoid a synchronous full-avatar scan for every queued move.
+                if (session?.FlashBridge.Engine != GameEngineKind.Ruffle)
+                    OptionsManager.DestroyPlayers(true);
+            }
+            else if (OptionsManager.HideYulgar && string.Equals(Player.Map, "yulgar", System.StringComparison.OrdinalIgnoreCase))
                 OptionsManager.DestroyPlayers(true);
             //Player.Cell = message.Arguments[4];
             //Player.Pad = message.Arguments[5];

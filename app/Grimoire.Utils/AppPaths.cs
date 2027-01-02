@@ -13,6 +13,17 @@ namespace Grimoire.Utils
         public static string ApplicationDirectory { get; } =
             Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
 
+        public static string DistributionDirectory
+        {
+            get
+            {
+                string current = ApplicationDirectory.TrimEnd(Path.DirectorySeparatorChar);
+                string parent = Path.GetDirectoryName(current);
+                return string.Equals(Path.GetFileName(current), "x64", StringComparison.OrdinalIgnoreCase)
+                    && parent != null && File.Exists(Path.Combine(parent, "Grimoire Exodus.exe")) ? parent : ApplicationDirectory;
+            }
+        }
+
         public static string DataDirectory { get; } = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Grimoire Exodus");

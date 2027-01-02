@@ -103,7 +103,7 @@ namespace Grimoire.UI
                     return ExportPluginFile("Grimoire.PluginSdk.dll", File.ReadAllBytes(typeof(Grimoire.PluginSdk.IPlugin).Assembly.Location));
                 case "settings.load": return BuildSettingsState();
                 case "settings.onboarding.load":
-                    return new JObject { ["preferences"] = JObject.FromObject(AppPreferences.LoadForOnboarding()) };
+                    return new JObject { ["preferences"] = JObject.FromObject(AppPreferences.LoadForOnboarding()), ["nativeRuffleAvailable"] = GameRuntimeManager.NativeRuffleAvailable };
                 case "settings.onboarding.complete": return CompleteOnboarding(parameters);
                 case "settings.onboarding.reset":
                     AppPreferences.ResetOnboarding();
@@ -112,13 +112,11 @@ namespace Grimoire.UI
                     RequestModernUiStateRefresh();
                     return Accepted();
                 case "settings.onboarding.restart":
-                    if (AppPreferences.IsOnboardingRequired || AppPreferences.Load().InterfaceMode != UserInterfaceMode.Legacy)
-                        throw new InvalidOperationException("Complete setup with Legacy UI selected before restarting.");
-                    if ((HasRunningBots() || HasLoggedInClients())
-                        && !ConfirmWorkbench("Restart Grimoire?", "Restarting closes active clients and stops running bots. Restart now?"))
+                case "settings.restart":
+                    if (AppPreferences.IsOnboardingRequired)
+                        throw new InvalidOperationException("Complete setup before restarting.");
+                    if (!RestartForSavedPreferences())
                         return new JObject { ["cancelled"] = true };
-                    // Do not use the full-reset shutdown path: normal cleanup still applies.
-                    BeginInvoke(new Action(Application.Restart));
                     return Accepted();
                 case "settings.save": return SaveModernSettings(parameters);
                 case "settings.logs":
@@ -203,6 +201,7 @@ namespace Grimoire.UI
                 preferences.AllowUnlimitedClients = false;
             }
             ValidateModernPreferences(preferences);
+            GameRuntimeManager.ValidateSelection(preferences.GameEngine);
             AppPreferences.Save(preferences, completeOnboarding: true);
             ApplyPreferences();
             if (startupComplete && primarySession == null)
@@ -211,7 +210,7 @@ namespace Grimoire.UI
                 InitializeStartupClient(failures);
             }
             RequestModernUiStateRefresh();
-            return new JObject { ["saved"] = true, ["restartRequired"] = preferences.InterfaceMode == UserInterfaceMode.Legacy };
+            return new JObject { ["saved"] = true, ["restartRequired"] = preferences.InterfaceMode == UserInterfaceMode.Legacy || preferences.GameEngine != GameRuntimeManager.SelectedEngine };
         }
 
         private JObject BeginWorkbenchOperation(Func<Task<JToken>> action)
@@ -264,6 +263,8 @@ namespace Grimoire.UI
             {
                 ["preferences"] = JObject.FromObject(AppPreferences.Load()),
                 ["currentVersion"] = UpdateService.CurrentDisplayVersion,
+                ["nativeRuffleAvailable"] = GameRuntimeManager.NativeRuffleAvailable,
+                ["gameEngineAtStartup"] = (int)GameRuntimeManager.SelectedEngine,
                 ["bindings"] = new JArray(Hotkeys.SettingsBindingDefinitions.Select(definition =>
                 {
                     HotkeyGesture? binding = Hotkeys.GetBindingGesture(definition.ActionIndex);
@@ -320,16 +321,17 @@ namespace Grimoire.UI
             if (preferences.UsePrereleaseUpdates && !previous.UsePrereleaseUpdates)
                 warning = (warning ?? "") + " Enable experimental updates? Prereleases may contain regressions.";
             if (preferences.GameEngine == GameEngineKind.Ruffle && previous.GameEngine != GameEngineKind.Ruffle)
-                warning = (warning ?? "") + " Enable experimental Ruffle for new clients? Game and bot compatibility may differ.";
+                warning = (warning ?? "") + " Select native Ruffle after a full application restart? Game and bot compatibility may differ.";
             if (preferences.RenderingProfile == FlashRenderingProfile.Gpu && previous.RenderingProfile != FlashRenderingProfile.Gpu)
                 warning = (warning ?? "") + " Use experimental GPU presentation? Some systems may show corrupted graphics or instability.";
             if (warning != null && !ConfirmWorkbench("Confirm experimental settings", warning))
                 return new JObject { ["cancelled"] = true };
+            GameRuntimeManager.ValidateSelection(preferences.GameEngine);
             Hotkeys.SaveSettingsBindings(bindings);
             AppPreferences.Save(preferences);
             ApplyPreferences();
             return new JObject { ["saved"] = true,
-                ["message"] = "Settings saved. Interface and launch behavior changes apply after restart; renderer changes apply to new clients. Existing clients were not restarted." };
+                ["message"] = "Settings saved. Interface and launch behavior changes apply after restart; game runtime changes require a full application restart." };
         }
 
         private bool ConfirmWorkbench(string title, string message)

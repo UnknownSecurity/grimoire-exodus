@@ -1,5 +1,6 @@
-using Grimoire.UI;
 using System.Threading.Tasks;
+using Grimoire.Clients;
+using Grimoire.UI;
 
 namespace Grimoire.Botting.Commands.Misc
 {
@@ -11,24 +12,23 @@ namespace Grimoire.Botting.Commands.Misc
             set;
         }
 
-        public async Task Execute(IBotEngine instance)
+        public Task Execute(IBotEngine instance)
         {
             switch (Type)
             {
                 case 0:
                     OptionsManager.ProvokeMonsters = false;
-                    Root.Instance.provokeToolStripMenuItem1.Checked = false;
-                    BotManager.Instance.chkProvoke.Checked = false;
                     break;
                 case 1:
                     OptionsManager.ProvokeMonsters = true;
-                    Root.Instance.provokeToolStripMenuItem1.Checked = true;
-                    BotManager.Instance.chkProvoke.Checked = true;
                     break;
                 default:
                     OptionsManager.ProvokeMonsters = !OptionsManager.ProvokeMonsters;
                     break;
             }
+            instance.Configuration.ProvokeMonsters = OptionsManager.ProvokeMonsters;
+            Root.Instance?.RefreshProvokeControls(ClientSessionContext.Resolve());
+            return Task.CompletedTask;
         }
 
         public override string ToString()

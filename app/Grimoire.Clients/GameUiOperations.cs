@@ -94,6 +94,8 @@ namespace Grimoire.Clients
         {
             cancellation.ThrowIfCancellationRequested();
             if (session.IsDisposed) throw new OperationCanceledException(cancellation);
+            NativeRuffleFlashBridge native = session.FlashBridge as NativeRuffleFlashBridge;
+            if (native != null) return native.CallAsync<T>(function, cancellation, arguments);
             RuffleFlashBridge ruffle = session.FlashBridge as RuffleFlashBridge;
             if (ruffle != null)
                 return ruffle.CallAsync<T>(function, cancellation, true, arguments?.Cast<object>().ToArray());

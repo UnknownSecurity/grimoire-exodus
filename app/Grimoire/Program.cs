@@ -15,15 +15,20 @@ namespace Grimoire
         public static string versionDate = "2026-12-27";
 
         public static string flashVersion;
+        private static bool restartRequested;
 
         [STAThread]
         private static void Main()
         {
             try
             {
+                if (Grimoire.Clients.GameRuntimeManager.LaunchArchitecturePeer()) return;
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(defaultValue: false);
                 AppPreferenceSnapshot startupPreferences = AppPreferences.Load();
+                Grimoire.Clients.GameRuntimeManager.Initialize(Environment.GetCommandLineArgs().Contains("--native-ruffle")
+                    ? Grimoire.Clients.GameEngineKind.Ruffle : Environment.GetCommandLineArgs().Contains("--flash")
+                    ? Grimoire.Clients.GameEngineKind.FlashActiveX : startupPreferences.GameEngine);
                 SingleInstanceBroker instanceBroker = null;
                 try
                 {
@@ -53,6 +58,9 @@ namespace Grimoire
                 {
                     instanceBroker?.Dispose();
                 }
+                if (restartRequested)
+                    Process.Start(new ProcessStartInfo(Application.ExecutablePath, Grimoire.Clients.GameRuntimeManager.RestartArguments())
+                    { UseShellExecute = false, WorkingDirectory = AppPaths.ApplicationDirectory });
             }
             catch (Exception exception)
             {
@@ -70,6 +78,18 @@ namespace Grimoire
                 {
                 }
             }
+        }
+
+        internal static void RequestRestart()
+        {
+            restartRequested = true;
+            try
+            {
+                var cancellation = new System.ComponentModel.CancelEventArgs();
+                Application.Exit(cancellation);
+                if (cancellation.Cancel) restartRequested = false;
+            }
+            catch { restartRequested = false; throw; }
         }
 
         internal static bool ShouldCreateSingleInstanceBroker(bool multiClientEnabled)
@@ -109,6 +129,7 @@ namespace Grimoire
                 throw new InvalidOperationException("The main window handle could not be created.");
             instanceBroker?.StartListening(root.HandleAdditionalLaunchRequest);
             Application.Run(root);
+            Grimoire.Clients.GameRuntimeManager.CompleteShutdown();
             StartupDiagnostics.MarkCleanShutdown();
         }
 

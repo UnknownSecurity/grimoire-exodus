@@ -8,6 +8,8 @@ namespace Grimoire.Tools
     public class KeyboardHook : IDisposable
     {
         public delegate int CallbackDelegate(int code, int wParam, int lParam);
+        // Retain the public legacy delegate type; the native ABI uses pointer-sized values.
+        private delegate IntPtr NativeCallbackDelegate(int code, IntPtr wParam, IntPtr lParam);
 
         private const int WH_KEYBOARD_LL = 13;
 
@@ -15,11 +17,11 @@ namespace Grimoire.Tools
 
         private const int WM_SYSKEYDOWN = 260;
 
-        private readonly CallbackDelegate hookCallback;
+        private readonly NativeCallbackDelegate hookCallback;
 
         public readonly List<Keys> TargetedKeys;
 
-        private readonly int _hookId;
+        private IntPtr _hookId;
 
         private volatile bool suppressHotkeyEvents;
 
@@ -39,13 +41,13 @@ namespace Grimoire.Tools
         }
 
         [DllImport("user32", CallingConvention = CallingConvention.StdCall)]
-        private static extern int SetWindowsHookEx(int idHook, CallbackDelegate lpfn, int hInstance, int threadId);
+        private static extern IntPtr SetWindowsHookEx(int idHook, NativeCallbackDelegate lpfn, IntPtr hInstance, uint threadId);
 
         [DllImport("user32", CallingConvention = CallingConvention.StdCall)]
-        private static extern bool UnhookWindowsHookEx(int idHook);
+        private static extern bool UnhookWindowsHookEx(IntPtr idHook);
 
         [DllImport("user32", CallingConvention = CallingConvention.StdCall)]
-        private static extern int CallNextHookEx(int idHook, int nCode, int wParam, int lParam);
+        private static extern IntPtr CallNextHookEx(IntPtr idHook, int nCode, IntPtr wParam, IntPtr lParam);
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int virtualKey);
@@ -53,19 +55,19 @@ namespace Grimoire.Tools
         private KeyboardHook()
         {
             hookCallback = HookProc;
-            _hookId = SetWindowsHookEx(13, hookCallback, 0, 0);
+            _hookId = SetWindowsHookEx(WH_KEYBOARD_LL, hookCallback, IntPtr.Zero, 0);
             TargetedKeys = new List<Keys>();
         }
 
-        private int HookProc(int code, int wParam, int lParam)
+        private IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam)
         {
             if (code < 0)
             {
                 return CallNextHookEx(_hookId, code, wParam, lParam);
             }
-            if (wParam == 256 || wParam == 260)
+            if (wParam == new IntPtr(WM_KEYDOWN) || wParam == new IntPtr(WM_SYSKEYDOWN))
             {
-                Keys keys = (Keys)Marshal.ReadInt32((IntPtr)lParam);
+                Keys keys = (Keys)Marshal.ReadInt32(lParam);
                 if (!suppressHotkeyEvents && TargetedKeys.Contains(keys))
                 {
                     GestureDown?.Invoke(new HotkeyGesture(keys, GetCurrentModifiers()));
@@ -94,7 +96,9 @@ namespace Grimoire.Tools
 
         public void Dispose()
         {
+            if (_hookId == IntPtr.Zero) return;
             UnhookWindowsHookEx(_hookId);
+            _hookId = IntPtr.Zero;
         }
     }
 }

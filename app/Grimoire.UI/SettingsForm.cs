@@ -31,6 +31,7 @@ namespace Grimoire.UI
         private readonly DarkCheckBox chkUnlimitedClients = new DarkCheckBox();
         private readonly DarkCheckBox chkPrereleaseUpdates = new DarkCheckBox();
         private readonly DarkComboBox cmbGameEngine = new DarkComboBox();
+        private readonly DarkButton btnRestartEngine = new DarkButton { Text = "Restart with saved engine", AutoSize = true };
         private readonly DarkComboBox cmbRenderingProfile = new DarkComboBox();
         private readonly DarkComboBox cmbRenderQuality = new DarkComboBox();
         private readonly DarkComboBox cmbRuffleRenderer = new DarkComboBox();
@@ -187,11 +188,15 @@ namespace Grimoire.UI
             FlowLayoutPanel content = CreateVerticalContent();
 
             content.Controls.Add(CreateHeading("Game engine"));
-            ConfigureDropDown(cmbGameEngine, "Flash.ocx (recommended)", "Ruffle (experimental)");
+            ConfigureDropDown(cmbGameEngine, "Flash.ocx (recommended)");
+            if (GameRuntimeManager.NativeRuffleAvailable) cmbGameEngine.Items.Add("Ruffle (native)");
             content.Controls.Add(CreatePreferenceRow(
                 "AQW engine",
-                "Flash.ocx is the compatibility default. Ruffle uses WebView2 and an isolated local bridge; changes apply only to newly created clients.",
+                "Flash and native Ruffle share the legacy bot API. Changing the engine requires a full application restart.",
                 cmbGameEngine));
+            content.Controls.Add(CreatePreferenceRow("Apply saved engine", "Save your engine choice, then restart the application.", btnRestartEngine));
+            btnRestartEngine.Click += delegate { root.RestartForSavedPreferences(); };
+            cmbGameEngine.SelectedIndexChanged += delegate { UpdateEngineRestartButton(); };
 
             content.Controls.Add(CreateHeading("Rendering"));
             Label rendererNote = CreateBodyLabel(
@@ -218,11 +223,12 @@ namespace Grimoire.UI
                 cmbRenderQuality));
 
             content.Controls.Add(CreateHeading("Ruffle diagnostics"));
-            ConfigureDropDown(cmbRuffleRenderer, "Automatic", "WGPU / WebGL", "WebGL", "Canvas", "WebGPU (experimental)");
+            ConfigureDropDown(cmbRuffleRenderer, "Automatic (native GPU)");
+            cmbRuffleRenderer.Enabled = false;
             cmbRuffleRenderer.AccessibleName = "Ruffle renderer";
             content.Controls.Add(CreatePreferenceRow(
                 "Ruffle renderer",
-                "New Ruffle clients only. A preferred backend may fall back when unavailable; check the capture report.",
+                "The native engine selects a supported GPU backend. Restart the application after changing engines.",
                 cmbRuffleRenderer));
             ConfigureDropDown(cmbRuffleQuality, "Automatic", "High", "Medium", "Low", "Best");
             cmbRuffleQuality.AccessibleName = "Ruffle quality";
@@ -232,7 +238,7 @@ namespace Grimoire.UI
                 cmbRuffleQuality));
             cmbGameEngine.SelectedIndexChanged += delegate
             {
-                cmbRuffleRenderer.Enabled = cmbRuffleQuality.Enabled = cmbGameEngine.SelectedIndex == (int)GameEngineKind.Ruffle;
+                cmbRuffleRenderer.Enabled = false; cmbRuffleQuality.Enabled = cmbGameEngine.SelectedIndex == (int)GameEngineKind.Ruffle;
             };
 
             content.Controls.Add(CreateHeading("Frame rate"));
@@ -851,12 +857,12 @@ namespace Grimoire.UI
             chkUnlimitedClients.Checked = preferences.AllowUnlimitedClients;
             chkUnlimitedClients.Enabled = preferences.EnableMultiClient;
             chkPrereleaseUpdates.Checked = preferences.UsePrereleaseUpdates;
-            cmbGameEngine.SelectedIndex = (int)preferences.GameEngine;
+            cmbGameEngine.SelectedIndex = Math.Min((int)preferences.GameEngine, cmbGameEngine.Items.Count - 1);
             cmbRenderingProfile.SelectedIndex = (int)preferences.RenderingProfile;
             cmbRenderQuality.SelectedIndex = (int)preferences.RenderQuality;
-            cmbRuffleRenderer.SelectedIndex = (int)preferences.RuffleRenderer;
+            cmbRuffleRenderer.SelectedIndex = 0;
             cmbRuffleQuality.SelectedIndex = (int)preferences.RuffleQuality;
-            cmbRuffleRenderer.Enabled = cmbRuffleQuality.Enabled = preferences.GameEngine == GameEngineKind.Ruffle;
+            cmbRuffleRenderer.Enabled = false; cmbRuffleQuality.Enabled = preferences.GameEngine == GameEngineKind.Ruffle;
             chkUseActiveClientFrameRate.Checked = preferences.UseActiveClientFrameRate;
             numActiveClientFrameRate.Value = preferences.ActiveClientFramesPerSecond;
             numActiveClientFrameRate.Enabled = preferences.UseActiveClientFrameRate;
@@ -893,7 +899,7 @@ namespace Grimoire.UI
                 {
                     DialogResult confirmation = DarkMessageBox.Show(
                         this,
-                        "Remove the six-client safety limit?\r\n\r\nEvery AQW client runs another Flash control inside the same 32-bit process. Creating too many clients can cause severe slowdown or make Grimoire run out of memory and close.\r\n\r\nOnly enable this if you understand the resource risk.",
+                        "Remove the six-client safety limit?\r\n\r\nEvery AQW client adds another game runtime inside the same process. Creating too many clients can cause severe slowdown or make Grimoire run out of memory and close.\r\n\r\nOnly enable this if you understand the resource risk.",
                         "Enable unlimited clients?",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Warning,
@@ -916,13 +922,14 @@ namespace Grimoire.UI
                 }
 
                 GameEngineKind selectedEngine = (GameEngineKind)Math.Max(0, cmbGameEngine.SelectedIndex);
+                GameRuntimeManager.ValidateSelection(selectedEngine);
                 if (selectedEngine == GameEngineKind.Ruffle
                     && previousPreferences.GameEngine != GameEngineKind.Ruffle)
                 {
                     DialogResult confirmation = DarkMessageBox.Show(
                         this,
-                        "Enable the experimental Ruffle engine?\r\n\r\nRuffle can improve rendering performance, but AQW and bot compatibility may differ from Flash.ocx. The change applies only to clients created after saving; no running client or bot will be restarted. If Ruffle is unavailable, Grimoire safely falls back to Flash.ocx.",
-                        "Enable experimental Ruffle?",
+                        "Select native Ruffle?\r\n\r\nSave your settings and restart Grimoire to change the game runtime. Running clients keep the current runtime until the application closes. A missing native runtime is reported as an error.",
+                        "Enable Ruffle Beta?",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Warning,
                         MessageBoxDefaultButton.Button2);
@@ -977,9 +984,10 @@ namespace Grimoire.UI
                     || previousPreferences.RuffleQuality != preferences.RuffleQuality;
                 AppPreferences.Save(preferences);
                 root.ApplyPreferences();
+                UpdateEngineRestartButton();
                 bool updateChannelChanged = previousPreferences.UsePrereleaseUpdates != preferences.UsePrereleaseUpdates;
                 string message = renderingChanged || engineChanged
-                    ? "Your settings were saved. Rendering changes apply to new AQW clients. Restart Grimoire to apply them to every client. Current clients were not interrupted."
+                    ? "Your settings were saved. Restart Grimoire to apply game runtime changes."
                     : "Your settings were saved.";
                 if (multiClientChanged)
                     message += " Restart Grimoire once so future launches use the new multi-client window behavior.";
@@ -993,6 +1001,12 @@ namespace Grimoire.UI
             {
                 DarkMessageBox.Show(this, exception.Message, "Unable to save settings", MessageBoxIcon.Error);
             }
+        }
+
+        private void UpdateEngineRestartButton()
+        {
+            GameEngineKind saved = AppPreferences.Load().GameEngine;
+            btnRestartEngine.Enabled = cmbGameEngine.SelectedIndex == (int)saved && saved != GameRuntimeManager.SelectedEngine;
         }
 
         private void DeleteCredentials_Click(object sender, EventArgs e)

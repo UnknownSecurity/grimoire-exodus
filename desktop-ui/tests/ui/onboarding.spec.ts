@@ -26,16 +26,16 @@ test.beforeEach(async ({ page }) => {
         if (message.method === "home.getState") result = { success: true, accounts: [], quickBots: [], quickBotsLoading: false };
         if (message.method.startsWith("home.content.")) result = { operationId: "feed" };
         if (message.method === "workspace.operation") result = { complete: true, result: { releases: [], hasMore: false } };
-        if (message.method === "settings.load") result = { preferences, bindings: [], currentVersion: "1.9.0" };
+        if (message.method === "settings.load") result = { preferences, bindings: [], currentVersion: "1.9.0", nativeRuffleAvailable: !location.search.includes("native-unavailable"), gameEngineAtStartup: 0 };
         if (message.method === "settings.onboarding.load") {
           if (host.failLoad) { reply(undefined, "Synthetic load failure"); return; }
-          result = { preferences };
+          result = { preferences, nativeRuffleAvailable: !location.search.includes("native-unavailable") };
         }
         if (message.method === "settings.onboarding.complete") {
           if (host.failSave) { reply(undefined, "Synthetic save failure"); return; }
           snapshot.onboardingRequired = false;
           sessionStorage.setItem("onboarding-complete", "true");
-          result = { saved: true, restartRequired: message.params.interfaceMode === 0 };
+          result = { saved: true, restartRequired: message.params.interfaceMode === 0 || message.params.gameEngine === 1 };
         }
         if (message.method === "settings.onboarding.reset") snapshot.onboardingRequired = true;
         if (message.method === "settings.onboarding.restart") result = { cancelled: true };
@@ -68,7 +68,7 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.getByRole("switch", { name: "Enable experimental updates" }).click();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("radio", { name: /Ruffle/ }).check();
-    await expect(page.getByText(/Ruffle is not stable/)).toBeVisible();
+    await expect(page.getByText(/Ruffle Beta is under active testing/)).toBeVisible();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
     await page.getByRole("combobox", { name: /Flash rendering profile/ }).selectOption("2");
     await expect(page.getByText(/GPU presentation can cause/)).toBeVisible();
@@ -80,6 +80,8 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.screenshot({ path: `../.tools/ui-validation-artifacts/onboarding-review-${colorScheme}.png` });
     expect(await page.evaluate(() => (window as any).requests.filter((r: any) => r.method === "settings.onboarding.complete"))).toHaveLength(0);
     await page.getByRole("button", { name: "Finish setup" }).click();
+    await expect(page.getByText("A restart is required to apply your interface or game engine.")).toBeVisible();
+    await page.getByRole("button", { name: "Continue for now" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const request = await page.evaluate(() => (window as any).requests.find((r: any) => r.method === "settings.onboarding.complete"));
     expect(request.params).toEqual({ interfaceMode: 1, enableMultiClient: true, usePrereleaseUpdates: true, gameEngine: 1, renderingProfile: 2 });
@@ -103,7 +105,7 @@ test("Legacy setup requires restart; failed saves remain retryable", async ({ pa
   await expect(page.getByRole("alert")).toContainText("Synthetic save failure");
   await page.evaluate(() => { (window as any).failSave = false; });
   await page.getByRole("button", { name: "Finish setup" }).click();
-  await expect(page.getByText("A restart is required to switch to Legacy UI.")).toBeVisible();
+  await expect(page.getByText("A restart is required to apply your interface or game engine.")).toBeVisible();
   await page.getByRole("button", { name: "Restart now" }).click();
   await expect(page.getByRole("alert")).toContainText("Restart cancelled");
   await page.getByRole("button", { name: "Continue for now" }).click();
@@ -117,4 +119,12 @@ test("loading failures cannot save default choices and can be retried", async ({
   await page.evaluate(() => { (window as any).failLoad = false; });
   await page.getByRole("button", { name: "Reload settings" }).click();
   await expect(page.getByRole("radio", { name: /Modern UI/ })).toBeChecked();
+});
+
+test("unavailable native engines stay hidden during setup", async ({ page }) => {
+  await page.goto("/?native-unavailable");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("radio", { name: /Flash.ocx/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Ruffle/ })).toHaveCount(0);
 });

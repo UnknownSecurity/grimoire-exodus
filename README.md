@@ -6,7 +6,11 @@ Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It 
 
 The **1.10.0 prerelease preview** brings [Plugin SDK 1.2](docs/sdk-1.2.md), official Control Center and [MCP plugins](docs/official-mcp.md), and a Vue Plugin Manager drawer. It also includes notification overlays that preserve the game viewport, client options restored after relogin/reload, a packet-spammer reliability fix, and Bot Repository support for GBots up to **4 MiB**. Home → Release Notes opens without a hero banner, and **Account Manager** manages saved characters.
 
-The [GitHub prerelease](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) provides Windows MSI and portable ZIP packages, plus native Debian/Ubuntu and Arch packages. Enable experimental updates to receive prerelease builds. The [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.9.0) remains available. Linux remains beta and Ruffle remains experimental.
+> **Ruffle is entering Beta in the 1.10.0 development preview.** Windows gameplay now uses the native engine. Beta development focuses on smoother busy-room performance, lower memory use and reliable multi-client sessions. Short controlled tests show lower memory use and faster game communication. Crowded-room freezes, an intermittent multi-client crash, and substantial memory growth during extended gameplay remain under investigation.
+
+**Bot Manager has been tested and is stable in the workflows checked so far.** Legacy GBot loading, command compatibility, and saved-file round trips pass the current checks; longer farming runs continue to receive testing.
+
+The [GitHub prerelease](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) carries the native Windows Beta refresh. Enable experimental updates to receive prerelease builds, including same-version refreshes verified by the updater. The release page links the exact source for each published build. The [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.9.0) remains available. Linux remains beta.
 
 Build 1.10.0 Windows packages with `exodus.ps1 installer`. The MSI and matching portable ZIP include both official plugin DLLs and offline setup guides in `OfficialPlugins`. Open **Plugins → Plugin Manager**, choose a client, and select **Load** beside **Official MCP** or **Control Center**. Use **Browse DLL** for other trusted plugins. The Legacy UI retains its native plugin manager. Read the [installation guide](docs/official-plugins/README.md) and [MCP setup guide](docs/official-mcp.md); MCP starts only when you choose **Start server**, and game control requires explicit permission in its window.
 
@@ -36,7 +40,7 @@ pages; the Legacy UI retains its native Settings window.
 
 On first open, setup runs in the Modern UI using a Vue Bits Stepper. Choose the
 Modern or Legacy interface, opt into multi-client mode and experimental updates,
-select Flash or unstable Ruffle, and pick a Flash rendering profile. Choices are
+select Flash or Ruffle Beta, and pick a Flash rendering profile. Choices are
 saved when setup finishes; selecting Legacy requires a restart. Modern Settings
 → General → **Redo onboarding** reopens setup. Legacy Settings → Advanced →
 **Reset onboarding** opens it on the next launch. Resetting onboarding preserves
@@ -47,7 +51,7 @@ Requirements:
 
 - Windows
 - Visual Studio 2022 Build Tools with the .NET desktop build tools workload
-- An internet connection for the first build so the hash-pinned app-local Flash and Ruffle runtimes plus NuGet dependencies can be acquired
+- An internet connection for the first build, Visual C++ Windows build tools, and Rust 1.96.0 (`rustup toolchain install 1.96.0 --profile minimal`) for the pinned native engine and dependencies
 
 Use the dedicated Exodus developer CLI from PowerShell:
 
@@ -64,7 +68,7 @@ Use the dedicated Exodus developer CLI from PowerShell:
 .\exodus.ps1 man
 ```
 
-Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default outputs are built in a clean staging directory and published only after the complete payload succeeds, preventing an older executable from being mixed with newer libraries after a downgrade. If that output is in use, the CLI leaves it unchanged and asks you to close that instance or use `-OutputDirectory` for an isolated build. The CLI verifies and copies `Flash.ocx` beside the executable; Windows activates it through the embedded registration-free COM manifest, without changing the system Flash registration. It also downloads and verifies the allowlisted official Ruffle 0.7.1 web runtime used by the opt-in experimental engine. The CLI preserves the legacy internal `Grimoire` assembly identity required by existing dependencies, while leaving only the branded executable in the final output. `dev` performs a verbose Debug build and launches it directly. `plugin` creates a standalone starter workspace under `plugin-workspaces` unless `-OutputDirectory` is supplied.
+Builds are written to `app\bin\<Configuration>\Grimoire Exodus.exe`. Default outputs are built in a clean staging directory and published only after the complete payload succeeds, preventing an older executable from being mixed with newer libraries after a downgrade. If that output is in use, the CLI leaves it unchanged and asks you to close that instance or use `-OutputDirectory` for an isolated build. The CLI verifies and copies the matching app-local Flash runtime. Windows activates it without changing system Flash registration. The native Ruffle Beta runtime is included for supported Windows systems; the previous web runtime remains available for development comparisons. The CLI preserves the legacy internal `Grimoire` assembly identity required by existing dependencies, while leaving only the branded executable in the final output. `dev` performs a verbose Debug build and launches it directly. `plugin` creates a standalone starter workspace under `plugin-workspaces` unless `-OutputDirectory` is supplied.
 
 `installer` builds Release in an isolated staging directory and creates `dist\Grimoire-Exodus-Setup-<version>.msi` with WiX Toolset 3.14.1, plus `dist\Grimoire-Exodus-Portable-<version>.zip` from the same payload. Both include the optional official plugins and their offline guides. Setup offers an optional desktop shortcut and a **Launch Grimoire Exodus** checkbox on its final page. Writable settings, hotkeys, sets, plugins, the encrypted account vault, and its bounded character visuals live under `%LOCALAPPDATA%\Grimoire Exodus`, while user-managed GBots live under `Documents\Grimoire\Bot`, so an installation under Program Files runs without administrator rights. Both WiX and the Flash archive are downloaded into the ignored `.tools` cache and verified with pinned SHA-256 hashes. Tagged GitHub releases publish both packages after validation.
 
@@ -114,7 +118,7 @@ Experimental multi-client mode is off by default under **Settings → General**.
 
 In the Windows Modern UI, client tabs sit beside the bank shortcut in the footer. Click a tab to switch clients; hover or right-click for open, rename, close, and Legionnaire support actions. These Vue menus dismiss when you leave the tab and menu area; Escape also closes them. Scroll the tab list when it fills the footer. The **+** control follows the last open client and appears when another client is allowed; the six-client limit and advanced override remain in Settings. Support-controlled tabs offer a pause action before manual control.
 
-The Windows Modern UI footer shows Ping and aggregate memory/CPU usage for Grimoire and its associated WebView2 processes. Hover or click these metrics to reapply supporter rendering policies, request memory reclamation, or request Above Normal CPU priority for 30 seconds. The boost includes browser processes discovered during that interval and restores their original priorities afterward. Process discovery uses Grimoire's WebView2 environments; unrelated browser applications are excluded. Memory reclamation requests .NET collection in Grimoire and trims eligible process working sets; Chromium manages its own JavaScript heap. Trimming is best effort, has a 30-second cooldown, and can briefly stutter while pages return to RAM. These controls do not guarantee faster game performance. Hide the metrics with the existing device-statistics setting.
+The Windows Modern UI footer shows Ping and aggregate memory/CPU usage for Grimoire and its associated WebView2 processes. Hover or click these metrics to reapply supporter rendering policies, request memory reclamation, or request Above Normal CPU priority for 30 seconds. The boost includes browser processes discovered during that interval and restores their original priorities afterward. Process discovery uses Grimoire's WebView2 environments; unrelated browser applications are excluded. Memory reclamation requests native Ruffle cleanup, .NET collection in Grimoire, and eligible process working-set trimming; Chromium manages its own JavaScript heap. Trimming is best effort, has a 30-second cooldown, and can briefly stutter while pages return to RAM. A lower working set does not establish that retained memory was released. These controls do not guarantee faster game performance. Hide the metrics with the existing device-statistics setting.
 
 Modern UI client loading uses Vue Bits AeroShards and StatusMark with the runtime's actual percentage. At 100%, it waits for game-bridge readiness before revealing the game. The shard background falls back to CSS when WebGPU is unavailable and respects reduced motion; Legacy UI retains its native placeholder.
 
@@ -131,9 +135,13 @@ desktop compatibility suite.
 
 ## Game engines
 
-Flash.ocx remains the recommended default and compatibility fallback. Settings → Performance now offers an explicit **Ruffle (experimental)** choice for newly created clients. The Ruffle path hosts the official self-hosted runtime in an isolated WebView2 surface, preserves the synchronous bot callback API, forwards AQW assets through a tokenized loopback-only origin, and maps each client's SmartFox sockets through separate bounded WebSocket-to-TCP tunnels. Existing clients are never hot-switched or restarted when the preference changes.
+The native integration described here is unreleased; existing published packages retain their previous runtime until a new release is published.
 
-If the verified Ruffle payload or Microsoft Edge WebView2 Runtime is unavailable, Grimoire warns once and creates that client with Flash.ocx. Ruffle is still experimental: use Flash.ocx if a game update exposes an emulator compatibility difference.
+Flash remains the compatibility default. On 64-bit Windows, the unified distribution automatically launches its x64 application and offers **Flash** and **native Ruffle** in Settings → Performance. A 32-bit process exposes Flash only. Engine changes are saved for the next full application restart; every session in one process uses the same selected engine.
+
+Ruffle Beta moves Windows gameplay from the earlier WebView2-based engine to native execution. Development focuses on smoother busy scenes, lower memory use, responsive controls, and reliable session startup and shutdown while keeping legacy bots usable. Early testing is promising; crowded-room and multi-client stability still need longer live testing. Modern UI continues to require WebView2 for its interface; native gameplay is also available with Legacy UI.
+
+See the [development and validation record](docs/native-ruffle-runtime.md) for measured results and current limitations.
 
 The runtime is pinned to Clean Flash build 34.0.0.376 and is third-party legacy software. Do not use it to open untrusted SWFs.
 
@@ -156,7 +164,7 @@ The installer build uses [WiX Toolset 3.14.1](https://github.com/wixtoolset/wix3
 
 ### Ruffle and WebView2
 
-The experimental engine includes the official [Ruffle](https://github.com/ruffle-rs/ruffle) 0.7.1 self-hosted runtime under its MIT or Apache-2.0 license. Its license files are shipped beside the runtime. The host uses the [Microsoft Edge WebView2 SDK](https://developer.microsoft.com/microsoft-edge/webview2/) 1.0.4314.35; its license and notice are included in release packages. The WebView2 Runtime itself is supplied and serviced by Microsoft.
+Windows gameplay uses **Exodus Native Ruffle**. The native-enabled distribution includes GPL-3.0 engine code and Ruffle components with their original MIT/Apache-2.0 notices. Source provenance, build instructions, the exact local patch, and license texts ship beside the native DLL; see the [native source and license notices](native-runtime/NOTICE.md). The former 0.7.1 web runtime is retained for diagnostic comparisons. The host uses the [Microsoft Edge WebView2 SDK](https://developer.microsoft.com/microsoft-edge/webview2/) 1.0.4314.35; its license and notice are included in release packages. The WebView2 Runtime itself is supplied and serviced by Microsoft.
 
 ### Wine AppImage
 
@@ -184,7 +192,7 @@ The Linux package embeds a flattened, checksum-pinned [pkgforge-dev Wine AppImag
 | ✅ Completed | Verified in-app updates from official GitHub releases |
 | ✅ Completed | Verified official-version selector for deliberate upgrades and downgrades |
 | ✅ Completed | Startup diagnostics, conservative orphan-state cleanup, tray controls, and crash recovery |
-| 🧪 Experimental | An opt-in Flash.ocx / Ruffle engine switcher with a per-client bot bridge and socket adapter |
+| 🧪 Beta | Native Windows Ruffle development, with Flash compatibility, smoother gameplay, and multi-client stability under active testing |
 | ↗ Separate project | Android client development and releases in [`grimoire-mobile`](https://github.com/UnknownSecurity/grimoire-mobile) |
 | ✅ Completed | Community-maintained Bot Repository with Neon accounts, searchable approved bots, private submissions, versions and moderator review |
 

@@ -1,0 +1,494 @@
+{
+  "schemaVersion": 1,
+  "kind": "local-prerelease-validation-cutoff",
+  "recordedUtc": "2027-01-02T01:13:39.964001+00:00",
+  "releaseGate": "Build, compatibility, native lifecycle and packaging checks; extended endurance is follow-up work.",
+  "localProductionRuntime": {
+    "sha256": "5E106A8A4057F7790620965456E3A2FC131819840D986408CC4AEE539E7D694A",
+    "sourceCommit": "5ded8116bafc31b5a99910ac8c49619f01a913fd",
+    "patchSha256": "8DF4E35C8D9950AAC758887ABF9162F4DA848DDEF543BE121EB5EEADFD007BA6",
+    "abi": 2,
+    "testHooks": false,
+    "note": "Identifies the locally tested DLL. Published rebuilds have their own verified runtime catalog."
+  },
+  "builds": {
+    "Debug": [
+      "x86",
+      "x64"
+    ],
+    "Release": [
+      "x86",
+      "x64"
+    ],
+    "unifiedMsi": "PASS",
+    "portableParity": "PASS"
+  },
+  "checks": {
+    "nativeLifecycle": "PASS",
+    "forcedInlineGpuCleanup": "PASS",
+    "injectedGpuAllocationAndDeviceFailures": "PASS",
+    "nativeLayoutAndThemeCases": {
+      "passed": 16
+    },
+    "boundedCleanupUnitCases": {
+      "passed": 2
+    },
+    "standaloneRustSourceCheck": "PASS",
+    "nativeBrandingAndProductionHookExclusion": "PASS",
+    "legacyGbotRepositoryCorpus": "PASS",
+    "legacyGbotAuthorizedExternalCorpus": "PASS",
+    "legacyConfigurations": [
+      "Debug",
+      "Release"
+    ],
+    "legacyPlatforms": [
+      "x86",
+      "x64"
+    ],
+    "finalReleaseSmoke": [
+      "UpdateService",
+      "StartupDiagnostics",
+      "UpdaterMerge",
+      "LegacyStatementCommands",
+      "ModernUiProtocol",
+      "FlashActivation x86",
+      "FlashActivation x64"
+    ],
+    "earlierWindowsSmokeSuite": [
+      {
+        "test": "Test-AccountVaultProfile",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-AppPreferences",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-AsyncGameUi",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-BootstrapReadiness",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-BotReliability",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-BuildOutputSafety",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-BundledPlugins",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ClientLimit",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ClientSessionIsolation",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-CompatibilityCheckService",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-FlashActivation",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-FlashLoadProgress",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-HomeContent",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-HotkeyGestures",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-HotStateBridge",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-HotStatePolling",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-IssueReportService",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-KillForRecovery",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-LegacyStatementCommands",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-Legionnaire",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-LegionnairePreview",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ModernRuffleUiResponsiveness",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ModernToast",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ModernTooltip",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ModernUiProtocol",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-MultiClientBotIsolation",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-MultiClientFlashActivation",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-OfficialMcpClient",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-PerformanceCapture",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-PerformanceCaptureComparison",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-PingMetric",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-PluginSdk",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-PluginStudio",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-ProcessTuner",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-QuickBotSelector",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RenderingProfiles",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RepositoryAuthentication",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleAnimation",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleAnimationComparison",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleAssets",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleBridgeResponsiveness",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleCombatApproach",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleCompactRendering",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleEngine",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleFixtureProfiler",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleFixtureProfileSummary",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleLoadProgress",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleNotificationBatching",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleRuntimeCatalog",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-RuffleSocketProxy",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-SettingsScrollbars",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-SingleInstanceBroker",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-StartupDiagnostics",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-SupportDiagnostics",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-TitleBarTheme",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-UltraKit",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-UpdaterMerge",
+        "result": "PASS"
+      },
+      {
+        "test": "Test-UpdateService",
+        "result": "PASS"
+      }
+    ]
+  },
+  "liveGame": {
+    "scope": "One authenticated native game session in the production application, High quality, isolated writable profile.",
+    "requestedSeconds": 28800,
+    "observedSeconds": 13360.08,
+    "sampledAuthenticatedSeconds": 13360.08,
+    "completed": false,
+    "eightHourQualificationPassed": false,
+    "coverageValidAtCutoff": true,
+    "maximumSampleGapSeconds": 10.044,
+    "clientCountChanges": 0,
+    "automationObserved": false,
+    "bridgeFailures": 0,
+    "faultedSamples": 0,
+    "firstPrivateMiB": 1197.34,
+    "lastPrivateMiB": 2230.02,
+    "peakPrivateMiB": 2253.15,
+    "peakWorkingMiB": 1326.12,
+    "lastCountedRustMiB": 763.94,
+    "lastLiveGeometryMiB": 104.48,
+    "lastLiveBitmapMiB": 36.43,
+    "lastGpuCommittedMiB": 983.45,
+    "lastFullClientPrivateMiB": 2442.71,
+    "lastShellChildPrivateMiB": 212.87,
+    "fullClientSamplingComplete": true,
+    "note": "Earlier observations with a changed client count were excluded from this fixed-client series. No game chat was sent by the assistant."
+  },
+  "sixEngineStress": {
+    "scope": "Six independent silent animated native scenes, High quality, repeated scene replacements and per-client frame watchdogs.",
+    "requestedSeconds": 28800,
+    "observedSeconds": 21825.38,
+    "completed": false,
+    "passed": null,
+    "sceneReplacements": 38751,
+    "maximumObservationGapSeconds": 0.852,
+    "firstPrivateMiB": 911.11,
+    "lastPrivateMiB": 1120.54,
+    "peakPrivateMiB": 1123.84,
+    "peakWorkingMiB": 699.32,
+    "note": "A completed eight-hour pass is not claimed at this publication cutoff. The harness requested no forced cache cleanup."
+  },
+  "renderWork": {
+    "scope": "Read-only existing production counters plus Windows GPU performance counters; draw recording and GPU activity do not measure presentation FPS.",
+    "samples": 239,
+    "maximumGameNoDrawStreak": 0,
+    "maximumStressNoDrawStreak": 0
+  },
+  "shortControlledComparison": {
+    "scope": "Single runs of the same frozen silent fixture at High quality and 100% scale on a shared interactive machine.",
+    "before": {
+      "engine": "Native",
+      "fixtureSha256": "154B7DF6FB3A534A999F121DB5C020BC6BC70C67B7B062774C0238B69F57137A",
+      "initializationMs": 2730.3992000000003,
+      "phases": [
+        {
+          "name": "idle",
+          "seconds": 8.0118362,
+          "peakPrivateMiB": 251.41796875,
+          "peakWorkingSetMiB": 192.18359375,
+          "privateGrowthMiB": 3.41796875,
+          "cpuPercentOneCore": 31.00780524885399,
+          "swfFramesPerSecond": 60.03494757863205,
+          "bridgeP50Ms": 0.8157000000000001,
+          "bridgeP95Ms": 1.2608000000000001,
+          "transitions": 0
+        },
+        {
+          "name": "dense_vectors",
+          "seconds": 12.0538487,
+          "peakPrivateMiB": 258.390625,
+          "peakWorkingSetMiB": 199.203125,
+          "privateGrowthMiB": 0.98046875,
+          "cpuPercentOneCore": 42.12865424206149,
+          "swfFramesPerSecond": 59.98008959681434,
+          "bridgeP50Ms": 0.8109000000000001,
+          "bridgeP95Ms": 1.4764000000000002,
+          "transitions": 0
+        },
+        {
+          "name": "repeated_transitions",
+          "seconds": 12.0571779,
+          "peakPrivateMiB": 319.515625,
+          "peakWorkingSetMiB": 227.890625,
+          "privateGrowthMiB": 48.6953125,
+          "cpuPercentOneCore": 42.2466129641131,
+          "swfFramesPerSecond": 58.472256780293606,
+          "bridgeP50Ms": 0.6976,
+          "bridgeP95Ms": 1.2936,
+          "transitions": 23
+        },
+        {
+          "name": "recovery",
+          "seconds": 8.121267699999999,
+          "peakPrivateMiB": 310.34375,
+          "peakWorkingSetMiB": 217.453125,
+          "privateGrowthMiB": 0.0625,
+          "cpuPercentOneCore": 30.013778263574803,
+          "swfFramesPerSecond": 60.091121783031646,
+          "bridgeP50Ms": 0.7474000000000001,
+          "bridgeP95Ms": 1.1723000000000001,
+          "transitions": 0
+        },
+        {
+          "name": "dense_soak",
+          "seconds": 60.0475577,
+          "peakPrivateMiB": 325.5859375,
+          "peakWorkingSetMiB": 232.5625,
+          "privateGrowthMiB": 9.47265625,
+          "cpuPercentOneCore": 40.74894946231479,
+          "swfFramesPerSecond": 58.23674393818279,
+          "bridgeP50Ms": 0.7606,
+          "bridgeP95Ms": 1.4345,
+          "transitions": 119
+        }
+      ],
+      "viewport": "960x620 window; visible synthetic fixture; High quality"
+    },
+    "boundedCleanupCandidate": {
+      "engine": "Native",
+      "fixtureSha256": "154B7DF6FB3A534A999F121DB5C020BC6BC70C67B7B062774C0238B69F57137A",
+      "initializationMs": 2493.6056000000003,
+      "phases": [
+        {
+          "name": "idle",
+          "seconds": 8.0842209,
+          "peakPrivateMiB": 250.109375,
+          "peakWorkingSetMiB": 193.10546875,
+          "privateGrowthMiB": 4.171875,
+          "cpuPercentOneCore": 30.343622092549115,
+          "swfFramesPerSecond": 59.987631416202845,
+          "bridgeP50Ms": 0.7708,
+          "bridgeP95Ms": 1.5335,
+          "transitions": 0
+        },
+        {
+          "name": "dense_vectors",
+          "seconds": 12.0623478,
+          "peakPrivateMiB": 257.41796875,
+          "peakWorkingSetMiB": 200.42578125,
+          "privateGrowthMiB": 1.08203125,
+          "cpuPercentOneCore": 36.5289504440196,
+          "swfFramesPerSecond": 60.023213397446526,
+          "bridgeP50Ms": 0.7539,
+          "bridgeP95Ms": 1.1429,
+          "transitions": 0
+        },
+        {
+          "name": "repeated_transitions",
+          "seconds": 12.0507897,
+          "peakPrivateMiB": 317.828125,
+          "peakWorkingSetMiB": 228.5234375,
+          "privateGrowthMiB": 48.765625,
+          "cpuPercentOneCore": 38.76819976898281,
+          "swfFramesPerSecond": 58.335407849970956,
+          "bridgeP50Ms": 0.6835,
+          "bridgeP95Ms": 1.5201,
+          "transitions": 23
+        },
+        {
+          "name": "recovery",
+          "seconds": 8.0961996,
+          "peakPrivateMiB": 309.0390625,
+          "peakWorkingSetMiB": 218.390625,
+          "privateGrowthMiB": 0.1796875,
+          "cpuPercentOneCore": 33.19457855397276,
+          "swfFramesPerSecond": 60.0296442687747,
+          "bridgeP50Ms": 0.7135,
+          "bridgeP95Ms": 1.2931000000000001,
+          "transitions": 0
+        },
+        {
+          "name": "dense_soak",
+          "seconds": 60.1040141,
+          "peakPrivateMiB": 323.00390625,
+          "peakWorkingSetMiB": 232.57421875,
+          "privateGrowthMiB": 7.234375,
+          "cpuPercentOneCore": 41.67254751320955,
+          "swfFramesPerSecond": 58.11593238386796,
+          "bridgeP50Ms": 0.7516,
+          "bridgeP95Ms": 1.3783,
+          "transitions": 119
+        }
+      ],
+      "viewport": "960x620 window; visible synthetic fixture; High quality"
+    },
+    "candidateMultiClient": {
+      "fixtureSha256": "154B7DF6FB3A534A999F121DB5C020BC6BC70C67B7B062774C0238B69F57137A",
+      "sessions": 6,
+      "seconds": 180.10125209999998,
+      "sceneReplacements": 360,
+      "peakPrivateMiB": 1062.23046875,
+      "privateGrowthMiB": 100.0703125,
+      "viewport": "960x620 host; six visible native cells; High quality"
+    },
+    "candidateAndFinalExecutionImagesDifferOnlyInPeDebugIdentityAndTimestamps": true,
+    "interpretation": "Frame rate and memory peaks were comparable. Small differences do not establish a leak fix or a general performance guarantee."
+  },
+  "limitations": [
+    "The eight-hour live and synthetic runs remain incomplete at this cutoff.",
+    "Crowded-room and skill activity are not a controlled or exhaustive gameplay workload.",
+    "WiX ICE validation was unavailable; clean-machine installation was not performed.",
+    "Driver failures and native access violations remain outside Rust panic containment."
+  ]
+}

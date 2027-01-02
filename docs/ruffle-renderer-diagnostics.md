@@ -1,5 +1,7 @@
 # Ruffle renderer and quality diagnostics (P1.1)
 
+These web-renderer diagnostics are retained for baseline comparisons. The application now selects the [native Ruffle adapter](native-ruffle-runtime.md).
+
 Use **Settings → Performance → Ruffle renderer / Ruffle quality** in either
 interface. Both default to **Automatic**. Save, then create a new Ruffle client.
 Each client retains an immutable snapshot of its load choices. Saving these choices does not
@@ -24,6 +26,22 @@ pinned source, Canvas and WebGL do not implement dynamic `set_quality` changes.
 Inspect the scene and observed stage quality, and separate reduced-quality
 experiments from equal-quality comparisons. [Pinned Canvas implementation](https://github.com/ruffle-rs/ruffle/blob/89a7049965f3090e706265670df309a5128233ac/render/canvas/src/lib.rs#L510),
 [pinned WebGL implementation](https://github.com/ruffle-rs/ruffle/blob/89a7049965f3090e706265670df309a5128233ac/render/webgl/src/lib.rs#L1113).
+
+Explicit High and Best also render compact viewports closer to the bootstrap's
+960×550 native movie size before browser downsampling. This respects device DPI,
+preserves the visible viewport and input coordinates, and updates only on resize.
+Extra raster scale is capped at 2× per dimension and two native movie areas in
+physical pixels; an already larger surface is never reduced. Enlarging the
+window removes the extra scaling when native pixel coverage is sufficient.
+Automatic, Medium and Low retain their original surface sizing. This reduces
+small-vector aliasing at an additional GPU cost; it cannot restore detail absent
+from bitmap assets or guarantee a crowded-room frame rate.
+
+`tests/Test-RuffleCompactRendering.ps1 -Configuration Debug` checks the production
+host with a synthetic text/vector SWF, a 640×360 content surface and a 960×620
+window. It verifies pointer coordinates, bounded raster size, resize restoration,
+and light/dark previews saved under `app/obj/compact-rendering`. It does not open
+the application or access accounts.
 
 Only allowlisted choices enter the host page. Missing or unsupported saved values
 load as Automatic; invalid choices submitted through Settings are rejected before

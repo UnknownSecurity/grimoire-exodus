@@ -3,7 +3,9 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
     [string]$BotDirectory,
-    [string]$OutputDirectory
+    [string]$OutputDirectory,
+    [string[]]$BotFile,
+    [ValidateSet('x86','x64')][string]$Platform = 'x86'
 )
 
 $ErrorActionPreference = "Stop"
@@ -38,7 +40,7 @@ foreach ($requiredPath in @($compiler, $source, $sharedFixtureDirectory, $grimoi
     }
 }
 
-& $compiler /nologo /target:exe /platform:x86 "/reference:$grimoireAssembly" "/reference:$jsonAssembly" "/out:$smokeExecutable" $source
+& $compiler /nologo /target:exe "/platform:$Platform" "/reference:$grimoireAssembly" "/reference:$jsonAssembly" "/out:$smokeExecutable" $source
 if ($LASTEXITCODE -ne 0) {
     throw "Compiling the legacy GBot compatibility test failed with exit code $LASTEXITCODE."
 }
@@ -55,19 +57,32 @@ try {
         throw "Shared legacy GBot fixture compatibility failed with exit code $LASTEXITCODE."
     }
 
-    if ([string]::IsNullOrWhiteSpace($BotDirectory)) {
+    if ($BotFile) {
+        foreach ($fixture in $BotFile) {
+            if (-not (Test-Path -LiteralPath $fixture -PathType Leaf)) {
+                throw "A selected GBot compatibility fixture was not found."
+            }
+            & $smokeExecutable $fixture
+            if ($LASTEXITCODE -ne 0) {
+                throw "Selected GBot compatibility failed."
+            }
+        }
+    }
+    elseif ([string]::IsNullOrWhiteSpace($BotDirectory)) {
         $BotDirectory = Join-Path $rootDirectory "app\Bot"
     }
 
-    $normalizedBotDirectory = [System.IO.Path]::GetFullPath($BotDirectory)
-    $normalizedSharedFixtureDirectory = [System.IO.Path]::GetFullPath($sharedFixtureDirectory)
-    $isSharedFixtureDirectory = $normalizedBotDirectory.Equals(
-        $normalizedSharedFixtureDirectory,
-        [System.StringComparison]::OrdinalIgnoreCase)
-    if ((Test-Path -LiteralPath $BotDirectory) -and -not $isSharedFixtureDirectory) {
-        & $smokeExecutable $BotDirectory
-        if ($LASTEXITCODE -ne 0) {
-            throw "Repository GBot compatibility failed with exit code $LASTEXITCODE."
+    if (-not $BotFile) {
+        $normalizedBotDirectory = [System.IO.Path]::GetFullPath($BotDirectory)
+        $normalizedSharedFixtureDirectory = [System.IO.Path]::GetFullPath($sharedFixtureDirectory)
+        $isSharedFixtureDirectory = $normalizedBotDirectory.Equals(
+            $normalizedSharedFixtureDirectory,
+            [System.StringComparison]::OrdinalIgnoreCase)
+        if ((Test-Path -LiteralPath $BotDirectory) -and -not $isSharedFixtureDirectory) {
+            & $smokeExecutable $BotDirectory
+            if ($LASTEXITCODE -ne 0) {
+                throw "Repository GBot compatibility failed with exit code $LASTEXITCODE."
+            }
         }
     }
 }

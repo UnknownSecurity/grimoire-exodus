@@ -49,6 +49,11 @@ jobs:
             throw "The release tag and native Linux package version must match."
           }
       - uses: microsoft/setup-msbuild@v2
+      - name: Prepare the pinned native Ruffle toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal
+          if ($LASTEXITCODE -ne 0) { throw "Native Rust toolchain setup failed." }
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -91,6 +96,11 @@ jobs:
           .\tests\Test-IssueReportService.ps1 -Configuration Release
           .\tests\Test-UpdaterMerge.ps1 -Configuration Release
           .\tests\Test-FlashActivation.ps1 -Configuration Release
+          .\tests\Test-FlashActivation.ps1 -Configuration Release -OutputDirectory app/bin/Release/x64 -Platform x64
+          .\tests\Test-LegacyGbotCompatibility.ps1 -Configuration Release -OutputDirectory app/bin/Release/x64 -Platform x64 -BotDirectory .\app\Bot
+          .\tests\Test-LegacyStatementCommands.ps1 -Configuration Release
+          .\tests\Test-NativeRuntimeBranding.ps1 -OutputDirectory app/bin/Release/x64
+          .\tests\Test-NativeRuntimePackaging.ps1
           .\tests\Test-AppPreferences.ps1 -Configuration Release
           .\tests\Test-BootstrapReadiness.ps1 -Configuration Release
           .\tests\Test-HotStatePolling.ps1 -Configuration Release
@@ -163,11 +173,14 @@ jobs:
           set -euo pipefail
           tag="$RELEASE_TAG"
           version="${tag#v}"
-          notes="docs/releases/$tag.md"
-          test -f "$notes"
+          notes_source="docs/releases/$tag.md"
+          test -f "$notes_source"
+          notes="$RUNNER_TEMP/release-notes.md"
+          cp "$notes_source" "$notes"
+          printf '\n\n[Source for this prerelease build](https://github.com/%s/tree/%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
           case "$PUBLISH_PRERELEASE" in
-            true) release_flags=(--prerelease=true --latest=false) ;;
-            false) release_flags=(--prerelease=false --latest) ;;
+            true) release_flags=(--prerelease=true --latest=false); release_title="Grimoire Exodus $tag — Ruffle Beta Preview" ;;
+            false) release_flags=(--prerelease=false --latest); release_title="Grimoire Exodus $tag" ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
           files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
@@ -178,7 +191,7 @@ jobs:
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${packages[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$tag" "${packages[@]}" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
+            gh release create "$tag" "${packages[@]}" --title "$release_title" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
           metadata="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
           for file in "${files[@]}"; do
@@ -201,4 +214,4 @@ jobs:
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
           done < <(jq -r --argjson obsolete "$obsolete" '.assets[] | select(.name as $name | $obsolete | index($name)) | .id' <<< "$metadata")
-          gh release edit "$tag" --title "Grimoire Exodus $tag" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
+          gh release edit "$tag" --title "$release_title" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"

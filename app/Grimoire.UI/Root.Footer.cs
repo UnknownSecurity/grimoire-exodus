@@ -169,8 +169,11 @@ namespace Grimoire.UI
             {
                 var ids = FooterProcessIds();
                 var tuner = FooterProcessTuner;
+                var nativeRuntimes = ClientSessions.Sessions.Select(value => value.FlashBridge)
+                    .OfType<Grimoire.Clients.NativeRuffleFlashBridge>().ToArray();
                 await Task.Run(() =>
                 {
+                    foreach (var runtime in nativeRuntimes) runtime.RequestMemoryCleanup();
                     GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, false);
                     tuner.Trim(ids);
                 });

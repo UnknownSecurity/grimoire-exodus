@@ -1,0 +1,18 @@
+{
+  "$type": "Grimoire.Botting.Configuration, Grimoire",
+  "Commands": {
+    "$type": "System.Collections.Generic.List`1[[Grimoire.Botting.IBotCommand, Grimoire]], mscorlib",
+    "$values": [
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdSetVar, Grimoire", "Value1": "fixture", "Value2": "fixture-value" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdMonstersLessThan, Grimoire", "Value1": "3" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdPlayerAuraLessThan, Grimoire", "Value1": "Synthetic Aura", "Value2": "3" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdTargetAuraLessThan, Grimoire", "Value1": "Synthetic Aura", "Value2": "3" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdTargetAuraGreaterThan, Grimoire", "Value1": "Synthetic Aura", "Value2": "1" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdTargetHealthLessThan, Grimoire", "Value1": "100", "Value2": "false" },
+      { "$type": "Grimoire.Botting.Commands.Misc.Statements.CmdVarEqualVar, Grimoire", "Value1": "[fixture]", "Value2": "fixture-value" }
+    ]
+  },
+  "Author": "Synthetic compatibility fixture",
+  "Description": "Generated statement types for offline loading and editor checks.",
+  "BotDelay": 1000
+}

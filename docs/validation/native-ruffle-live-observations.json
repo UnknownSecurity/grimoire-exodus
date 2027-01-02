@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "scope": "Sanitized aggregate observations from an isolated authenticated validation profile",
+  "nativeAbi": 2,
+  "nativeDllSha256": "CCF711AF43B6D85B0572472A3D64257869981244ADBC5CF3BC3B631314C3E178",
+  "extendedRun": {
+    "observedUptimeMinutes": 481.1,
+    "nativeClientsVisibleAtInspection": 1,
+    "respondingAtInspection": true,
+    "privateMiBAtInspection": 4026.1,
+    "workingSetMiBAtInspection": 1411.8,
+    "afterExplicitCleanup": {
+      "privateMiB": 4022.9,
+      "workingSetMiB": 626.0
+    },
+    "subsequentHeapSnapshot": {
+      "privateMiB": 3946.921875,
+      "managedCommittedMiB": 15.71875,
+      "method": "In-memory Windows snapshot inspected with ClrMD; no dump or object contents saved"
+    },
+    "outcome": "OPEN: high private-memory retention outside the managed heap",
+    "limits": [
+      "The workload during the unattended interval was not instrumented",
+      "This is a process observation, not an isolated native allocator or GPU-driver attribution",
+      "Working-set trimming did not substantially release private memory",
+      "No controlled comparison or per-hour growth rate can be inferred"
+    ]
+  },
+  "restart": {
+    "flashToSavedNative": "PASS",
+    "nativeToSavedFlash": "PASS",
+    "oldNativeProcessExited": true,
+    "replacementLoadedFlashWithoutNativeDll": true
+  },
+  "gameChatSent": false
+}

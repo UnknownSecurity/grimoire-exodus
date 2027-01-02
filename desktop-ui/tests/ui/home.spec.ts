@@ -79,7 +79,7 @@ test.beforeEach(async ({ page }) => {
         if (message.method === "settings.releases") result = { operationId: "versions" };
         if (message.method === "settings.install") result = { operationId: "install" };
         if (message.method === "plugins.check") result = { operationId: "check" };
-        if (message.method === "settings.load") result = { preferences, bindings: [], currentVersion: "1.9.0" };
+        if (message.method === "settings.load") result = { preferences, bindings: [], currentVersion: "1.9.0", nativeRuffleAvailable: true, gameEngineAtStartup: 0 };
         if (message.method === "settings.save") {
           testHost.savedPreferences = message.params.preferences;
           testHost.completeSettingsSave = (outcome = "done") => {
@@ -575,7 +575,7 @@ test("plugin workspace uses compact controls without implementation credits in i
 });
 
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`Ruffle diagnostic options save independently at 960×620 (${colorScheme})`, async ({ page }) => {
+  test(`native Ruffle quality and saved-engine restart at 960×620 (${colorScheme})`, async ({ page }) => {
     await page.setViewportSize({ width: 960, height: 620 });
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
@@ -586,9 +586,9 @@ for (const colorScheme of ["dark", "light"] as const) {
     await expect(renderer).toBeDisabled(); await expect(quality).toBeDisabled();
     const engine = page.getByLabel(/^AQW engine/);
     await engine.selectOption("1");
-    await renderer.selectOption("1"); await quality.selectOption("4");
+    await expect(renderer).toBeDisabled(); await quality.selectOption("4");
     await engine.selectOption("0");
-    await expect(renderer).toBeDisabled(); await expect(renderer).toHaveValue("1");
+    await expect(renderer).toBeDisabled(); await expect(renderer).toHaveValue("0");
     await engine.selectOption("1");
     await expect(quality).toHaveValue("4");
     await expect(page.getByLabel(/^Flash render quality/)).toHaveValue("0");
@@ -597,10 +597,14 @@ for (const colorScheme of ["dark", "light"] as const) {
     await page.screenshot({ path: `../.tools/ui-validation-artifacts/ruffle-diagnostics-${colorScheme}.png` });
     await page.getByRole("button", { name: "Save settings", exact: true }).click();
     const saved = await page.evaluate(() => (window as any).savedPreferences);
-    expect(saved.RuffleRenderer).toBe(1); expect(saved.RuffleQuality).toBe(4);
+    expect(saved.RuffleRenderer).toBe(0); expect(saved.RuffleQuality).toBe(4);
     expect(saved.RenderQuality).toBe(0); expect(saved.RenderingProfile).toBe(0);
     await page.evaluate(() => (window as any).completeSettingsSave());
     await expect(page.getByText("Settings are up to date.", { exact: true })).toBeVisible();
+    const restart = page.getByRole("button", { name: "Restart with saved engine" });
+    await expect(restart).toBeEnabled();
+    await restart.click();
+    expect(await page.evaluate(() => (window as any).nativeRequests.filter((request: any) => request.method === "settings.restart"))).toHaveLength(1);
   });
 }
 

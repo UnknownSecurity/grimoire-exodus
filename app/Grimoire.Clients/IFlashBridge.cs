@@ -54,4 +54,20 @@ namespace Grimoire.Clients
 
         void SetGameObject(string path, object value);
     }
+
+    internal static class FlashBridgeValueConverter
+    {
+        internal static object Direct(Newtonsoft.Json.Linq.JToken value, Type type)
+        {
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            return value == null || value.Type == Newtonsoft.Json.Linq.JTokenType.Null ? null : value.ToObject(type);
+        }
+        internal static object Serialized(Newtonsoft.Json.Linq.JToken value, Type type)
+        {
+            if (type == null) throw new ArgumentNullException(nameof(type));
+            if (value == null || value.Type == Newtonsoft.Json.Linq.JTokenType.Null) return null;
+            string json = value.Type == Newtonsoft.Json.Linq.JTokenType.String ? value.ToObject<string>() : value.ToString(Newtonsoft.Json.Formatting.None);
+            return Newtonsoft.Json.JsonConvert.DeserializeObject(json, type);
+        }
+    }
 }

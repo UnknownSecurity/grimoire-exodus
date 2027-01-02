@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "scope": "Silent synthetic fixtures; no authenticated game or private bot data",
+  "conditions": [
+    "Same compiled SWF and High quality",
+    "Visible 960x620 host window",
+    "CPU is percent of one core",
+    "Web includes its associated browser processes",
+    "Caches were not reset; startup is not a controlled cold-start comparison"
+  ],
+  "webRuntimeVersion": "0.7.1",
+  "nativeSourceCommit": "5ded8116bafc31b5a99910ac8c49619f01a913fd",
+  "nativeAbi": 2,
+  "nativeDllSha256": "CCF711AF43B6D85B0572472A3D64257869981244ADBC5CF3BC3B631314C3E178",
+  "nativePatchSha256": "70CA898CBD3415C9DA771CBDCC1DA42A1733E426B36A6E731CD07B1ADBB428D3",
+  "web": {
+    "engine": "Web",
+    "fixtureSha256": "E9F8C2C0DBAA1647C75FD849D7C1A577331D8D11E9172C6B999C463407E15817",
+    "initializationMs": 1876.5174000000002,
+    "phases": [
+      {
+        "name": "idle",
+        "seconds": 8.1940437,
+        "peakPrivateMiB": 308.10546875,
+        "peakWorkingSetMiB": 468.9140625,
+        "privateGrowthMiB": -29.98828125,
+        "cpuPercentOneCore": 37.754873310570865,
+        "swfFramesPerSecond": 60.02195925338538,
+        "bridgeP50Ms": 31.232200000000002,
+        "bridgeP95Ms": 32.0938,
+        "transitions": 0
+      },
+      {
+        "name": "dense_vectors",
+        "seconds": 12.1390809,
+        "peakPrivateMiB": 304.50390625,
+        "peakWorkingSetMiB": 480.265625,
+        "privateGrowthMiB": -10.30859375,
+        "cpuPercentOneCore": 52.516316201604816,
+        "swfFramesPerSecond": 60.0,
+        "bridgeP50Ms": 31.535400000000003,
+        "bridgeP95Ms": 32.1363,
+        "transitions": 0
+      },
+      {
+        "name": "repeated_transitions",
+        "seconds": 12.1268263,
+        "peakPrivateMiB": 401.1953125,
+        "peakWorkingSetMiB": 558.89453125,
+        "privateGrowthMiB": 91.1328125,
+        "cpuPercentOneCore": 51.023224906128604,
+        "swfFramesPerSecond": 59.943931398416886,
+        "bridgeP50Ms": 31.0316,
+        "bridgeP95Ms": 32.055800000000005,
+        "transitions": 23
+      },
+      {
+        "name": "recovery",
+        "seconds": 8.1278995,
+        "peakPrivateMiB": 398.546875,
+        "peakWorkingSetMiB": 556.46875,
+        "privateGrowthMiB": -10.07421875,
+        "cpuPercentOneCore": 47.0985531865806,
+        "swfFramesPerSecond": 60.03198425390577,
+        "bridgeP50Ms": 31.2389,
+        "bridgeP95Ms": 32.0603,
+        "transitions": 0
+      }
+    ],
+    "viewport": "960x620 window; visible synthetic fixture; High quality"
+  },
+  "native": {
+    "engine": "Native",
+    "fixtureSha256": "E9F8C2C0DBAA1647C75FD849D7C1A577331D8D11E9172C6B999C463407E15817",
+    "initializationMs": 1458.0604,
+    "phases": [
+      {
+        "name": "idle",
+        "seconds": 8.0719444,
+        "peakPrivateMiB": 247.078125,
+        "peakWorkingSetMiB": 192.23828125,
+        "privateGrowthMiB": 3.76953125,
+        "cpuPercentOneCore": 35.809888770784475,
+        "swfFramesPerSecond": 59.9603567888999,
+        "bridgeP50Ms": 0.2931,
+        "bridgeP95Ms": 0.45890000000000003,
+        "transitions": 0
+      },
+      {
+        "name": "dense_vectors",
+        "seconds": 12.0206874,
+        "peakPrivateMiB": 256.10546875,
+        "peakWorkingSetMiB": 201.1015625,
+        "privateGrowthMiB": 2.18359375,
+        "cpuPercentOneCore": 44.844560362003214,
+        "swfFramesPerSecond": 60.06155893852425,
+        "bridgeP50Ms": 0.3148,
+        "bridgeP95Ms": 0.5321,
+        "transitions": 0
+      },
+      {
+        "name": "repeated_transitions",
+        "seconds": 12.032226099999999,
+        "peakPrivateMiB": 317.5859375,
+        "peakWorkingSetMiB": 229.8359375,
+        "privateGrowthMiB": 49.68359375,
+        "cpuPercentOneCore": 50.25565380936131,
+        "swfFramesPerSecond": 59.923537234042556,
+        "bridgeP50Ms": 0.29910000000000003,
+        "bridgeP95Ms": 0.4526,
+        "transitions": 23
+      },
+      {
+        "name": "recovery",
+        "seconds": 8.0651226,
+        "peakPrivateMiB": 308.578125,
+        "peakWorkingSetMiB": 219.59375,
+        "privateGrowthMiB": 0.00390625,
+        "cpuPercentOneCore": 44.946612104166036,
+        "swfFramesPerSecond": 60.01239925604464,
+        "bridgeP50Ms": 0.3161,
+        "bridgeP95Ms": 0.5298,
+        "transitions": 0
+      },
+      {
+        "name": "dense_soak",
+        "seconds": 600.0939781999999,
+        "peakPrivateMiB": 328.04296875,
+        "peakWorkingSetMiB": 239.3984375,
+        "privateGrowthMiB": 14.5625,
+        "cpuPercentOneCore": 49.72918993445967,
+        "swfFramesPerSecond": 59.93727649334937,
+        "bridgeP50Ms": 0.2989,
+        "bridgeP95Ms": 0.5761000000000001,
+        "transitions": 1199
+      }
+    ],
+    "viewport": "960x620 window; visible synthetic fixture; High quality"
+  },
+  "limitations": [
+    "Different engine versions and optimization sets; does not isolate browser overhead",
+    "SWF frame counters are not GPU presentation measurements",
+    "Single paired runs; no statistical confidence interval",
+    "Synthetic scenes do not reproduce authenticated crowded combat",
+    "Does not establish leak-free operation or resolution of the reported 5 GB case"
+  ],
+  "nativeMultiClient": {
+    "fixtureSha256": "417D3E50F8170D3860DBC69AF4A9A25E6CA97720966D359E4EB8EEA50C0376B8",
+    "sessions": 6,
+    "seconds": 180.08546479999998,
+    "sceneReplacements": 360,
+    "peakPrivateMiB": 1102.93359375,
+    "privateGrowthMiB": 82.0703125,
+    "viewport": "960x620 host; six visible native cells; High quality"
+  }
+}

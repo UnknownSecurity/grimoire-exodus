@@ -44,7 +44,6 @@ namespace Grimoire.UI
         private bool pendingAdditionalLaunchRequest;
         private byte[] clientSwfBytes;
         private AppPreferenceSnapshot desktopPreferences;
-        private bool ruffleFallbackWarningShown;
 
         private static int GetConfiguredMaximumDesktopClients()
         {
@@ -475,25 +474,9 @@ namespace Grimoire.UI
 
         private ClientSession CreateClientSession(string displayName, bool openWhenReady)
         {
-            GameEngineKind requestedEngine = GetDesktopPreferences().GameEngine;
-            if (requestedEngine == GameEngineKind.Ruffle
-                && RuffleEngineAvailability.TryGetFailure(out string unavailableReason))
-            {
-                ShowRuffleFallbackWarning(unavailableReason);
-                requestedEngine = GameEngineKind.FlashActiveX;
-            }
-
-            try
-            {
-                return CreateClientSessionCore(displayName, openWhenReady, requestedEngine);
-            }
-            catch (Exception exception) when (requestedEngine == GameEngineKind.Ruffle)
-            {
-                StartupDiagnostics.RecordException("Ruffle initialization", exception, false);
-                ShowRuffleFallbackWarning(
-                    "Ruffle could not initialize this client. Grimoire will use Flash.ocx for it instead.");
-                return CreateClientSessionCore(displayName, openWhenReady, GameEngineKind.FlashActiveX);
-            }
+            GameEngineKind requestedEngine = GameRuntimeManager.SelectedEngine;
+            GameRuntimeManager.ValidateSelection(requestedEngine);
+            return CreateClientSessionCore(displayName, openWhenReady, requestedEngine);
         }
 
         private ClientSession CreateClientSessionCore(
@@ -530,18 +513,10 @@ namespace Grimoire.UI
             {
                 if (engine == GameEngineKind.Ruffle)
                 {
-                    RuffleFlashBridge ruffleBridge = new RuffleFlashBridge(
-                        modernShellActive ? modernShellHost : null,
-                        displayName,
-                        GetRuffleStorageSlot(displayName),
-                        RuffleDiagnosticOptions.FromPreferences(GetDesktopPreferences()));
-                    bridge = ruffleBridge;
+                    bridge = new NativeRuffleFlashBridge(GetDesktopPreferences().RuffleQuality);
                     clientControl = bridge.HostControl;
-                    if (!ruffleBridge.UsesSharedHost)
-                    {
-                        clientControl.Name = "Ruffle" + displayName.Replace(" ", string.Empty);
-                        host.Controls.Add(clientControl);
-                    }
+                    clientControl.Name = "Ruffle" + displayName.Replace(" ", string.Empty);
+                    host.Controls.Add(clientControl);
                 }
                 else
                 {
@@ -649,18 +624,6 @@ namespace Grimoire.UI
                     return Math.Min(63, number - 1);
             }
             return 0;
-        }
-
-        private void ShowRuffleFallbackWarning(string reason)
-        {
-            if (ruffleFallbackWarningShown)
-                return;
-            ruffleFallbackWarningShown = true;
-            DarkMessageBox.Show(
-                this,
-                reason + "\r\n\r\nFlash.ocx remains available and will be used for this client. Existing clients were not changed.",
-                "Ruffle is unavailable",
-                MessageBoxIcon.Warning);
         }
 
         private AppPreferenceSnapshot GetDesktopPreferences()
@@ -914,7 +877,7 @@ namespace Grimoire.UI
                 case ClientSessionState.Running:
                     return session.GameState.IsLoggedIn ? "logged in" : "AQW is open";
                 case ClientSessionState.Faulted:
-                    return "client initialization failed";
+                    return session.LoadProgress == 100 ? "game runtime stopped" : "client initialization failed";
                 default:
                     return session.State.ToString();
             }

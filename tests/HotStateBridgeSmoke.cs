@@ -1,5 +1,8 @@
 using Grimoire.Clients;
 using Grimoire.Game;
+using Grimoire.Botting;
+using Grimoire.Botting.Commands.Misc;
+using Grimoire.Botting.Commands.Misc.Statements;
 using Grimoire.Tools;
 using Newtonsoft.Json.Linq;
 using System;
@@ -17,11 +20,12 @@ internal static class HotStateBridgeSmoke
         try
         {
             Application.EnableVisualStyles();
-            foreach (bool ruffle in new[] {args[1] == "Ruffle"})
+            foreach (bool ruffle in new[] {args[1] != "Flash"})
                 using (Form host = new Form { ShowInTaskbar=false, Left=-32000, Top=-32000, Width=960, Height=620, StartPosition=FormStartPosition.Manual })
                 {
                     IFlashBridge bridge;
-                    if (ruffle) bridge = new RuffleFlashBridge();
+                    if (args[1] == "Native") bridge = new NativeRuffleFlashBridge();
+                    else if (ruffle) bridge = new RuffleFlashBridge();
                     else
                     {
                         var control = new AxShockwaveFlashObjects.AxShockwaveFlash { Dock=DockStyle.Fill };
@@ -80,6 +84,7 @@ internal static class HotStateBridgeSmoke
                         bridge.Call<object>("FixtureSkillCooldown");
                         bridge.CallWithStringArguments<int>("UseSupportSkills", "1");
                         Assert(bridge.CallWithStringArguments<string>("FixtureSkillCalls") == "3,0,4", "Support bypassed the global cooldown.");
+                        CheckLegacyStatements();
                         bridge.Call<object>("FixtureTargetDead");
                         Assert(string.IsNullOrEmpty(bridge.CallWithStringArguments<string>("GetSupportTarget")) && !bridge.CallWithStringArguments<bool>("AttackSupportTarget", "18"), "Support accepted a defeated target.");
                         bridge.CallWithStringArguments<int>("UseSupportSkills", "1");
@@ -103,5 +108,28 @@ internal static class HotStateBridgeSmoke
             return 0;
         }
         catch(Exception exception) { Console.Error.WriteLine(exception); return 1; }
+    }
+
+    private static void CheckLegacyStatements()
+    {
+        JArray selfAuras = Flash.Call<JArray>("getGameObject", new[] { "world.myAvatar.dataLeaf.auras" });
+        Assert(selfAuras != null && selfAuras.Count == 1, "The compiled bridge did not return the synthetic self-aura array.");
+        Assert(selfAuras[0].Value<double>("val") == 2.1, "The compiled bridge changed a fractional aura value.");
+        var engine = new Bot { Configuration = new Configuration() };
+        for (int i = 0; i < 4; i++) engine.Configuration.Commands.Add(new CmdBlank());
+        CheckStatement(engine, new CmdMonstersLessThan { Value1 = "3" }, true);
+        CheckStatement(engine, new CmdMonstersLessThan { Value1 = "2" }, false);
+        CheckStatement(engine, new CmdPlayerAuraLessThan { Value1 = "Synthetic Aura", Value2 = "3" }, false);
+        CheckStatement(engine, new CmdTargetAuraLessThan { Value1 = "Absent aura", Value2 = "1" }, true);
+        CheckStatement(engine, new CmdTargetAuraGreaterThan { Value1 = "Synthetic Aura", Value2 = "2" }, true);
+        CheckStatement(engine, new CmdTargetHealthLessThan { Value1 = "100", Value2 = "false" }, true);
+        CheckStatement(engine, new CmdTargetHealthLessThan { Value1 = "99", Value2 = "false" }, false);
+    }
+
+    private static void CheckStatement(Bot engine, IBotCommand command, bool passes)
+    {
+        engine.Index = 1;
+        command.Execute(engine).GetAwaiter().GetResult();
+        Assert(engine.Index == (passes ? 1 : 2), "The compiled bridge changed legacy statement behavior: " + command.GetType().Name);
     }
 }

@@ -67,6 +67,7 @@ internal static class AppPreferencesSmoke
                 UsePrereleaseUpdates = true,
                 GameEngine = GameEngineKind.Ruffle
             });
+            AssertEqual("Ruffle", Config.Instance.Get("settings.gameEngine"), "The serialized engine preference changed.");
             AppPreferenceSnapshot saved = AppPreferences.Load();
             AssertEqual(true, AppPreferences.IsOnboardingRequired, "Saving ordinary settings must not complete onboarding.");
             AppPreferences.Save(saved, completeOnboarding: true);
@@ -107,7 +108,7 @@ internal static class AppPreferencesSmoke
             AssertEqual(true, saved.UsePrereleaseUpdates, "The prerelease update preference was not persisted.");
             AssertEqual(true, saved.EnableMultiClient, "The multi-client preference was not persisted.");
             AssertEqual(true, saved.AllowUnlimitedClients, "The unlimited-client preference was not persisted.");
-            AssertEqual(GameEngineKind.Ruffle, saved.GameEngine, "The Ruffle engine preference was not persisted.");
+            AssertEqual(Environment.Is64BitProcess ? GameEngineKind.Ruffle : GameEngineKind.FlashActiveX, saved.GameEngine, "The engine preference did not respect process architecture.");
 
             Config.Instance.Set("settings.renderingProfile", "unsupported");
             Config.Instance.Set("settings.renderQuality", "unsupported");

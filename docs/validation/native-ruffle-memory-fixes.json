@@ -1,0 +1,820 @@
+{
+  "schemaVersion": 1,
+  "scope": "Silent synthetic comparison and sanitized aggregate live observations; no account, room, bot-file or packet data",
+  "nativeAbi": 2,
+  "nativeSourceCommit": "5ded8116bafc31b5a99910ac8c49619f01a913fd",
+  "beforeNativeDllSha256": "20D3971AD76EE82A6E4A8F90EB6AC49C0F849A9905E5A6413683EFE03B6739CE",
+  "memoryCandidateDllSha256": "47EC89BD71729362D931CF0D5A43A539646F11AFF989080C9950AEEB67845C01",
+  "finalNativeDllSha256": "DEFD793EAFE22072D9557837FC1F131A46A181BBD66E723751F70721CA841EC0",
+  "finalPatchSha256": "22EE5F04EBADB68750DFF541B169FAE4180BD060FF614BAE7B4F3A20F6E44F33",
+  "before": {
+    "engine": "Native",
+    "fixtureSha256": "71121F340D5022697BED3D44CD435014956762B062E9F64D51F41F4DE3040CBD",
+    "initializationMs": 1572.2140000000002,
+    "phases": [
+      {
+        "name": "idle",
+        "seconds": 8.070334899999999,
+        "peakPrivateMiB": 247.9375,
+        "peakWorkingSetMiB": 193.4765625,
+        "privateGrowthMiB": 3.41796875,
+        "cpuPercentOneCore": 49.36905434732601,
+        "swfFramesPerSecond": 60.09913258983891,
+        "bridgeP50Ms": 0.3556,
+        "bridgeP95Ms": 0.5031,
+        "transitions": 0
+      },
+      {
+        "name": "dense_vectors",
+        "seconds": 12.0086035,
+        "peakPrivateMiB": 255.44921875,
+        "peakWorkingSetMiB": 201.37109375,
+        "privateGrowthMiB": 1.04296875,
+        "cpuPercentOneCore": 50.87497758274133,
+        "swfFramesPerSecond": 60.04330446369087,
+        "bridgeP50Ms": 0.393,
+        "bridgeP95Ms": 0.6143000000000001,
+        "transitions": 0
+      },
+      {
+        "name": "repeated_transitions",
+        "seconds": 12.003202499999999,
+        "peakPrivateMiB": 314.484375,
+        "peakWorkingSetMiB": 222.76953125,
+        "privateGrowthMiB": 42.08984375,
+        "cpuPercentOneCore": 48.424571849930366,
+        "swfFramesPerSecond": 59.985003749062734,
+        "bridgeP50Ms": 0.3438,
+        "bridgeP95Ms": 0.6019,
+        "transitions": 23
+      },
+      {
+        "name": "recovery",
+        "seconds": 8.096067699999999,
+        "peakPrivateMiB": 300.9765625,
+        "peakWorkingSetMiB": 209.265625,
+        "privateGrowthMiB": 0.30859375,
+        "cpuPercentOneCore": 42.651873215306665,
+        "swfFramesPerSecond": 59.90612648221344,
+        "bridgeP50Ms": 0.3865,
+        "bridgeP95Ms": 0.5204,
+        "transitions": 0
+      },
+      {
+        "name": "dense_soak",
+        "seconds": 300.00880559999996,
+        "peakPrivateMiB": 327.46484375,
+        "peakWorkingSetMiB": 234.33203125,
+        "privateGrowthMiB": 22.57421875,
+        "cpuPercentOneCore": 47.21215550204374,
+        "swfFramesPerSecond": 59.698209053728384,
+        "bridgeP50Ms": 0.36970000000000003,
+        "bridgeP95Ms": 0.7588,
+        "transitions": 599
+      }
+    ],
+    "viewport": "960x620 window; visible synthetic fixture; High quality"
+  },
+  "memoryCandidate": {
+    "engine": "Native",
+    "fixtureSha256": "71121F340D5022697BED3D44CD435014956762B062E9F64D51F41F4DE3040CBD",
+    "initializationMs": 1819.4746,
+    "phases": [
+      {
+        "name": "idle",
+        "seconds": 8.105349799999999,
+        "peakPrivateMiB": 249.44140625,
+        "peakWorkingSetMiB": 194.65234375,
+        "privateGrowthMiB": 3.01953125,
+        "cpuPercentOneCore": 43.75164845418017,
+        "swfFramesPerSecond": 60.07895386133728,
+        "bridgeP50Ms": 0.38130000000000003,
+        "bridgeP95Ms": 0.7766000000000001,
+        "transitions": 0
+      },
+      {
+        "name": "dense_vectors",
+        "seconds": 12.0478759,
+        "peakPrivateMiB": 257.5625,
+        "peakWorkingSetMiB": 202.90625,
+        "privateGrowthMiB": 1.109375,
+        "cpuPercentOneCore": 50.32006549734427,
+        "swfFramesPerSecond": 60.00996015936255,
+        "bridgeP50Ms": 0.3622,
+        "bridgeP95Ms": 0.6276,
+        "transitions": 0
+      },
+      {
+        "name": "repeated_transitions",
+        "seconds": 12.0375071,
+        "peakPrivateMiB": 317.890625,
+        "peakWorkingSetMiB": 230.9140625,
+        "privateGrowthMiB": 47.69921875,
+        "cpuPercentOneCore": 43.35407151200825,
+        "swfFramesPerSecond": 59.73249148458918,
+        "bridgeP50Ms": 0.3643,
+        "bridgeP95Ms": 0.8984000000000001,
+        "transitions": 23
+      },
+      {
+        "name": "recovery",
+        "seconds": 8.0865031,
+        "peakPrivateMiB": 307.98046875,
+        "peakWorkingSetMiB": 220.2734375,
+        "privateGrowthMiB": 0.0625,
+        "cpuPercentOneCore": 40.38363516662537,
+        "swfFramesPerSecond": 59.972795845183626,
+        "bridgeP50Ms": 0.3632,
+        "bridgeP95Ms": 0.6176,
+        "transitions": 0
+      },
+      {
+        "name": "dense_soak",
+        "seconds": 300.0902498,
+        "peakPrivateMiB": 328.125,
+        "peakWorkingSetMiB": 235.640625,
+        "privateGrowthMiB": 11.54296875,
+        "cpuPercentOneCore": 48.173007696595235,
+        "swfFramesPerSecond": 59.62877803325669,
+        "bridgeP50Ms": 0.36710000000000004,
+        "bridgeP95Ms": 0.9027000000000001,
+        "transitions": 599
+      }
+    ],
+    "viewport": "960x620 window; visible synthetic fixture; High quality"
+  },
+  "multiClientCandidate": {
+    "fixtureSha256": "71121F340D5022697BED3D44CD435014956762B062E9F64D51F41F4DE3040CBD",
+    "sessions": 6,
+    "seconds": 180.0201333,
+    "sceneReplacements": 360,
+    "peakPrivateMiB": 1121.54296875,
+    "privateGrowthMiB": 94.13671875,
+    "viewport": "960x620 host; six visible native cells; High quality"
+  },
+  "regressions": {
+    "failedUploadReclamations": 96,
+    "allocationRetries": 3,
+    "isolatedSimulatedDeviceLoss": true,
+    "affectedWorkerStopped": true,
+    "otherClientRemainedUsable": true,
+    "containedEnginePanics": 2,
+    "expiredQueuedActionsSuppressed": true,
+    "testHooksExcludedFromPackages": true
+  },
+  "liveBaseline": {
+    "seconds": 1202.8,
+    "peakPrivateMiB": 2047.29,
+    "endPrivateMiB": 1957.72,
+    "peakRustHeapMiB": 600.913405418396,
+    "endRustHeapMiB": 568.7409515380859,
+    "peakShapeMiB": 262.2900047302246,
+    "endShapeMiB": 144.93113708496094,
+    "respondingInEverySample": true
+  },
+  "liveCandidateScope": {
+    "scopeCorrection": "An additional client was observed in the candidate test window before its approved restart. Later process-memory samples aggregate multiple clients; client creation time was not instrumented. Do not attribute the later increase to single-client retention.",
+    "restartAuthorized": true,
+    "assistantGameChatSent": false
+  },
+  "allocatorObservations": {
+    "scope": "Uncontrolled actual gameplay; allocator diagnostic build; counters only, no account/room/packet data",
+    "observations": [
+      {
+        "utc": "2027-01-01T06:09:44.9129119Z",
+        "privateMiB": 1161.21484375,
+        "rustHeapMiB": 350.6195068359375,
+        "gpuUsedMiB": 213,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 505,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:09:54.9224005Z",
+        "privateMiB": 1193.3828125,
+        "rustHeapMiB": 374.4140739440918,
+        "gpuUsedMiB": 267,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 537,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:04.9340151Z",
+        "privateMiB": 1204.8203125,
+        "rustHeapMiB": 378.39163970947266,
+        "gpuUsedMiB": 259,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 549,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:14.9406388Z",
+        "privateMiB": 1212.6875,
+        "rustHeapMiB": 379.859299659729,
+        "gpuUsedMiB": 274,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 556,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:24.9415063Z",
+        "privateMiB": 1248.234375,
+        "rustHeapMiB": 399.79255294799805,
+        "gpuUsedMiB": 270,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 592,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:34.9907019Z",
+        "privateMiB": 1262.3125,
+        "rustHeapMiB": 399.0983352661133,
+        "gpuUsedMiB": 270,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 606,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:44.9795047Z",
+        "privateMiB": 1266.71875,
+        "rustHeapMiB": 386.6891202926636,
+        "gpuUsedMiB": 274,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:10:54.9862644Z",
+        "privateMiB": 1267.11328125,
+        "rustHeapMiB": 382.758451461792,
+        "gpuUsedMiB": 270,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:04.9404040Z",
+        "privateMiB": 1266.984375,
+        "rustHeapMiB": 391.79722595214844,
+        "gpuUsedMiB": 272,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:14.9525146Z",
+        "privateMiB": 1266.984375,
+        "rustHeapMiB": 393.8890953063965,
+        "gpuUsedMiB": 268,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:24.9461725Z",
+        "privateMiB": 1266.55859375,
+        "rustHeapMiB": 389.50055027008057,
+        "gpuUsedMiB": 266,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:34.9399492Z",
+        "privateMiB": 1267.04296875,
+        "rustHeapMiB": 388.2397699356079,
+        "gpuUsedMiB": 261,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:44.9442454Z",
+        "privateMiB": 1267.15234375,
+        "rustHeapMiB": 379.9055347442627,
+        "gpuUsedMiB": 261,
+        "gpuReservedMiB": 416,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:11:54.9529758Z",
+        "privateMiB": 1331.07421875,
+        "rustHeapMiB": 386.03275299072266,
+        "gpuUsedMiB": 274,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:04.9467770Z",
+        "privateMiB": 1331.0625,
+        "rustHeapMiB": 398.09238052368164,
+        "gpuUsedMiB": 288,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:14.9398423Z",
+        "privateMiB": 1331.21875,
+        "rustHeapMiB": 395.1518621444702,
+        "gpuUsedMiB": 283,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:24.9504912Z",
+        "privateMiB": 1331.21875,
+        "rustHeapMiB": 391.1256332397461,
+        "gpuUsedMiB": 278,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:34.9473382Z",
+        "privateMiB": 1330.78125,
+        "rustHeapMiB": 385.48341369628906,
+        "gpuUsedMiB": 279,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:44.9541583Z",
+        "privateMiB": 1331.06640625,
+        "rustHeapMiB": 384.7877073287964,
+        "gpuUsedMiB": 282,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:12:54.9550429Z",
+        "privateMiB": 1331.19140625,
+        "rustHeapMiB": 401.9186124801636,
+        "gpuUsedMiB": 286,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:04.9476333Z",
+        "privateMiB": 1331.19140625,
+        "rustHeapMiB": 393.1300039291382,
+        "gpuUsedMiB": 286,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:15.0094004Z",
+        "privateMiB": 1330.70703125,
+        "rustHeapMiB": 393.80676651000977,
+        "gpuUsedMiB": 284,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:24.9506158Z",
+        "privateMiB": 1329.38671875,
+        "rustHeapMiB": 386.5524797439575,
+        "gpuUsedMiB": 272,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:34.9409390Z",
+        "privateMiB": 1330.0390625,
+        "rustHeapMiB": 386.9381322860718,
+        "gpuUsedMiB": 275,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:44.9532376Z",
+        "privateMiB": 1330.0390625,
+        "rustHeapMiB": 404.3882751464844,
+        "gpuUsedMiB": 282,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 611,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:13:54.9392229Z",
+        "privateMiB": 1332.6640625,
+        "rustHeapMiB": 406.68138790130615,
+        "gpuUsedMiB": 290,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 614,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:04.9454820Z",
+        "privateMiB": 1334.48828125,
+        "rustHeapMiB": 396.9596767425537,
+        "gpuUsedMiB": 290,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 616,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:14.9423919Z",
+        "privateMiB": 1336.8515625,
+        "rustHeapMiB": 393.1789484024048,
+        "gpuUsedMiB": 306,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 618,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:24.9439499Z",
+        "privateMiB": 1337.6484375,
+        "rustHeapMiB": 404.7794351577759,
+        "gpuUsedMiB": 285,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 619,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:34.9409815Z",
+        "privateMiB": 1336.9765625,
+        "rustHeapMiB": 398.85130310058594,
+        "gpuUsedMiB": 278,
+        "gpuReservedMiB": 480,
+        "windowsHeapCommittedMiB": 619,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:44.9984528Z",
+        "privateMiB": 1420.40625,
+        "rustHeapMiB": 436.0056619644165,
+        "gpuUsedMiB": 378,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 637,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:14:54.9566940Z",
+        "privateMiB": 1444.49609375,
+        "rustHeapMiB": 451.6431369781494,
+        "gpuUsedMiB": 352,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 661,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:04.9668893Z",
+        "privateMiB": 1446.71484375,
+        "rustHeapMiB": 420.7008628845215,
+        "gpuUsedMiB": 328,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:14.9741735Z",
+        "privateMiB": 1446.3359375,
+        "rustHeapMiB": 412.04287815093994,
+        "gpuUsedMiB": 329,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:24.9698859Z",
+        "privateMiB": 1446.5234375,
+        "rustHeapMiB": 406.7138023376465,
+        "gpuUsedMiB": 332,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:34.9664645Z",
+        "privateMiB": 1447.00390625,
+        "rustHeapMiB": 419.69396209716797,
+        "gpuUsedMiB": 315,
+        "gpuReservedMiB": 544,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:44.9691885Z",
+        "privateMiB": 1414.84375,
+        "rustHeapMiB": 416.35940170288086,
+        "gpuUsedMiB": 313,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:15:54.9567573Z",
+        "privateMiB": 1414.2578125,
+        "rustHeapMiB": 406.6625986099243,
+        "gpuUsedMiB": 313,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:04.9554333Z",
+        "privateMiB": 1414.3828125,
+        "rustHeapMiB": 404.1479949951172,
+        "gpuUsedMiB": 313,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:14.9702784Z",
+        "privateMiB": 1414.5703125,
+        "rustHeapMiB": 414.8842077255249,
+        "gpuUsedMiB": 316,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:25.0253202Z",
+        "privateMiB": 1414.76171875,
+        "rustHeapMiB": 413.74240493774414,
+        "gpuUsedMiB": 316,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:34.9664723Z",
+        "privateMiB": 1414.71875,
+        "rustHeapMiB": 409.87736988067627,
+        "gpuUsedMiB": 316,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:44.9742978Z",
+        "privateMiB": 1414.79296875,
+        "rustHeapMiB": 416.6565294265747,
+        "gpuUsedMiB": 314,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 663,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:16:54.9700409Z",
+        "privateMiB": 1416.88671875,
+        "rustHeapMiB": 426.0690689086914,
+        "gpuUsedMiB": 314,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 665,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:04.9684470Z",
+        "privateMiB": 1428.20703125,
+        "rustHeapMiB": 437.6825227737427,
+        "gpuUsedMiB": 315,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:14.9650318Z",
+        "privateMiB": 1428.26953125,
+        "rustHeapMiB": 444.6464376449585,
+        "gpuUsedMiB": 314,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:24.9633280Z",
+        "privateMiB": 1428.125,
+        "rustHeapMiB": 437.98747539520264,
+        "gpuUsedMiB": 322,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:34.9702760Z",
+        "privateMiB": 1431.5625,
+        "rustHeapMiB": 428.15958976745605,
+        "gpuUsedMiB": 332,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:44.9722253Z",
+        "privateMiB": 1431.54296875,
+        "rustHeapMiB": 419.85803031921387,
+        "gpuUsedMiB": 344,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:17:54.9747782Z",
+        "privateMiB": 1431.39453125,
+        "rustHeapMiB": 415.105694770813,
+        "gpuUsedMiB": 352,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:04.9653897Z",
+        "privateMiB": 1431.17578125,
+        "rustHeapMiB": 429.3112154006958,
+        "gpuUsedMiB": 326,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:14.9675576Z",
+        "privateMiB": 1431.36328125,
+        "rustHeapMiB": 431.13285064697266,
+        "gpuUsedMiB": 328,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:24.9686130Z",
+        "privateMiB": 1431.2578125,
+        "rustHeapMiB": 423.8214120864868,
+        "gpuUsedMiB": 327,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:34.9702798Z",
+        "privateMiB": 1431.22265625,
+        "rustHeapMiB": 427.35990810394287,
+        "gpuUsedMiB": 327,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:44.9724365Z",
+        "privateMiB": 1430.84375,
+        "rustHeapMiB": 428.17712116241455,
+        "gpuUsedMiB": 326,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:18:54.9632966Z",
+        "privateMiB": 1430.96875,
+        "rustHeapMiB": 423.09127616882324,
+        "gpuUsedMiB": 328,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:04.9687024Z",
+        "privateMiB": 1431.2578125,
+        "rustHeapMiB": 418.9997510910034,
+        "gpuUsedMiB": 329,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:14.9655872Z",
+        "privateMiB": 1430.91796875,
+        "rustHeapMiB": 430.9916687011719,
+        "gpuUsedMiB": 331,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:24.9647184Z",
+        "privateMiB": 1430.76171875,
+        "rustHeapMiB": 424.7436685562134,
+        "gpuUsedMiB": 324,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:34.9605657Z",
+        "privateMiB": 1430.88671875,
+        "rustHeapMiB": 419.5708875656128,
+        "gpuUsedMiB": 329,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:44.9702624Z",
+        "privateMiB": 1431.09765625,
+        "rustHeapMiB": 429.7444314956665,
+        "gpuUsedMiB": 337,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      },
+      {
+        "utc": "2027-01-01T06:19:54.9690117Z",
+        "privateMiB": 1430.8359375,
+        "rustHeapMiB": 429.9744472503662,
+        "gpuUsedMiB": 328,
+        "gpuReservedMiB": 512,
+        "windowsHeapCommittedMiB": 677,
+        "pipelines": 392
+      }
+    ]
+  },
+  "limits": [
+    "Live workload and client creation times were not instrumented; process totals are not a controlled single-client comparison",
+    "Rust allocation counters are approximate because changes are buffered per thread",
+    "SWF frame count is not GPU presentation rate",
+    "Other live clients shared the machine; timings are not universal performance claims",
+    "The final build additionally stops the hosted worker after GPU loss",
+    "No deliberate hardware exhaustion or native access-violation isolation test",
+    "Eight-hour authenticated memory qualification remains open"
+  ],
+  "finalNative": {
+    "engine": "Native",
+    "fixtureSha256": "71121F340D5022697BED3D44CD435014956762B062E9F64D51F41F4DE3040CBD",
+    "initializationMs": 1830.645,
+    "phases": [
+      {
+        "name": "idle",
+        "seconds": 8.093091,
+        "peakPrivateMiB": 252.01171875,
+        "peakWorkingSetMiB": 192.1875,
+        "privateGrowthMiB": 4.015625,
+        "cpuPercentOneCore": 39.38443688175392,
+        "swfFramesPerSecond": 60.051896700852595,
+        "bridgeP50Ms": 0.3881,
+        "bridgeP95Ms": 0.6607000000000001,
+        "transitions": 0
+      },
+      {
+        "name": "dense_vectors",
+        "seconds": 12.104664,
+        "peakPrivateMiB": 260.5703125,
+        "peakWorkingSetMiB": 196.953125,
+        "privateGrowthMiB": 1.37109375,
+        "cpuPercentOneCore": 45.437024036846616,
+        "swfFramesPerSecond": 59.97521685254027,
+        "bridgeP50Ms": 0.4521,
+        "bridgeP95Ms": 0.8608,
+        "transitions": 0
+      },
+      {
+        "name": "repeated_transitions",
+        "seconds": 12.1055537,
+        "peakPrivateMiB": 321.1171875,
+        "peakWorkingSetMiB": 225.49609375,
+        "privateGrowthMiB": 50.80859375,
+        "cpuPercentOneCore": 46.59534134397481,
+        "swfFramesPerSecond": 59.97521685254027,
+        "bridgeP50Ms": 0.3654,
+        "bridgeP95Ms": 0.7108,
+        "transitions": 23
+      },
+      {
+        "name": "recovery",
+        "seconds": 8.0006413,
+        "peakPrivateMiB": 313.6796875,
+        "peakWorkingSetMiB": 215.14453125,
+        "privateGrowthMiB": 0.0625,
+        "cpuPercentOneCore": 41.988812124365346,
+        "swfFramesPerSecond": 59.99250093738283,
+        "bridgeP50Ms": 0.37420000000000003,
+        "bridgeP95Ms": 0.6089,
+        "transitions": 0
+      },
+      {
+        "name": "dense_soak",
+        "seconds": 300.0373297,
+        "peakPrivateMiB": 327.671875,
+        "peakWorkingSetMiB": 226.51953125,
+        "privateGrowthMiB": 12.4765625,
+        "cpuPercentOneCore": 48.58249617420191,
+        "swfFramesPerSecond": 59.839286487999814,
+        "bridgeP50Ms": 0.3664,
+        "bridgeP95Ms": 0.6777000000000001,
+        "transitions": 599
+      }
+    ],
+    "viewport": "960x620 window; visible synthetic fixture; High quality"
+  }
+}

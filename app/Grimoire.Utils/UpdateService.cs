@@ -175,7 +175,7 @@ namespace Grimoire.Utils
 
             EnsureWindowsUpdaterAllowed();
 
-            string applicationDirectory = AppPaths.ApplicationDirectory;
+            string applicationDirectory = AppPaths.DistributionDirectory;
             bool isDowngrade = release.Version < CurrentVersion;
             bool useInstaller = !isDowngrade
                 && ((ShouldUseInstaller(applicationDirectory) && release.InstallerAsset != null)
@@ -260,7 +260,7 @@ namespace Grimoire.Utils
                     token.ThrowIfCancellationRequested();
                     if (!string.Equals(ComputeSha256(temporary), release.BuildManifestAsset.Sha256, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("The build manifest failed SHA-256 verification.");
-                    ApplyBuildManifest(release, File.ReadAllText(temporary), AppPaths.ApplicationDirectory);
+                    ApplyBuildManifest(release, File.ReadAllText(temporary), AppPaths.DistributionDirectory);
                 }, token);
             }
             finally { TryDeleteFile(temporary); }
@@ -333,7 +333,7 @@ namespace Grimoire.Utils
             string logPath = Path.Combine(AppPaths.UpdatesDirectory, "last-update.log");
             StringBuilder arguments = new StringBuilder();
             arguments.Append("--process-id ").Append(processId).Append(' ');
-            arguments.Append("--target ").Append(QuoteArgument(AppPaths.ApplicationDirectory)).Append(' ');
+            arguments.Append("--target ").Append(QuoteArgument(AppPaths.DistributionDirectory)).Append(' ');
             arguments.Append("--restart ").Append(QuoteArgument(executablePath)).Append(' ');
             arguments.Append("--log ").Append(QuoteArgument(logPath)).Append(' ');
             if (update.InstallerMode)

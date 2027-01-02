@@ -304,6 +304,18 @@ namespace Grimoire.Botting
                 return;
             }
 
+            // Loading a bound document deliberately suppresses checkbox events.
+            // Apply its requested options here for every engine/UI entry point,
+            // before bank/quest initialization can wait on a busy game client.
+            ClientOptionState state = State;
+            if (configuration.HidePlayers) state.HidePlayers = true;
+            if (configuration.DisableAnimations) state.DisableAnimations = true;
+            if (configuration.InfiniteAttackRange) state.InfiniteRange = true;
+            if (configuration.EnemyMagnet) state.EnemyMagnet = true;
+            if (configuration.SkipCutscenes) state.SkipCutscenes = true;
+            if (configuration.Untarget) state.Untarget = true;
+            if (configuration.WalkSpeed > 0) state.WalkSpeed = configuration.WalkSpeed;
+
             if (configuration.LagKiller)
             {
                 LagKiller = true;

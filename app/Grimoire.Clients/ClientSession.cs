@@ -58,6 +58,7 @@ namespace Grimoire.Clients
             activeXBridge?.BindSession(this);
             RuffleFlashBridge ruffleBridge = flashBridge as RuffleFlashBridge;
             ruffleBridge?.BindSession(this);
+            (flashBridge as NativeRuffleFlashBridge)?.BindSession(this);
             Bot bot = botEngine as Bot;
             bot?.BindSession(this);
             if (BotEngine != null)

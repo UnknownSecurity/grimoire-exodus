@@ -102,7 +102,7 @@ namespace Grimoire.Utils
                 EnableMultiClient = GetBoolean(EnableMultiClientKey, false),
                 AllowUnlimitedClients = GetBoolean(AllowUnlimitedClientsKey, false),
                 UsePrereleaseUpdates = GetBoolean(UsePrereleaseUpdatesKey, false),
-                GameEngine = GetEnum(GameEngineKey, GameEngineKind.FlashActiveX),
+                GameEngine = Environment.Is64BitProcess ? GetEnum(GameEngineKey, GameEngineKind.FlashActiveX) : GameEngineKind.FlashActiveX,
                 RenderingProfile = GetEnum(RenderingProfileKey, FlashRenderingProfile.Automatic),
                 RenderQuality = GetEnum(RenderQualityKey, FlashRenderQuality.Automatic),
                 RuffleRenderer = GetEnum(RuffleRendererKey, RuffleRendererPreference.Automatic),

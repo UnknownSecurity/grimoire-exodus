@@ -1279,7 +1279,7 @@ namespace Grimoire.UI
                 return;
             }
 
-            int packedPoint = message.LParam.ToInt32();
+            int packedPoint = unchecked((int)message.LParam.ToInt64());
             Point cursor = PointToClient(new Point(
                 (short)(packedPoint & 0xffff),
                 (short)((packedPoint >> 16) & 0xffff)));

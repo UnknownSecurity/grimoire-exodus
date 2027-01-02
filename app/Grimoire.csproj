@@ -100,6 +100,16 @@
   <PropertyGroup>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Native64)' == 'true'">
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>$(NativeManifest)</ApplicationManifest>
+    <IntermediateOutputPath>obj\Native64\$(Configuration)\</IntermediateOutputPath>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="AxInterop.ShockwaveFlashObjects, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
@@ -194,6 +204,7 @@
     <Compile Include="Grimoire.Botting.Commands.Map\CmdSetSpawn.cs" />
     <Compile Include="Grimoire.Botting.Commands.Map\CmdWalk.cs" />
     <Compile Include="Grimoire.Botting.Commands.Misc.Statements\CmdPlayersInMyCellGreaterThan.cs" />
+    <Compile Include="Grimoire.Botting.Commands.Misc.Statements\LegacyStatementCommands.cs" />
     <Compile Include="Grimoire.Botting.Commands.Misc.Statements\CmdGetClassWithVar.cs" />
     <Compile Include="Grimoire.Botting.Commands.Misc.Statements\CmdPlayerNotEquippedClass.cs" />
     <Compile Include="Grimoire.Botting.Commands.Misc.Statements\CmdPlayerEquippedClass.cs" />
@@ -342,6 +353,9 @@
     <Compile Include="Grimoire.Clients\ClientSessionManager.cs" />
     <Compile Include="Grimoire.Clients\ClientSessionState.cs" />
     <Compile Include="Grimoire.Clients\GameEngineKind.cs" />
+    <Compile Include="Grimoire.Clients\GameRuntimeManager.cs" />
+    <Compile Include="Grimoire.Clients\NativeRuffleLibrary.cs" />
+    <Compile Include="Grimoire.Clients\NativeRuffleFlashBridge.cs" />
     <Compile Include="Grimoire.Clients\IFlashBridge.cs" />
     <Compile Include="Grimoire.Clients\IRuffleFrameHost.cs" />
     <Compile Include="Grimoire.Clients\GameBridgeStatus.cs" />
@@ -701,8 +715,16 @@
       <Link>grimoire-exodus.swf</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="Runtime\Flash\Flash.ocx" Condition="Exists('Runtime\Flash\Flash.ocx')">
+    <Content Include="Runtime\Flash\Flash.ocx" Condition="'$(Native64)' != 'true' And Exists('Runtime\Flash\Flash.ocx')">
       <Link>Flash.ocx</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Runtime\Flash64\Flash.ocx" Condition="'$(Native64)' == 'true' And Exists('Runtime\Flash64\Flash.ocx')">
+      <Link>Flash.ocx</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Runtime\RuffleNative\*.*" Condition="'$(Native64)' == 'true' And Exists('Runtime\RuffleNative\exodus_ruffle.dll')">
+      <Link>RuffleNative\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Runtime\Ruffle\*.*" Condition="Exists('Runtime\Ruffle\ruffle.js')">
