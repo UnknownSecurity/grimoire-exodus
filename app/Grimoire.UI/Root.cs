@@ -1356,7 +1356,7 @@ namespace Grimoire.UI
                 availableUpdate = release;
                 updateToolStripMenuItem.ToolTipText = "Grimoire Exodus "
                     + release.Version.ToString(3)
-                    + (release.IsRefresh ? " refreshed prerelease" : release.IsPrerelease ? " prerelease" : string.Empty)
+                    + (release.IsRefresh ? " refreshed build" : release.IsPrerelease ? " prerelease" : string.Empty)
                     + " is available";
                 updateToolStripMenuItem.AccessibleName = "Update to Grimoire Exodus " + release.Version.ToString(3);
                 updateToolStripMenuItem.Visible = true;
@@ -1449,7 +1449,7 @@ namespace Grimoire.UI
 
                 bool botIsRunning = HasRunningBots();
                 bool isDowngrade = release.Version < UpdateService.CurrentVersion;
-                string action = release.IsRefresh ? "prerelease refresh" : isDowngrade ? "downgrade" : "update";
+                string action = release.IsRefresh ? "build refresh" : isDowngrade ? "downgrade" : "update";
                 string warning = "Grimoire Exodus "
                     + release.Version.ToString(3)
                     + " is downloaded and verified. Apply this "

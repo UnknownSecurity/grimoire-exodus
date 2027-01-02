@@ -1,7 +1,7 @@
 # Graph Report - Grimoire Exodus  (2027-01-02)
 
 ## Corpus Check
-- 744 files · ~485,801 words
+- 744 files · ~485,847 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 82 file(s) not represented in the graph (top: .as 26, .resx 22, .dll 9)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2c70ec2f`
+- Built from commit: `1d3041f6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -448,14 +448,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `Private Vulnerability Reporting` --semantically_similar_to--> `Private Security Reporting`  [INFERRED] [semantically similar]
   SECURITY.md → .github/ISSUE_TEMPLATE/config.yml
-- `Development and validation` --references--> `UpdateService`  [INFERRED]
-  docs/plugin-development.md → app/Grimoire.Utils/UpdateService.cs
 - `Read contract` --references--> `Player`  [INFERRED]
   docs/ruffle-hot-state.md → app/Grimoire.Game/Player.cs
-- `Preferences and UI` --references--> `GameEngineKind`  [INFERRED]
-  docs/desktop-ruffle-engine-plan.md → app/Grimoire.Clients/GameEngineKind.cs
+- `Development and validation` --references--> `UpdateService`  [INFERRED]
+  docs/plugin-development.md → app/Grimoire.Utils/UpdateService.cs
 - `Implemented priorities` --references--> `IBotEngine`  [INFERRED]
   docs/bot-reliability-review.md → app/Grimoire.Botting/IBotEngine.cs
+- `Preferences and UI` --references--> `GameEngineKind`  [INFERRED]
+  docs/desktop-ruffle-engine-plan.md → app/Grimoire.Clients/GameEngineKind.cs
 
 ## Import Cycles
 - None detected.
@@ -1657,24 +1657,24 @@ Cohesion: 0.67
 Nodes (3): labelled, stepLabel(), stepProps()
 
 ## Knowledge Gaps
-- **1718 isolated node(s):** `Release`, `CurrentVersion`, `CurrentDisplayVersion`, `CurrentIsPrerelease`, `Version` (+1713 more)
+- **1718 isolated node(s):** `Instance`, `Client`, `ClientSessions`, `PluginsPath`, `PreloadedPlugins` (+1713 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3753 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **191 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ClientSession` connect `ClientSession` to `Root`, `Exception`, `Root`, `BotManager.BindToSession`, `n`, `ClientWorkspaceState`, `NativeRuffleFlashBridge`, `Proxy`, `OptionsManager`, `GrimoirePlugin`, `RuffleFlashBridge`, `PacketTamperer`, `Dictionary`, `ClientSession.ClientSession`, `Bridge`, `CancellationToken`, `GrimoireForm`, `PluginStudioSmoke.Main`, `ModernShellHost`, `Configuration`, `IFlashBridge`, `MultiClientBotIsolationSmoke.Run`, `JObject`, `UltraKitForm`, `AsyncGameUiSmoke.Run`, `FakeFlashBridge`, `FakeBridge`, `BotSnapshot`, `BotData`, `Grimoire Exodus desktop multi-client research and implementation plan`, `Root`, `Root.InvokeWorkbench`, `IDisposable`, `IBotEngine`, `UltraKitForm`, `Spammer`, `ClientSessionIsolationSmoke.Run`, `BotDocumentState`, `Proxy.InitializeProxyHandlers`, `LegacyStatementCommandsSmoke.CheckExecution`, `IFlashBridge.Call`, `system_threading`, `CmdBlank2`, `RuffleBackgroundPolicy`, `GameUiReadOperation`, `Development roadmap research`, `STAThread`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
+- **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `ModernTooltipPresenter.Hide`, `Flash.Call`, `GrimoirePlugin`, `List`, `OptionsManager`, `Travel`, `SettingsForm`, `PacketTamperer`, `Grabber`, `RuffleAssetCache`, `Configuration`, `IFlashBridge`, `BotReliabilitySmoke.cs`, `Action`, `QuickBotSelectorForm`, `BotData`, `PluginSdkSmoke.Run`, `IBotEngine`, `UltraKitForm`, `FakeBridge`, `QuickBotSelectorSmoke`, `BotManager.BindToSession`, `StatementCommand`, `IContainer`, `Root.SetDRM`, `CmdQuestlist`?**
+  _High betweenness centrality (0.072) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `BotManager` (e.g. with `4.6 Per-session bot model` and `2.4 Bot and legacy GBot boundaries`) actually correct?**
   _`BotManager` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `Release`, `CurrentVersion`, `CurrentDisplayVersion` to the rest of the system?**
+- **What connects `Instance`, `Client`, `ClientSessions` to the rest of the system?**
   _1718 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Bot Manager Editing` be split into smaller, more focused modules?**
   _Cohesion score 0.020790906938195595 - nodes in this community are weakly interconnected._
-- **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `ModernTooltipPresenter.Hide`, `Flash.Call`, `GrimoirePlugin`, `List`, `OptionsManager`, `Travel`, `SettingsForm`, `PacketTamperer`, `Grabber`, `RuffleAssetCache`, `Configuration`, `IFlashBridge`, `BotReliabilitySmoke.cs`, `Action`, `QuickBotSelectorForm`, `BotData`, `PluginSdkSmoke.Run`, `IBotEngine`, `UltraKitForm`, `FakeBridge`, `QuickBotSelectorSmoke`, `BotManager.BindToSession`, `StatementCommand`, `IContainer`, `Root.SetDRM`, `CmdQuestlist`?**
-  _High betweenness centrality (0.069) - this node is a cross-community bridge._
+- **Why does `ClientSession` connect `ClientSession` to `Root`, `Exception`, `Root`, `BotManager.BindToSession`, `n`, `ClientWorkspaceState`, `NativeRuffleFlashBridge`, `Proxy`, `OptionsManager`, `GrimoirePlugin`, `RuffleFlashBridge`, `PacketTamperer`, `Dictionary`, `ClientSession.ClientSession`, `Bridge`, `CancellationToken`, `GrimoireForm`, `PluginStudioSmoke.Main`, `ModernShellHost`, `Configuration`, `IFlashBridge`, `MultiClientBotIsolationSmoke.Run`, `JObject`, `UltraKitForm`, `AsyncGameUiSmoke.Run`, `FakeFlashBridge`, `FakeBridge`, `BotSnapshot`, `BotData`, `Grimoire Exodus desktop multi-client research and implementation plan`, `Root`, `Root.InvokeWorkbench`, `IDisposable`, `IBotEngine`, `UltraKitForm`, `Spammer`, `ClientSessionIsolationSmoke.Run`, `BotDocumentState`, `Proxy.InitializeProxyHandlers`, `LegacyStatementCommandsSmoke.CheckExecution`, `IFlashBridge.Call`, `system_threading`, `CmdBlank2`, `RuffleBackgroundPolicy`, `GameUiReadOperation`, `Development roadmap research`, `STAThread`?**
+  _High betweenness centrality (0.060) - this node is a cross-community bridge._
 - **Should `BotUtilities.WaitUntil` be split into smaller, more focused modules?**
   _Cohesion score 0.0851063829787234 - nodes in this community are weakly interconnected._
-- **Why does `Root` connect `Root` to `Exception`, `List`, `ClientWorkspaceState`, `system`, `OptionsManager`, `TestContext`, `SettingsForm`, `CompatibilityCheckService`, `PacketTamperer`, `Grabber`, `ModernShellHost`, `Configuration`, `QuickBotSelectorForm`, `Root`, `Root.InvokeWorkbench`, `UltraKitForm`, `StartupDiagnostics`, `BotManager.BindToSession`, `StatementCommand`, `ModernToastPresenter`, `GameRuntimeManager`, `IContainer`, `Root.InstallApplicationReleaseAsync`, `AxShockwaveFlash`, `Root.Root`, `Root.SetDRM`, `AccountCharacterVisual`, `ResizableUserControl`, `GameUiReadOperation`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
+- **Why does `IBotCommand` connect `IBotCommand` to `Bot Manager Editing`, `BotUtilities.WaitUntil`, `Configuration`, `Travel`, `PacketTamperer`, `PluginStudioSmoke.Main`, `IFlashBridge`, `MultiClientBotIsolationSmoke.Run`, `CmdBlank3`, `BotEngine`, `FakeBridge`, `QuickBotSelectorForm`, `Grimoire Exodus desktop multi-client research and implementation plan`, `CmdKill`, `IBotEngine`, `Bot.Value`, `FakeBridge`, `system_threading_tasks`, `StatementCommand`, `LegacyStatementCommandsSmoke.CheckExecution`, `CmdIndex`, `ModernGameViewport`, `BotEngine.StartAsync`, `CmdCellIs`, `CmdIsNotMaxStack`, `CmdBuyByID`, `Development roadmap research`, `CmdBankTransfer`, `StatementCommand`, `CmdEquip`, `CmdUseSkill2`, `CmdAttack`, `CmdIntLessThan`, `CmdBuy2`, `CmdIsNotMember`, `CmdQuestlist`, `CmdItemNotPickupable`, `CmdFactionRankLessThan`, `CmdAvailableMonstersGreaterThan`, `CmdBuy`, `CmdBuyBack`, `CmdInTemp`, `CmdClientMessage`, `CmdItemNotPickupable`, `CmdLevelLessThan`, `CmdIntIsNot`, `CmdIntLessThan`, `CmdAvailableMonstersLessThan`, `CmdLevelIs`, `CmdListInInv`, `CmdEquipped`, `CmdManaGreaterThan`, `CmdIsMaxStack`, `CmdLevelGreaterThan`, `CmdGetClassWithVar`, `CmdPlayerAuraValIsGreaterThan`, `CmdMapIs`, `CmdMapIsNot`, `CmdHealthPercentageLessThan`, `CmdHealthPercentageGreaterThan`, `CmdChange`, `CmdMonsterHealthLessThan`, `CmdPlayerAuraIsNotActive`, `CmdCellIsNot`, `CmdPlayerAuraStringValIsNot`, `CmdMonsterHealthGreaterThan`, `CmdPlayerAuraValIs`, `CmdPlayerAuraValIsLessThan`, `CmdPlayerAuraValIsNot`, `CmdTargetAuraStringValIsNot`, `CmdGoldGreaterThan`, `CmdGoldLessThan`, `CmdPlayerEquippedClass`, `CmdHealthLessThan`, `CmdFactionRankGreaterThan`, `CmdPlayerInCombat`, `CmdNotInTemp`, `CmdPlayerAuraIsActive`, `CmdPlayerNotInRoom`, `CmdPlayerAuraStringValIs`, `CmdVisibleMonstersGreaterThan`, `CmdInHouse`, `CmdInInventory`, `CmdPlayersGreaterThan`, `CmdItemPickupable`, `CmdQuestCompleted`, `CmdSkillIsNotAvailable`, `CmdPlayerNotEquippedClass`, `CmdPlayerIsNotInMyCell`, `CmdTargetAuraIsNotActive`, `CmdPlayerNotInCombat`, `CmdManaLessThan`, `CmdQuestNotInProgress`, `CmdTargetAuraValIs`, `CmdSetVar`, `CmdNotInHouse`, `CmdTargetAuraIsActive`, `CmdNotInInventory`, `CmdTargetAuraValIsLessThan`, `CmdPlayerInRoom`, `CmdUpdateVar`, `CmdAcceptQuest`, `CmdSkillIsAvailable`, `CmdVisibleMonstersLessThan`, `CmdQuestNotAvailable`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._

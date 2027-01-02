@@ -1608,9 +1608,9 @@
     "semantic_hash": "757df9fc9733d17459d5da63546476fe"
   },
   "app/Grimoire.UI/Root.cs": {
-    "mtime": 1798810702.2810056,
-    "seen": 1798812461.04993,
-    "ast_hash": "0b9659493e9a0f6ac49ba5520d641eb2",
+    "mtime": 1798881568.5009153,
+    "seen": 1798881590.2941675,
+    "ast_hash": "ca08ea6b1f09fe6cc868389a5055cd55",
     "semantic_hash": ""
   },
   "app/Grimoire.UI/Set.Designer.cs": {
@@ -4518,9 +4518,9 @@
     "semantic_hash": ""
   },
   "docs/validation/v1.10.0-stable.md": {
-    "mtime": 1798881408.3307397,
-    "seen": 1798881413.6439056,
-    "ast_hash": "a94a53c169bdab491be80b0d9ebaf275",
+    "mtime": 1798881568.5019147,
+    "seen": 1798881590.2951741,
+    "ast_hash": "4dd66a13ddd2e0225b547adec885d15b",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {
