@@ -9,7 +9,8 @@ import {NativeController} from './controller.mjs';
 import {BackendClient}from './backend-client.mjs';
 import {AccountVault,keyringProvider}from './account-vault.mjs';
 import {createFileActions}from './file-actions.mjs';
-import {backendGameMethods}from './game-methods.mjs';
+import {backendGameMethods,allowsGameObjectQuery}from './game-methods.mjs';
+import {gameServiceUnavailable}from './smoke-policy.mjs';
 import {GameAdmissions}from './game-admissions.mjs';
 import {Buyback}from './buyback.mjs';
 import {homeLink}from './home-links.mjs';
@@ -84,7 +85,7 @@ try{
   async function invokeGame(id,name,args,signal){
     signal?.throwIfAborted();
     if(!gameMethods.has(name)||!Array.isArray(args)||args.length>8||JSON.stringify(args).length>65536||controller?.session?.id!==id||controller.session.state!=='Ready'||!controller.bridgeReady)throw new Error('Game session unavailable.');
-    if(name==='getGameObject'&&(args.length!==1||args[0]!=='intLevelCap'))throw new Error('Unsupported game query.');
+    if(name==='getGameObject'&&!allowsGameObjectQuery(args))throw new Error('Unsupported game query.');
     if(name==='native.buybackReady')return buyback.ready(id,signal);
     if(name==='native.buybackStart')return buyback.start(id,args[0],args[1],signal);
     if(name==='native.buybackStep')return buyback.step(id,args[0],signal);
@@ -147,11 +148,14 @@ try{
       while(controller.session?.state!=='Ready'&&!controller.lastError&&Date.now()<deadline)await delay(250);
       console.log(`Native smoke: game state ${controller.session?.state}, progress ${controller.session?.loadProgress}, host bridge ${controller.bridgeReady}.`);
       console.log('Native smoke network: '+JSON.stringify(host.diagnostics));
-      if(!controller.bridgeReady||controller.session?.state!=='Ready'||controller.lastError)throw new Error('Real AQW startup did not complete.');
+      const unavailable=process.argv.includes('--allow-unavailable-game')&&gameServiceUnavailable(host.diagnostics);
+      if(!unavailable&&(!controller.bridgeReady||controller.session?.state!=='Ready'||controller.lastError))throw new Error('Real AQW startup did not complete.');
       const boundary=await window.webContents.executeJavaScript('({node:typeof window.require,frame:!!document.querySelector("iframe")?.contentWindow?.grimoireInvoke})');
       if(boundary.node!=='undefined'||!boundary.frame)throw new Error('Renderer boundary failed.');
+      if(!unavailable){
       const callback=await window.webContents.executeJavaScript('JSON.parse(document.querySelector("iframe").contentWindow.grimoireInvoke(JSON.stringify({name:"GetBridgeStatus",args:[]})))');
       if(!callback.ok||typeof callback.value!=='string'||JSON.parse(callback.value).ready!==true)throw new Error('Synchronous game callback failed.');
+      }
       const pluginBuild=await backend.request('plugins.compile',{name:'SmokePlugin',source:'using System.Threading; using System.Threading.Tasks; using Grimoire.PluginSdk; [PluginEntry] public sealed class SmokePlugin : PluginBase { public override string Name => "SmokePlugin"; public override Task RunAsync(CancellationToken token) => Task.CompletedTask; public override Task TestAsync(CancellationToken token) => Task.CompletedTask; }'});
       if(!(await backend.request('plugins.buildStatus',pluginBuild)).success)throw new Error('Native SDK compilation failed.');
       await backend.request('plugins.test',pluginBuild);
@@ -163,10 +167,12 @@ try{
       await backend.request('bots.load',{name:'Synthetic smoke fixture',text:JSON.stringify({$type:'Grimoire.Botting.Configuration, Grimoire',BotDelay:0,Commands:[{$type:'Grimoire.Botting.Commands.Misc.CmdDelay, Grimoire',Delay:60000}]})});
       await delay(700);
       const clickBot=async label=>{const clicked=await window.webContents.executeJavaScript(`(()=>{const button=Array.from(document.querySelectorAll('dialog.native-bots nav button')).find(item=>item.textContent.trim()===${JSON.stringify(label)});if(!button||button.disabled)return false;button.click();return true;})()`);if(!clicked)throw new Error('Native bot control unavailable.');await delay(700);};
+      if(!unavailable){
       await clickBot('Start');if(!(await backend.request('bots.state')).running)throw new Error('Visible bot start failed.');
       await clickBot('Pause');if(!(await backend.request('bots.state')).paused)throw new Error('Visible bot pause failed.');
       await clickBot('Resume');if(!(await backend.request('bots.state')).running)throw new Error('Visible bot resume failed.');
       await clickBot('Stop');if((await backend.request('bots.state')).running)throw new Error('Visible bot cancellation failed.');
+      }
       await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Close bot engine"]').click()`);
       await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Native plugins"]').click()`);await delay(700);
       if(!await window.webContents.executeJavaScript('Boolean(document.querySelector("dialog.native-plugins")?.open)'))throw new Error('Native plugin manager did not open.');
@@ -175,8 +181,14 @@ try{
       const artifact=process.env.GRIMOIRE_NATIVE_SMOKE_OUTPUT?path.resolve(process.env.GRIMOIRE_NATIVE_SMOKE_OUTPUT):path.join(app.getPath('userData'),'native-smoke.png');
       await fs.mkdir(path.dirname(artifact),{recursive:true});
       await fs.writeFile(artifact,capture.toPNG(),{mode:0o600});
-      console.log('PASS: native Electron/Vue, AQW login, synchronous callback, visible bot lifecycle controls, native plugin manager, and C# SDK self-test.');
-      app.exitCode=0;
+      if(unavailable){
+        console.log('PASS: native Electron/Vue, renderer boundary, visible managers, and C# SDK self-test.');
+        console.warn('UNAVAILABLE: AQW login, synchronous game callback, and visible bot lifecycle checks; the game metadata service returned HTTP 403.');
+        app.exitCode=78;
+      }else{
+        console.log('PASS: native Electron/Vue, AQW login, synchronous callback, visible bot lifecycle controls, native plugin manager, and C# SDK self-test.');
+        app.exitCode=0;
+      }
     }catch(error){console.error('FAIL: native Linux preview smoke check ('+error.name+').');app.exitCode=1;}
     window?.close();
   }

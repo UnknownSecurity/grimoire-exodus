@@ -289,6 +289,11 @@
       }
     ]
   },
+  "linuxHostedValidation": {
+    "backendCompatibility": "PASS",
+    "liveGameStartup": "UNAVAILABLE",
+    "reason": "The hosted runner received HTTP 403 from the initial game metadata service; no successful login or game callback check is claimed. UI, SDK, backend and package checks remain required."
+  },
   "liveGame": {
     "scope": "One authenticated native game session in the production application, High quality, isolated writable profile.",
     "requestedSeconds": 28800,

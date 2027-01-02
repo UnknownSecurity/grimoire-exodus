@@ -1,5 +1,7 @@
 // Explicit callbacks already exported by the checked-in SWF. Password readback
 // and unrestricted game object writes are intentionally absent from the backend.
+const readOnlyGameObjects=new Set(['intLevelCap','world.myAvatar.dataLeaf.auras','world.myAvatar.target.dataLeaf.auras','world.myAvatar.target.dataLeaf.intHP']);
+export const allowsGameObjectQuery=args=>Array.isArray(args)&&args.length===1&&readOnlyGameObjects.has(args[0]);
 export const backendGameMethods=new Set([
   'IsLoggedIn','GetBridgeStatus','LoginLabel','Login','Logout','AreServersLoaded','Connect','GetServerName','IsClientLoading',
   'AttackMonster','CancelTarget','CancelAutoAttack','CancelTargetSelf','Jump','Join','Map','Cell','Pad','WalkToPoint','Position','SetSpawnPoint','GetMapItem','GoTo','LoadMap','MapLoadComplete',

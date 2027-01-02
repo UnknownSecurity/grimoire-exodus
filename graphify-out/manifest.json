@@ -3708,9 +3708,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/linux-native-preview.yml": {
-    "mtime": 1798644557.210055,
-    "seen": 1798644602.0578032,
-    "ast_hash": "c71436a575025a217d7d8a01d50565be",
+    "mtime": 1798854122.5776746,
+    "seen": 1798854143.7596939,
+    "ast_hash": "18b5c470212590df3dd94b04440e0f5b",
     "semantic_hash": ""
   },
   "linux-native/package.json": {
@@ -3738,9 +3738,9 @@
     "semantic_hash": ""
   },
   "linux-native/src/main.mjs": {
-    "mtime": 1798672282.16714,
-    "seen": 1798672492.9556668,
-    "ast_hash": "483d6c17661f5cdbb01e47d1cf129a19",
+    "mtime": 1798854122.5766733,
+    "seen": 1798854143.7596939,
+    "ast_hash": "3eb08339e2a503cb532917cf9387ded7",
     "semantic_hash": ""
   },
   "linux-native/src/preload.cjs": {
@@ -3972,9 +3972,9 @@
     "semantic_hash": ""
   },
   "linux-native/src/game-methods.mjs": {
-    "mtime": 1798644557.3481991,
-    "seen": 1798644602.0578032,
-    "ast_hash": "5eaea3c3fafd0047f4bc4cebfc635a11",
+    "mtime": 1798854122.575673,
+    "seen": 1798854143.7596939,
+    "ast_hash": "83bd5151b11cfbe461f6f5c8f2029425",
     "semantic_hash": ""
   },
   "linux-native/tests/backend-rpc.mjs": {
@@ -4026,9 +4026,9 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.10.0.md": {
-    "mtime": 1798852339.674461,
-    "seen": 1798852549.154936,
-    "ast_hash": "49b6b92dbd99fb834f4b1a9c7d7e927b",
+    "mtime": 1798854122.5786748,
+    "seen": 1798854143.7596939,
+    "ast_hash": "8f8b27dbee5fc50a00e53ab2c6456d2c",
     "semantic_hash": ""
   },
   "docs/validation/v1.10.0-prerelease.md": {
@@ -4494,15 +4494,27 @@
     "semantic_hash": ""
   },
   "docs/validation/native-ruffle-release-validation.json": {
-    "mtime": 1798853832.167791,
-    "seen": 1798853856.7945614,
-    "ast_hash": "b76717a939be6623993d57b43ee7b6a7",
+    "mtime": 1798854136.448846,
+    "seen": 1798854143.7596939,
+    "ast_hash": "0d8e8278df00ef633cb3ec11b9a57875",
     "semantic_hash": ""
   },
   "linux-native/backend/LegacyStatementCompatibility.cs": {
     "mtime": 1798853720.8818533,
     "seen": 1798853746.7848854,
     "ast_hash": "b48d38da5050942fb6f2f13cc3e63386",
+    "semantic_hash": ""
+  },
+  "linux-native/src/smoke-policy.mjs": {
+    "mtime": 1798854122.575673,
+    "seen": 1798854143.7596939,
+    "ast_hash": "c52d9ebc63d7c75aba4d052267846d3d",
+    "semantic_hash": ""
+  },
+  "linux-native/tests/smoke-policy.test.mjs": {
+    "mtime": 1798854122.5776746,
+    "seen": 1798854143.7596939,
+    "ast_hash": "cdaea39bdaba878217f084059e71ffab",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {
