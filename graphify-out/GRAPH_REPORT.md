@@ -1,7 +1,7 @@
 # Graph Report - Grimoire Exodus  (2027-01-02)
 
 ## Corpus Check
-- 743 files · ~485,284 words
+- 743 files · ~485,364 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 82 file(s) not represented in the graph (top: .as 26, .resx 22, .dll 9)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6fea543a`
+- Built from commit: `522c3df6`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -451,12 +451,12 @@
   SECURITY.md → .github/ISSUE_TEMPLATE/config.yml
 - `Read contract` --references--> `Player`  [INFERRED]
   docs/ruffle-hot-state.md → app/Grimoire.Game/Player.cs
-- `4.1 Target layers` --references--> `Root`  [INFERRED]
-  docs/ui-modernization-framework-migration-plan.md → app/Grimoire.UI/LegionnaireCharacterPreview.cs
 - `Development and validation` --references--> `UpdateService`  [INFERRED]
   docs/plugin-development.md → app/Grimoire.Utils/UpdateService.cs
 - `Phase 4 — isolate bot execution and options` --references--> `BotDocumentState`  [INFERRED]
   docs/desktop-multi-client-research-plan.md → app/Grimoire.Botting/BotDocumentState.cs
+- `Preferences and UI` --references--> `GameEngineKind`  [INFERRED]
+  docs/desktop-ruffle-engine-plan.md → app/Grimoire.Clients/GameEngineKind.cs
 
 ## Import Cycles
 - None detected.
@@ -1642,7 +1642,7 @@ Nodes (3): labelled, stepLabel(), stepProps()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `ClientSession` connect `ClientSession` to `Root`, `Root`, `BotManager.BindToSession`, `n`, `ClientWorkspaceState`, `NativeRuffleFlashBridge`, `Proxy`, `OptionsManager`, `GrimoirePlugin`, `RuffleFlashBridge`, `PacketTamperer`, `Dictionary`, `ClientSession.ClientSession`, `CancellationToken`, `GrimoireForm`, `PluginStudioSmoke.Main`, `Configuration`, `IFlashBridge`, `ClientLimitSmoke.Main`, `JObject`, `UltraKitForm`, `AsyncGameUiSmoke.Run`, `FakeFlashBridge`, `FakeBridge`, `BotSnapshot`, `Grimoire Exodus desktop multi-client research and implementation plan`, `Root`, `Root.InvokeWorkbench`, `JsonMessage`, `IDisposable`, `PluginSdkSmoke.Run`, `IBotEngine`, `PacketSpammer`, `ClientSessionIsolationSmoke.Run`, `MultiClientBotIsolationSmoke.Run`, `BotDocumentState`, `IFlashBridge`, `RuffleDiagnosticOptions`, `PluginCatalog`, `9. Implementation phases and gates`, `LegacyStatementCommandsSmoke.CheckExecution`, `4. Recommended architecture`, `IFlashBridge.Call`, `system_threading`, `CmdBlank2`, `GameUiReadOperation`, `Development roadmap research`, `UltraKitForm`, `GameBridgeStatus`, `Flash`, `STAThread`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _High betweenness centrality (0.090) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `BotManager` (e.g. with `4.6 Per-session bot model` and `2.4 Bot and legacy GBot boundaries`) actually correct?**
   _`BotManager` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `Full`, `Item`, `Int` to the rest of the system?**
@@ -1650,8 +1650,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `Bot Manager Editing` be split into smaller, more focused modules?**
   _Cohesion score 0.01921020156314274 - nodes in this community are weakly interconnected._
 - **Why does `Root` connect `Root` to `Bot Manager Editing`, `Exception`, `List`, `ClientWorkspaceState`, `system`, `OptionsManager`, `TestContext`, `SettingsForm`, `CompatibilityCheckService`, `Grabber`, `GrimoireForm`, `AsyncGameUiSmoke.Run`, `QuickBotSelectorForm`, `UltraKitForm`, `IntPtr`, `StartupDiagnostics`, `StatementCommand`, `GameRuntimeManager`, `TooltipWindow`, `IContainer`, `AxShockwaveFlash`, `Root.Root`, `EyeDropper`, `Popup`, `GameUiReadOperation`, `Loaders`?**
-  _High betweenness centrality (0.063) - this node is a cross-community bridge._
+  _High betweenness centrality (0.040) - this node is a cross-community bridge._
 - **Should `BotUtilities.WaitUntil` be split into smaller, more focused modules?**
   _Cohesion score 0.0734006734006734 - nodes in this community are weakly interconnected._
 - **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `ModernTooltipPresenter.Hide`, `GrimoirePlugin`, `List`, `ClientWorkspaceState`, `OptionsManager`, `Travel`, `SettingsForm`, `Set`, `PacketTamperer`, `Grabber`, `RuffleAssetCache`, `Configuration`, `IFlashBridge`, `BotReliabilitySmoke.cs`, `Action`, `QuickBotSelectorForm`, `IBotEngine`, `FakeBridge`, `QuickBotSelectorSmoke`, `BotManager.BindToSession`, `StatementCommand`, `IContainer`, `4. Recommended architecture`, `EyeDropper`, `McpServer`, `Loaders`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
+  _High betweenness centrality (0.038) - this node is a cross-community bridge._

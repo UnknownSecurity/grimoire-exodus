@@ -291,8 +291,12 @@
   },
   "linuxHostedValidation": {
     "backendCompatibility": "PASS",
-    "liveGameStartup": "UNAVAILABLE",
-    "reason": "The hosted runner received HTTP 403 from the initial game metadata service; no successful login or game callback check is claimed. UI, SDK, backend and package checks remain required."
+    "liveGameStartup": "PASS",
+    "packagedGameStartup": "PASS",
+    "uiAndSdk": "PASS",
+    "sourceCommit": "522c3df63ea8865d11fe2f941ddd3cf4cd7a5510",
+    "runUrl": "https://github.com/UnknownSecurity/grimoire-exodus/actions/runs/53231037507",
+    "note": "An earlier attempt received HTTP 403 from the metadata service. The final run completed live startup, synchronous callback and visible bot lifecycle checks in both development and packaged Linux clients. No long-running Linux gameplay pass is claimed."
   },
   "liveGame": {
     "scope": "One authenticated native game session in the production application, High quality, isolated writable profile.",
@@ -495,5 +499,47 @@
     "Crowded-room and skill activity are not a controlled or exhaustive gameplay workload.",
     "WiX ICE validation was unavailable; clean-machine installation was not performed.",
     "Driver failures and native access violations remain outside Rust panic containment."
-  ]
+  ],
+  "releaseCi": {
+    "recordedUtc": "2027-01-02T02:08:04.5885211Z",
+    "sourceCommit": "522c3df63ea8865d11fe2f941ddd3cf4cd7a5510",
+    "runUrl": "https://github.com/UnknownSecurity/grimoire-exodus/actions/runs/53231037507",
+    "releaseUrl": "https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0",
+    "windowsBuildAndSmoke": "PASS",
+    "linuxBuildAndSmoke": "PASS",
+    "publication": "PASS",
+    "downloadedChecksumsAndUpdaterManifest": "PASS",
+    "assets": [
+      {
+        "name": "grimoire-exodus_1.10.0-1_amd64.deb",
+        "bytes": 146723160,
+        "sha256": "d5b921236e40a892f07e7067bc4bac7106bc75320f165e5c627641ebef0372f2"
+      },
+      {
+        "name": "grimoire-exodus-1.10.0-1-x86_64.pkg.tar.zst",
+        "bytes": 174969881,
+        "sha256": "5dd11bfc3e7c58944c11e0cd2726985bdcbb4fd25444e6425293597e70b51d34"
+      },
+      {
+        "name": "Grimoire-Exodus-Build-1.10.0.json",
+        "bytes": 642,
+        "sha256": "da37a99bff432458004a57240deb0ed3e9a53ce6393bedcbd23c777ebeebd330"
+      },
+      {
+        "name": "Grimoire-Exodus-Portable-1.10.0.zip",
+        "bytes": 70404150,
+        "sha256": "095417c03f3455c510c0eb4eb9b10e223109eae5518bedbc7947826800d230ac"
+      },
+      {
+        "name": "Grimoire-Exodus-Setup-1.10.0.msi",
+        "bytes": 39202086,
+        "sha256": "bc0e64f69c0e5af7a2370b7036d3afed66bc119473da12e89b7d871bf74a16b5"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 512,
+        "sha256": "456585d947409a6d9359b2125acfc5287a13ff836341a03c80737c3e6ec685aa"
+      }
+    ]
+  }
 }
