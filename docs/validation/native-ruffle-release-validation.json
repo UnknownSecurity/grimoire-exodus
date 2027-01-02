@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "local-prerelease-validation-cutoff",
-  "recordedUtc": "2027-01-02T01:13:39.964001+00:00",
+  "recordedUtc": "2027-01-02T01:37:50.8074715Z",
   "releaseGate": "Build, compatibility, native lifecycle and packaging checks; extended endurance is follow-up work.",
   "localProductionRuntime": {
     "sha256": "5E106A8A4057F7790620965456E3A2FC131819840D986408CC4AEE539E7D694A",
@@ -318,16 +318,16 @@
   "sixEngineStress": {
     "scope": "Six independent silent animated native scenes, High quality, repeated scene replacements and per-client frame watchdogs.",
     "requestedSeconds": 28800,
-    "observedSeconds": 21825.38,
+    "observedSeconds": 22892.19,
     "completed": false,
-    "passed": null,
-    "sceneReplacements": 38751,
+    "passed": false,
+    "sceneReplacements": 40645,
     "maximumObservationGapSeconds": 0.852,
     "firstPrivateMiB": 911.11,
-    "lastPrivateMiB": 1120.54,
+    "lastPrivateMiB": 1122.7,
     "peakPrivateMiB": 1123.84,
     "peakWorkingMiB": 699.32,
-    "note": "A completed eight-hour pass is not claimed at this publication cutoff. The harness requested no forced cache cleanup."
+    "note": "The run ended early with an unclassified probe exception after the final sample. It is inconclusive, not an eight-hour pass; no specific GPU failure or runtime freeze was established. Exception-category diagnostics were added for subsequent probes. The harness requested no forced cache cleanup."
   },
   "renderWork": {
     "scope": "Read-only existing production counters plus Windows GPU performance counters; draw recording and GPU activity do not measure presentation FPS.",

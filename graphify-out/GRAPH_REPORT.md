@@ -1,30 +1,30 @@
 # Graph Report - Grimoire Exodus  (2027-01-02)
 
 ## Corpus Check
-- 740 files · ~484,530 words
+- 741 files · ~484,987 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 82 file(s) not represented in the graph (top: .as 26, .resx 22, .dll 9)
 
 ## Summary
-- 9761 nodes · 23592 edges · 498 communities (298 shown, 200 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 2527 edges (avg confidence: 0.83)
+- 9774 nodes · 23627 edges · 493 communities (297 shown, 196 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 2526 edges (avg confidence: 0.83)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9f34dc8e`
+- Built from commit: `83976452`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Bot Manager Editing
-- Hotkeys
+- Hotkey
 - gc
 - Root
 - Assembly
 - Exception
 - system_linq
 - ModernTooltipPresenter.Hide
-- Bot
+- GrimoireHomeBridge
 - ModernSettings.vue
 - re
 - BankItem
@@ -32,7 +32,7 @@
 - with
 - Configuration
 - GameSessionState
-- Bridge
+- HotkeyGesture
 - GrimoirePlugin
 - BotManager.BindToSession
 - with
@@ -42,7 +42,7 @@
 - NativeRuffleFlashBridge
 - Quest
 - Grimoire Exodus UI Modernization and Framework Migration Plan
-- PerformanceCaptureController
+- StartupDiagnostics.RecordException
 - InventoryItem
 - Proxy
 - JsonSerializer
@@ -54,7 +54,7 @@
 - Travel
 - SelfTest.Run
 - system_io
-- TestContext
+- IssueReportServiceSmoke
 - RuffleLocalHost
 - Avatar
 - SettingsForm
@@ -89,24 +89,24 @@
 - CancellationToken
 - ActiveXFlashBridge.ProcessFlashCall
 - RuffleAssetCache
-- MultiClientBotIsolationSmoke.Run
+- GrimoireForm
 - PluginStudioSmoke.Main
 - GrimoireForm
-- Grimoire.Networking
+- SettingsScrollbarSmoke
 - AppPaths
 - ModernShellHost
 - Configuration
 - ActiveXFlashBridge
 - ExtendedAvatar
-- BotUtilities.MoveOutOfCombat
+- ClientLimitSmoke.Main
 - TempItem
-- Root.SetDRM
+- Action
 - ClientSessionContext.Resolve
 - Desktop rendering performance research for v1.4.0
-- newtonsoft_json_linq
+- system_io
 - CommandColorForm
 - CmdBlank3
-- Control
+- BotEngine.StartAsync
 - IssueReportServiceSmoke
 - Grimoire Exodus v1.2.0 Improvement and
 - JObject
@@ -132,10 +132,10 @@
 - QuickBotSelectorForm
 - Map
 - Tagged Windows Build
-- SmokeApplication
+- IEnumerable
 - BotData
 - Grimoire Exodus
-- ModernUiProtocolSmoke
+- CompatibilityCheckContext
 - ref_node_assert
 - HomeFaq.vue
 - ep
@@ -146,7 +146,7 @@
 - @playwright/test
 - body
 - main.mjs
-- JObject
+- Root
 - Grimoire Exodus Agent Guide
 - Root.InvokeWorkbench
 - BotSkillsEditor.vue
@@ -157,8 +157,8 @@
 - CmdKillFor
 - MouseEventArgs
 - ClientSession
-- Func
-- PluginSdkSmoke.Run
+- CompatibilityCheckOperation
+- Bridge
 - BotRepository.vue
 - IBotEngine
 - LockActions
@@ -168,21 +168,21 @@
 - UltraKitForm
 - FakeBridge
 - Onboarding.vue
-- ItemBase
+- JToken
 - UltraMonsterSnapshot
-- IFlashBridge.Call
+- UltraMonsterSnapshot
 - IntPtr
 - PacketSpammer
 - Grimoire Exodus v1.6.0
 - Shared cross-platform artifacts
 - StartupDiagnostics
 - ClientSessionIsolationSmoke.Run
-- KeyboardHook
+- HotkeyBindingDefinition
 - desktop-ui/package.json
-- CmdUseSkill
-- RuffleLocalHost.ProxyOfficialGameRequestCoreAsync
+- 5. Checks performed for this review
+- UpdateRelease
 - UpdateService
-- StartupDiagnostics.RecordException
+- BotDocumentState
 - IFlashBridge
 - system_threading_tasks
 - ref_vue
@@ -191,8 +191,8 @@
 - ResizableUserControl
 - Program
 - RuffleDiagnosticOptions
-- ClientOption
-- FakeBotEngine
+- QuickBotSelectorSmoke
+- SyntheticBot
 - LegionnaireCharacterPreview
 - ItemBase
 - AQWorlds Master Header
@@ -207,33 +207,33 @@
 - start
 - ModernToastPresenter
 - BotJson.CreateSettings
-- ModernToastSmoke.Verify
+- 2. Findings, in development order
 - development-roadmap-research.md
+- PluginCatalog
 - SingleInstanceBroker
-- BotDocumentState
 - botManagerV2.ts
 - EquipType
 - Grimoire Exodus v1.3.0
 - IEnumerable
-- QuickBotSelectorForm
+- ListBoxThemeAdapter
 - AppPaths
-- Faction
-- AxShockwaveFlash
-- UpdateService.IsInstalledRelease
+- bot-repository-refresh.md
 - Program.RunApplication
+- Hotkeys
+- GameRuntimeManager
 - BotSubmissionPreview.vue
 - contact_links
-- CombatSnapshot
+- 5.3 Major workspaces
 - ClientSessionState
 - IContainer
 - XtMessage
 - CmdEquipSet
 - IFlashBridge.cs
 - PluginStudioSmoke.Main
-- ModernUiRequest
+- PreparedUpdate
 - Grimoire Emblem
 - Pinned Official Ruffle Runtime
-- ResizableUserControl
+- SessionState
 - Stream
 - Grimoire Exodus v1.5.0
 - Selected Ruffle WebView2 Adapter
@@ -249,18 +249,18 @@
 - PurpleMenuRenderer
 - allowBuilds
 - RepositoryAuthenticationSmoke.RunAsync
-- GameUiReadOperation
+- CompatibilityCheckServiceSmoke.Main
 - LegacyStatementCommandsSmoke.CheckExecution
 - CmdLoad2
-- Spammer
+- FakeBotEngine
 - scheduleAutoLocationRefresh
 - FarmEvents
 - Fake
 - EyeDropper
-- TitleBarThemeSmoke
+- RuntimePerformanceSmoke.Main
 - CompletedQuest
 - desktop-ui/README.md
-- CmdQuestlist
+- Faction
 - Grimoire Exodus v1.10.0 — Pre-release
 - Upstream
 - Grimoire Exodus v1.1.0 Release Notes
@@ -271,32 +271,33 @@
 - Bug Report Form
 - Feature Request Form
 - Pull Request Template
-- ModernShellHost.ProcessRequestAsync
+- ModernGameViewport
 - ClientSessionState
 - CmdQuestInProgress
 - AccountCharacterVisual
 - Contribution Guide
 - system_threading
-- CmdIsMaxStack
+- UpdateAsset
+- Local 1.10.0 prerelease validation
 - CmdIntNotEqualInt
-- TooltipWindow
+- ResizableUserControl
 - CmdIsMember
 - CmdBlank2
 - EnumerableUtils
-- 4. Recommended architecture
-- Ruffle performance review and development roadmap
+- FarmSelfTest.Run
+- AccountRecord
 - Ruffle / Flash benchmark captures (P0.3)
-- BotUtilities.WaitUntil
+- CmdJoin
 - v1.7.0.md
 - IPluginContext
 - CmdPlayerIsNotInCell
-- LocationSnapshot
+- RuffleNotificationBatchSmoke.Main
 - P1.4: async UI reads and bridge compatibility
-- GameRuntimeManager
+- 6. Home, accounts, tools, and plugins
 - CmdIsNotMaxStack
 - FAQ behavior audit
 - CmdIsNotMember
-- JObject
+- GameUiReadOperation
 - CmdBankSwap
 - farming.test.mjs
 - CmdLoadMapSwf
@@ -310,8 +311,8 @@
 - CmdBankTransfer
 - StatementCommand
 - gbot/v1/README.md
-- StatusIcon
-- Local 1.10.0 prerelease validation
+- RecoveryInfo
+- Grimoire Exodus v1.5.0 Release Notes
 - CmdUseSkill2
 - CmdPlayerNotEquippedClass
 - repository-deletion.md
@@ -319,44 +320,43 @@
 - Website Allowed Package Builds
 - Types
 - simulate
-- CmdPlayersInCellGreaterThan
+- Official plugins — Grimoire Exodus 1.10.0 prerelease
 - v1.8.0.md
 - CmdPlayerAuraValIsNot
 - NativeRuntimeLifecycleSmoke.Main
 - CmdPlayersGreaterThan
 - CmdIntLessThan
 - CmdBuy2
-- State
+- Grimoire Exodus SDK 1.1 — Unreleased
 - CmdSkillIsNotAvailable
-- CmdIntLessThan
-- CmdEquip
+- Ruffle performance review and development roadmap
 - AccountProfileCaptureDisposition
-- SessionState
-- BotSnapshot
+- BotEngine.Skill
+- CmdAvailableMonstersGreaterThan
 - CmdListInInv
 - CmdBuy
 - CmdBuyBack
-- CmdChange
+- CmdInTemp
 - CmdClientMessage
 - CmdItemNotPickupable
-- 2. Findings, in development order
+- CmdLevelLessThan
 - InputBox.InputDialog
 - Native Linux preview validation
 - CmdNotInBank
-- Loaders
+- Type
 - CmdAvailableMonstersLessThan
 - CmdNotInTemp
 - UltraKitForm
-- AppPaths
+- AccountVaultProfileSmoke.Main
 - CmdEquipped
-- CmdBotDelay
-- CmdFactionRankLessThan
-- RecoveryInfo
+- CmdNotInBank
+- SDK 1.2 review and independent MCP client verification
+- WebSocketFrame
 - CmdGetClassWithVar
 - RuffleBackgroundPolicy
-- CmdHealthLessThan
-- CmdGoldLessThan
-- CmdGoldGreaterThan
+- CmdPlayerAuraValIsGreaterThan
+- CmdPlayerAuraValIsNot
+- LinuxBrowserSmoke.Main
 - FlashRenderQuality
 - CmdHealthPercentageLessThan
 - CmdHealthPercentageGreaterThan
@@ -364,77 +364,72 @@
 - CmdSetVar
 - Compare-RuffleRuntimeAnimations.ps1
 - CmdSkillIsAvailable
-- CmdInInventory
+- CmdChange
 - CmdIntGreaterThan
 - ClientLoading.vue
-- CmdManaGreaterThan
-- CmdIntIsNot
-- RepositoryJsonWriter
-- CmdMapIs
+- CmdPlayersInMyCellLessThan
+- CmdCellIsNot
+- CmdQuestInProgress
+- State
 - bot-repository-refresh.md
 - CmdMonsterHealthLessThan
 - Ruffle renderer and quality diagnostics (P1.1)
-- CmdMonsterNotInRoom
-- CmdNotInTemp
-- CmdPlayerNotInCombat
+- CmdTargetAuraStringValIsNot
+- CmdGoldGreaterThan
+- CmdGoldLessThan
 - CmdPlayersInMyCellLessThan
 - CmdIntNotEqualInt
-- CmdIsMaxStack
+- CmdHealthLessThan
 - CmdFactionRankGreaterThan
 - CmdHealthGreaterThan
 - CmdIsNotMember
-- CmdInCombat
+- CmdInBank
 - Ruffle renderer and quality diagnostics (P1.1)
 - AxShockwaveFlash
-- CmdLevelGreaterThan
+- CmdInCombat
 - build-appimage.sh
-- CmdItemNotPickupable
+- CmdVisibleMonstersGreaterThan
 - CmdInHouse
-- CmdListInInv
+- CmdInInventory
 - CmdPlayersLessThan
 - CmdItemPickupable
-- CmdQuestCompleted
-- CmdPlayerIsNotInMyCell
+- CmdIntEqualInt
+- CmdItemNotPickupable
 - CmdPlayerNotEquippedClass
-- CmdPlayerAuraValIsLessThan
+- CmdManaGreaterThan
 - go
 - ease
 - P1.3: bounded Ruffle notification batches
-- FarmSelfTest.Run
+- JArray
 - CmdQuestNotCompleted
 - CmdSkillIsNotAvailable
-- CmdTargetAuraIsNotActive
+- CmdManaLessThan
 - CmdPlayerInCombat
-- CmdTargetAuraValIs
-- AppPaths
+- CmdMonsterNotInRoom
+- CmdPlayerAuraStringValIsNot
 - STAThread
 - CmdNotInHouse
 - v1.10.0 Home and process-performance validation
-- AppPaths
+- CmdPlayerAuraValIs
 - CmdNotInInventory
 - CmdPlayerAuraIsNotActive
-- CmdPlayerAuraValIs
+- CmdPlayerInRoom
+- CmdTargetAuraIsNotActive
 - CmdPlayersGreaterThan
 - prerelease-refresh.md
+- CmdUpdateVar
 - CmdPlayerNotInRoom
 - State
 - CmdSkillIsAvailable
-- CmdInBank
 - CmdTargetAuraValIsNot
 - CmdIntIs
 - CmdIsMember
-- CmdMonsterInRoom
 - CmdVisibleMonstersLessThan
 - CmdNotEquipped
-- CmdNotInCombat
-- CmdPlayerAuraIsActive
-- CmdPlayerAuraStringValIsNot
 - splitButton
 - stepProps
 - setup
 - CmdQuestNotAvailable
-- CmdSetVar
-- CmdTargetAuraIsActive
 - CmdTargetAuraStringValIs
 - accentVars
 - collectSteps
@@ -451,20 +446,20 @@
 6. `Grimoire.Game` - 163 edges
 7. `Grimoire.UI` - 109 edges
 8. `Configuration` - 103 edges
-9. `BotEngine` - 103 edges
-10. `Root` - 102 edges
+9. `Root` - 102 edges
+10. `RuffleFlashBridge` - 102 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Private Vulnerability Reporting` --semantically_similar_to--> `Private Security Reporting`  [INFERRED] [semantically similar]
   SECURITY.md → .github/ISSUE_TEMPLATE/config.yml
-- `Architecture and distribution` --references--> `GameRuntimeManager`  [INFERRED]
-  docs/native-ruffle-runtime.md → app/Grimoire.Clients/GameRuntimeManager.cs
 - `Read contract` --references--> `Player`  [INFERRED]
   docs/ruffle-hot-state.md → app/Grimoire.Game/Player.cs
 - `4.1 Target layers` --references--> `Root`  [INFERRED]
   docs/ui-modernization-framework-migration-plan.md → app/Grimoire.UI/LegionnaireCharacterPreview.cs
 - `Development and validation` --references--> `UpdateService`  [INFERRED]
   docs/plugin-development.md → app/Grimoire.Utils/UpdateService.cs
+- `Phase 4 — isolate bot execution and options` --references--> `BotDocumentState`  [INFERRED]
+  docs/desktop-multi-client-research-plan.md → app/Grimoire.Botting/BotDocumentState.cs
 
 ## Import Cycles
 - None detected.
@@ -479,15 +474,15 @@
 - **Multi-Client Isolation Architecture** — readme_multi_client_mode, app_resources_home_index_multi_client_selector, docs_desktop_multi_client_research_plan_clientsession, docs_desktop_multi_client_research_plan_clientsessionmanager, docs_desktop_multi_client_research_plan_per_session_game_state, docs_desktop_multi_client_research_plan_per_session_bot_model, docs_desktop_multi_client_research_plan_toolbar_isolation [INFERRED 0.95]
 - **Privacy-Safe Support Reporting** — _github_issue_template_website_contact_privacy_review, app_resources_home_index_contact_report_flow, docs_releases_v1_4_0_privacy_safe_support_report, website_readme_issue_relay, website_readme_browser_credential_isolation, website_worker_readme_request_validation, website_worker_readme_origin_and_rate_limit [INFERRED 0.95]
 
-## Communities (498 total, 200 thin omitted)
+## Communities (493 total, 196 thin omitted)
 
 ### Community 0 - "Bot Manager Editing"
 Cohesion: 0.02
 Nodes (30): CmdRest, Full, CmdWhitelist, Item, CmdInt, Int, type, Value (+22 more)
 
-### Community 1 - "Hotkeys"
-Cohesion: 0.07
-Nodes (14): Hotkey, ActionIndex, Gesture, Key, Modifiers, Text, HotkeyGesture, IsEmpty (+6 more)
+### Community 1 - "Hotkey"
+Cohesion: 0.22
+Nodes (5): Hotkey, ActionIndex, Key, Modifiers, Text
 
 ### Community 2 - "gc"
 Cohesion: 0.07
@@ -495,23 +490,19 @@ Nodes (39): autoId, buttonId, buttonRef, buttonStyle, clamp(), click(), commit()
 
 ### Community 3 - "Root"
 Cohesion: 0.02
-Nodes (20): SessionScope, Root, ActiveClientState, AppVersion, Client, ClientSessions, CreateParams, customTravel (+12 more)
+Nodes (34): ClientSessionContext, Current, SessionScope, Root, ActiveClientState, AppVersion, Client, ClientSessions (+26 more)
 
 ### Community 4 - "Assembly"
 Cohesion: 0.05
 Nodes (35): compact, completed, controlled, gliderRef, internal, isLast, kind, labelWidths (+27 more)
 
 ### Community 5 - "Exception"
-Cohesion: 0.06
-Nodes (11): GameBridgeStatus, AssetBase, ByteLoaded, FrameRate, HotStateProtocol, IsRuffle, RuffleInvocationQueue, IsBusy (+3 more)
+Cohesion: 0.11
+Nodes (9): PerformanceCaptureController, PerformanceCaptureOptions, DurationSeconds, Scenario, WarmupSeconds, RuffleInvocationQueue, IsBusy, Request (+1 more)
 
 ### Community 6 - "system_linq"
 Cohesion: 0.09
-Nodes (4): Grimoire.Networking.Handlers, Grimoire.Tools, Grimoire.Botting, Grimoire.Game.Data
-
-### Community 8 - "Bot"
-Cohesion: 0.07
-Nodes (17): Bot, BotRunContext, BotTask, Cancellation, Configuration, DropTask, QuestTask, Configuration (+9 more)
+Nodes (6): Grimoire.Networking.Handlers, Grimoire.Tools, Grimoire.Botting, Grimoire.Game.Data, ISetInterface, Item
 
 ### Community 9 - "ModernSettings.vue"
 Cohesion: 0.07
@@ -526,8 +517,8 @@ Cohesion: 0.03
 Nodes (54): BankItem, Bank, Category, CharItemId, CharItemID, Coins, Cost, Description (+46 more)
 
 ### Community 12 - "Flash.Call"
-Cohesion: 0.04
-Nodes (46): House, Items, TotalSlots, Inventory, AvailableSlots, Items, MaxSlots, UsedSlots (+38 more)
+Cohesion: 0.02
+Nodes (74): CmdKill, Monster, Packet, Bank, AvailableSlots, HasBankOpen, IsBankLoaded, Items (+66 more)
 
 ### Community 13 - "with"
 Cohesion: 0.31
@@ -538,12 +529,12 @@ Cohesion: 0.04
 Nodes (53): Configuration, AFK, Author, AutoRelogin, AutoSaveState, BankOnStop, Boosts, BotDelay (+45 more)
 
 ### Community 15 - "GameSessionState"
-Cohesion: 0.04
-Nodes (49): GameSessionState, ActiveBot, AuraSyncRoot, Bank, BotCell, BotConfigurations, BotDropsInInventory, BotMap (+41 more)
+Cohesion: 0.03
+Nodes (55): DropStack, Count, InProcess, MarkedDrops, this[], GameSessionState, ActiveBot, AuraSyncRoot (+47 more)
 
-### Community 16 - "Bridge"
+### Community 16 - "HotkeyGesture"
 Cohesion: 0.13
-Nodes (9): IGameReadyBridge, IsGameReady, F10 — Callback readiness separated from download completion in P0.2, PluginGameplaySmoke, Bridge, Control, Engine, HostControl (+1 more)
+Nodes (6): Gesture, HotkeyGesture, IsEmpty, Key, Modifiers, HotkeyGestureSmoke
 
 ### Community 17 - "GrimoirePlugin"
 Cohesion: 0.05
@@ -567,7 +558,7 @@ Nodes (9): GameEngineKind, FlashActiveX, Ruffle, HotStatePollingSmoke, FakeBridg
 
 ### Community 22 - "ClientWorkspaceState"
 Cohesion: 0.06
-Nodes (9): AccountProfileCapturePolicy, Root, CanAddClient, ClientWorkspaceState, HomeClientSnapshots, IsMultiClientEnabled, OpenClientCount, PluginCatalog (+1 more)
+Nodes (11): AccountProfileCapturePolicy, Root, CanAddClient, ClientWorkspaceState, HomeAccountSnapshots, HomeClientSnapshots, IsMultiClientEnabled, OpenClientCount (+3 more)
 
 ### Community 23 - "NativeRuffleFlashBridge"
 Cohesion: 0.08
@@ -581,37 +572,33 @@ Nodes (35): Quest, CanComplete, ClassPointsReward, Description, EndText, Experie
 Cohesion: 0.07
 Nodes (30): dependencies, Microsoft.CodeAnalysis.Analyzers@3.11.0, Microsoft.CodeAnalysis.Common@[4.14.0], net10.0, net10.0/linux-x64, type, contentHash, resolved (+22 more)
 
-### Community 26 - "PerformanceCaptureController"
-Cohesion: 0.21
-Nodes (5): PerformanceCaptureController, PerformanceCaptureOptions, DurationSeconds, Scenario, WarmupSeconds
-
 ### Community 27 - "InventoryItem"
-Cohesion: 0.04
-Nodes (37): InventoryItem, Category, CharItemId, Cost, Description, DropChance, EquipmentSlot, File (+29 more)
+Cohesion: 0.05
+Nodes (32): InventoryItem, Category, CharItemId, Cost, Description, DropChance, EquipmentSlot, File (+24 more)
 
 ### Community 28 - "Proxy"
-Cohesion: 0.10
-Nodes (7): IXmlMessageHandler, HandledCommands, Proxy, _catchAllPackets, _catchXtPackets, firstJoin, Receive
+Cohesion: 0.07
+Nodes (14): IXmlMessageHandler, HandledCommands, Message, Command, RawContent, Send, Proxy, _catchAllPackets (+6 more)
 
 ### Community 29 - "JsonSerializer"
 Cohesion: 0.07
-Nodes (9): SafeBotSerializationBinder, BoolConverter, IntStringConverter, QuestReqConverter, QuestRewardConverter, StringBoolConverter, TrimConverter, 6. Compatibility and risk assessment (+1 more)
+Nodes (10): SafeBotSerializationBinder, BoolConverter, IntStringConverter, QuestReqConverter, QuestRewardConverter, StringBoolConverter, TrimConverter, 1. Executive decision (+2 more)
 
 ### Community 30 - "system"
-Cohesion: 0.10
-Nodes (4): Grimoire.UI, AppPaths, AccountVisualsDirectory, DataDirectory
+Cohesion: 0.08
+Nodes (6): Grimoire.Networking, Grimoire.UI, Grimoire, AppPaths, AccountVisualsDirectory, DataDirectory
 
 ### Community 31 - "StartupDiagnostics.RecordException"
 Cohesion: 0.07
 Nodes (38): BURN, cardRef, close(), Drag, EASE_OUT, emit, fade, finish() (+30 more)
 
 ### Community 32 - "OptionsManager"
-Cohesion: 0.05
-Nodes (42): Instance, OptionsManager, AFK, _antiAfk, ChangeChat, DisableAnimations, EnemyMagnet, HidePlayers (+34 more)
+Cohesion: 0.03
+Nodes (49): Bot, BotRunContext, BotTask, Cancellation, Configuration, DropTask, QuestTask, Configuration (+41 more)
 
 ### Community 33 - "ClientSession"
-Cohesion: 0.04
-Nodes (34): ClientSession, AssignedAccountId, BootstrapStatus, BotDocument, BotEngine, DefaultDisplayName, DisplayName, FlashBridge (+26 more)
+Cohesion: 0.06
+Nodes (22): ClientSession, AssignedAccountId, BootstrapStatus, BotDocument, BotEngine, DefaultDisplayName, DisplayName, FlashBridge (+14 more)
 
 ### Community 34 - "InventoryItemCombined"
 Cohesion: 0.05
@@ -622,44 +609,48 @@ Cohesion: 0.09
 Nodes (8): BotClientConfig, Contents, file, Instance, Travel, Instance, travelNames, travels
 
 ### Community 36 - "SelfTest.Run"
-Cohesion: 0.08
-Nodes (7): PluginEntryAttribute, GrimoirePluginEntry, PluginCatalog, Entry, PluginHost, Build, SelfTest
+Cohesion: 0.13
+Nodes (5): PluginCatalog, Entry, PluginHost, Build, SelfTest
 
 ### Community 37 - "system_io"
 Cohesion: 0.14
 Nodes (10): net48, Microsoft.CodeAnalysis.CSharp (4.8.0), Microsoft.NET.Sdk, net48, Microsoft.NET.Sdk, net48, Microsoft.NET.Sdk, net48 (+2 more)
 
-### Community 38 - "TestContext"
-Cohesion: 0.06
-Nodes (35): IPluginAutomationServices, Bank, BotControl, Combat, Items, Maps, Options, Ui (+27 more)
+### Community 38 - "IssueReportServiceSmoke"
+Cohesion: 0.25
+Nodes (4): IssueReportServiceSmoke, FakeHandler, Body, Origin
 
 ### Community 39 - "RuffleLocalHost"
 Cohesion: 0.09
-Nodes (10): RuffleLocalHost, AssetCacheEnabled, BaseUrl, Diagnostics, Port, Token, WebSocketFrame, Final (+2 more)
+Nodes (12): RuffleAssetStreaming, RuffleLocalHost, AssetCacheEnabled, BaseUrl, Diagnostics, HttpRequest, Body, Headers (+4 more)
 
 ### Community 40 - "Avatar"
 Cohesion: 0.05
 Nodes (43): Avatar, Access, Developer, LeadDeveloper, Moderator, Player, Staff, Tester (+35 more)
 
+### Community 41 - "SettingsForm"
+Cohesion: 0.08
+Nodes (3): SettingsForm, VersionReleaseItem, Release
+
 ### Community 42 - "Set"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (9): PluginManager, Instance, LastError, Set, ISetInterface, Item, Name, Type (+1 more)
 
 ### Community 43 - "wh"
-Cohesion: 0.14
+Cohesion: 0.16
 Nodes (7): RuffleAssetsSmoke, CountingSink, GatedStream, Host, CacheEntries, Cookies, PatternStream
 
 ### Community 44 - "IssueReportService"
-Cohesion: 0.07
-Nodes (22): IssueReportOperation, Completed, External, IssueUrl, Message, RequestId, Success, IssueReportRequest (+14 more)
+Cohesion: 0.10
+Nodes (18): IssueReportOperation, Completed, External, IssueUrl, Message, RequestId, Success, IssueReportRequest (+10 more)
 
 ### Community 45 - "AccountVault"
-Cohesion: 0.08
-Nodes (23): AccountCredentials, Id, Label, Password, Username, AccountVault, AccountRecord, CharacterClass (+15 more)
+Cohesion: 0.15
+Nodes (8): AccountVault, AccountVaultFile, Accounts, Version, LegacyVaultPath, VaultDirectory, VaultPath, VisualDirectory
 
 ### Community 46 - "CompatibilityCheckService"
-Cohesion: 0.05
-Nodes (33): GrimoireHomeBridge, CompatibilityCheckContext, ApplicationDirectory, ApplicationVersion, ClientState, DataDirectory, GameEngine, GameEngineAvailabilityError (+25 more)
+Cohesion: 0.21
+Nodes (6): CompatibilityCheckResult, Id, Message, Status, Title, CompatibilityCheckService
 
 ### Community 47 - "Root.ShowForm"
 Cohesion: 0.07
@@ -673,13 +664,9 @@ Nodes (34): busy, cursors, details, emit, failed, fetchReports(), inspectFile(),
 Cohesion: 0.05
 Nodes (44): attachment, buildComposerUrl(), canSubmit, categories, cleanInline(), countWords(), customVersion, detailsLength (+36 more)
 
-### Community 50 - "Assembly"
-Cohesion: 0.08
-Nodes (4): ReflectUtils, QuickBotSelectorSmoke, RuffleEngineSmoke, SettingsScrollbarSmoke
-
 ### Community 51 - "GrimoirePlugin"
-Cohesion: 0.09
-Nodes (17): GrimoirePlugin, Author, BoundSessionId, Description, LastError, Name, PluginPath, State (+9 more)
+Cohesion: 0.11
+Nodes (12): GrimoirePlugin, Author, BoundSessionId, Description, LastError, Name, PluginPath, State (+4 more)
 
 ### Community 52 - "linux-native/package.json"
 Cohesion: 0.05
@@ -687,7 +674,7 @@ Nodes (56): author, email, name, dependencies, tough-cookie@6.1.1, ws@8.23.4, de
 
 ### Community 53 - "RuffleFlashBridge"
 Cohesion: 0.04
-Nodes (31): RuffleFlashBridge, AssetCacheMode, BackgroundPolicy, Control, DiagnosticBrowserVersion, DiagnosticOptions, Engine, HostControl (+23 more)
+Nodes (24): RuffleFlashBridge, AssetCacheMode, BackgroundPolicy, Control, DiagnosticBrowserVersion, DiagnosticOptions, Engine, HostControl (+16 more)
 
 ### Community 54 - "BotManagerV2.vue"
 Cohesion: 0.05
@@ -701,9 +688,9 @@ Nodes (18): bridge, BridgeError, BridgeEvent, BridgeRequestError, BridgeResponse
 Cohesion: 0.04
 Nodes (16): LogForm, DebugLogger, Instance, SelectedLog, NonClosableVSTabControl, PacketLogger, Instance, SupportsClientSessionBinding (+8 more)
 
-### Community 58 - "Dictionary"
-Cohesion: 0.15
-Nodes (5): UltraKitSmoke, FakeFlashBridge, Control, Engine, HostControl
+### Community 57 - "Grabber"
+Cohesion: 0.11
+Nodes (13): ItemBase, Category, Coins, Description, File, ID, Link, MaxStack (+5 more)
 
 ### Community 59 - "itemsR"
 Cohesion: 0.08
@@ -726,8 +713,8 @@ Cohesion: 0.15
 Nodes (12): ClientSessionManager, ActiveSession, Default, MaximumSessions, Sessions, LegionnaireSmoke, FakeBridge, Control (+4 more)
 
 ### Community 64 - "BotJson.CreateSettings"
-Cohesion: 0.19
-Nodes (5): Behavior and implementation, Bot Manager V2 — 1.10.0 preview, Checks completed, Remaining live verification, BotDocument
+Cohesion: 0.16
+Nodes (5): RepositoryJsonWriter, Behavior and implementation, Bot Manager V2 — 1.10.0 preview, Checks completed, Remaining live verification
 
 ### Community 65 - "UltraKitForm"
 Cohesion: 0.04
@@ -738,7 +725,7 @@ Cohesion: 0.08
 Nodes (14): Settings, Default, Style, Resources, Culture, defaulttext, GrimoireIcon, ResourceManager (+6 more)
 
 ### Community 67 - "Skill"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (12): Skill, ComparisonType, Index, SafeHp, SafeMp, SafePercentage, SkillType, Label (+4 more)
 
 ### Community 68 - "GitHub issue relay Worker"
@@ -750,24 +737,24 @@ Cohesion: 0.06
 Nodes (39): CalendarEvent, dayKey(), localDay(), occursOn(), cancellation, dateLabel, emit, error (+31 more)
 
 ### Community 70 - "CancellationToken"
-Cohesion: 0.05
-Nodes (30): IBankService, IBotControlService, ICombatService, IItemService, IMapService, ItemSnapshot, Category, Id (+22 more)
+Cohesion: 0.03
+Nodes (73): ClientOption, AntiAfk, DisableAnimations, EnemyMagnet, FastWalk, HidePlayers, InfiniteRange, LagKiller (+65 more)
 
 ### Community 71 - "ActiveXFlashBridge.ProcessFlashCall"
 Cohesion: 0.09
 Nodes (21): action(), busy, dialog, editing, emit, notice, refresh(), source (+13 more)
 
 ### Community 72 - "RuffleAssetCache"
-Cohesion: 0.24
+Cohesion: 0.23
 Nodes (3): RuffleAssetCache, Entry, TimeLimiter
 
-### Community 73 - "MultiClientBotIsolationSmoke.Run"
-Cohesion: 0.07
-Nodes (15): ActiveClientSessionChangedEventArgs, Current, Previous, ClientSessionEventArgs, Session, ClientLimitSmoke, MultiClientBotIsolationSmoke, FakeFlashBridge (+7 more)
+### Community 73 - "GrimoireForm"
+Cohesion: 0.13
+Nodes (6): GrimoireForm, BoundClientSession, CanChangeClientSessionBinding, SafeWinEventHookHandle, SupportsClientSessionBinding, WinEventDelegate
 
 ### Community 74 - "PluginStudioSmoke.Main"
-Cohesion: 0.07
-Nodes (23): IPlugin, Author, Description, Name, PluginBase, Author, Context, Description (+15 more)
+Cohesion: 0.04
+Nodes (34): PluginCapabilities, IPlugin, Author, Description, Name, PluginBase, Author, Context (+26 more)
 
 ### Community 75 - "GrimoireForm"
 Cohesion: 0.02
@@ -778,28 +765,32 @@ Cohesion: 0.12
 Nodes (22): AppPaths, AccountVisualsDirectory, ApplicationDirectory, BotClientConfigFile, BotsDirectory, CommunityBotsDirectory, ConfigFile, CrashReportsDirectory (+14 more)
 
 ### Community 78 - "ModernShellHost"
-Cohesion: 0.07
-Nodes (4): ModernShellHost, InvocationControl, ModernRuffleFrame, FrameName
+Cohesion: 0.05
+Nodes (10): ModernShellHost, InvocationControl, ModernRuffleFrame, FrameName, ModernUiRequest, Id, Method, Parameters (+2 more)
 
 ### Community 79 - "Configuration"
-Cohesion: 0.05
+Cohesion: 0.04
 Nodes (10): BotUtilities, ActiveBot, BusyClient, HasLoadedQuests, ShouldUseSkill, CmdTargetAuraValIsGreaterThan, DocConvert, CurrentBotName (+2 more)
 
 ### Community 80 - "ActiveXFlashBridge"
-Cohesion: 0.15
+Cohesion: 0.13
 Nodes (7): ActiveXFlashBridge, Control, Engine, HostControl, IsGameReady, The likely desktop bottlenecks, 1. Contract inventory
 
 ### Community 81 - "ExtendedAvatar"
 Cohesion: 0.10
 Nodes (21): ExtendedAvatar, ActivationFlag, AdventureCoin, Bank, BankSlots, BoostCP, BoostGold, BoostRep (+13 more)
 
-### Community 82 - "BotUtilities.MoveOutOfCombat"
-Cohesion: 0.09
-Nodes (13): Bank, AvailableSlots, HasBankOpen, IsBankLoaded, Items, TotalSlots, UsedSlots, Shop (+5 more)
+### Community 82 - "ClientLimitSmoke.Main"
+Cohesion: 0.10
+Nodes (11): ActiveClientSessionChangedEventArgs, Current, Previous, ClientSessionEventArgs, Session, ClientLimitSmoke, MultiClientBotIsolationSmoke, RecordingCommand (+3 more)
 
 ### Community 83 - "TempItem"
 Cohesion: 0.10
 Nodes (12): TempItem, Cost, Description, Id, IsAcItem, IsMemberOnly, Level, Link (+4 more)
+
+### Community 85 - "Action"
+Cohesion: 0.18
+Nodes (5): IPluginWindow, Closed, PluginUiService, Window, Closed
 
 ### Community 86 - "ClientSessionContext.Resolve"
 Cohesion: 0.05
@@ -809,29 +800,29 @@ Nodes (52): Account, accounts, AccountsState, action(), apply(), busy, cards, ch
 Cohesion: 0.08
 Nodes (24): Answers to the feature questions, Can AQW or the bot engine be moved to the GPU?, Can it be selected per client?, Compatibility spike and benchmark matrix, Decision, Desktop rendering performance research for v1.4.0, Diagnostics, Experimental Direct and GPU Presentation Requests (+16 more)
 
-### Community 88 - "newtonsoft_json_linq"
-Cohesion: 0.11
-Nodes (4): Grimoire.UI.Modern, Grimoire.Native, ISetInterface, Item
+### Community 88 - "system_io"
+Cohesion: 0.05
+Nodes (17): CompatibilityCheckStatus, NetworkUtils, Grimoire.Updater, Grimoire.UI.Modern, Grimoire.Tools.Buyback, Grimoire.Native, Grimoire.Utils, AppPaths (+9 more)
 
 ### Community 89 - "CommandColorForm"
-Cohesion: 0.09
-Nodes (5): Config, Contents, file, Instance, CommandColorForm
+Cohesion: 0.07
+Nodes (6): Config, Contents, file, Instance, PluginUi, CommandColorForm
 
 ### Community 90 - "CmdBlank3"
-Cohesion: 0.14
-Nodes (11): CmdBlank2, Text, CmdBlank3, Alpha, B, G, R, Text (+3 more)
+Cohesion: 0.07
+Nodes (20): CmdBlank2, Text, CmdBlank3, Alpha, B, G, R, Text (+12 more)
 
-### Community 91 - "Control"
-Cohesion: 0.16
-Nodes (7): IPluginUiService, IPluginWindow, Closed, PluginUiService, Window, Closed, ControlUtils
+### Community 92 - "IssueReportServiceSmoke"
+Cohesion: 0.12
+Nodes (3): NativeDictionary, RuffleFixtureProfiler, RuffleFixtureProfilerSmoke
 
 ### Community 93 - "Grimoire Exodus v1.2.0 Improvement and"
 Cohesion: 0.13
 Nodes (9): Grimoire Exodus v1.1.0 Code and Performance Audit, 2026-10-15 Implementation Outcome, Legacy Compatibility Guardrails, Bot Doctor, Compatibility Center, Future-Work Compatibility Rules, Grimoire Exodus v1.2.0 Improvement and Feature Research, Grimoire Exodus v1.2.0 Release Notes (+1 more)
 
 ### Community 94 - "JObject"
-Cohesion: 0.11
-Nodes (5): RepositoryAuthenticationService, Reply, RepositoryLoginStore, Login, RepositoryAuthenticationSmoke
+Cohesion: 0.08
+Nodes (13): IAsyncModernUiApplication, IModernUiApplication, RootModernUiApplication, RepositoryAuthenticationService, Reply, RepositoryLoginStore, Login, SmokeApplication (+5 more)
 
 ### Community 95 - "AppPreferenceSnapshot"
 Cohesion: 0.07
@@ -846,12 +837,12 @@ Cohesion: 0.19
 Nodes (23): Add-OfficialPluginPayload(), Assert-CompleteBuildOutput(), Assert-DefaultBuildOutputAvailable(), Assert-FileHash(), Build-Native64Output(), Complete-BrandedOutput(), Get-BundledFlashRuntime(), Get-BundledFlashRuntime64() (+15 more)
 
 ### Community 98 - "BotEngine"
-Cohesion: 0.15
-Nodes (10): BotEngine, IsRunning, Run, ServiceChangedException, refCursor, RestartCommandException, NativeCommand, NativeRecord (+2 more)
+Cohesion: 0.24
+Nodes (3): Run, ServiceChangedException, refCursor
 
 ### Community 99 - "UltraPlayerSnapshot"
-Cohesion: 0.07
-Nodes (22): UltraMonsterSnapshot, Health, Id, Level, MaxHealth, Name, Race, State (+14 more)
+Cohesion: 0.12
+Nodes (14): UltraPlayerSnapshot, Afk, Cell, Class, EntityId, Health, Level, Mana (+6 more)
 
 ### Community 100 - "UltraKitForm"
 Cohesion: 0.10
@@ -862,16 +853,16 @@ Cohesion: 0.06
 Nodes (32): GRIMOIRE_NATIVE_SMOKE_OUTPUT, jobs, native, name, runs-on, steps, timeout-minutes, on (+24 more)
 
 ### Community 102 - "AsyncGameUiSmoke.Run"
-Cohesion: 0.17
-Nodes (6): IRuffleFrameHost, InvocationControl, AsyncGameUiSmoke, FakeFrame, FakeHost, InvocationControl
+Cohesion: 0.10
+Nodes (13): IRuffleFrame, IRuffleFrameHost, InvocationControl, PendingRuffleFrame, Completion, FrameName, HostObject, SessionId (+5 more)
 
 ### Community 105 - "invokeHost"
 Cohesion: 0.15
 Nodes (16): applyState, Home Contact and Report Flow, copyDoctorResults, Home Grimoire Doctor Flow, handleDoctorState, handleIssueReportState, Grimoire Home Surface, invokeHost (+8 more)
 
 ### Community 106 - "FakeFlashBridge"
-Cohesion: 0.12
-Nodes (7): ModernRuffleUiResponsivenessSmoke, LoopbackPageHost, PageUrl, NativeFrameHost, InvocationControl, BackgroundEcho, Port
+Cohesion: 0.10
+Nodes (8): ModernRuffleUiResponsivenessSmoke, LoopbackPageHost, PageUrl, NativeFrame, NativeFrameHost, InvocationControl, BackgroundEcho, Port
 
 ### Community 107 - "FakeBridge"
 Cohesion: 0.18
@@ -902,7 +893,7 @@ Cohesion: 0.04
 Nodes (45): ClientOptionState, Afk, AntiAfkCancellation, AntiAfkEnabled, AntiAfkTask, ChangeChat, DesiredFramesPerSecond, DisableAnimations (+37 more)
 
 ### Community 114 - "QuickBotSelectorForm"
-Cohesion: 0.06
+Cohesion: 0.05
 Nodes (9): CmdEquipSet, ItemName, RawCommandEditor, Content, Input, UserFriendlyCommandEditor, cmd, cmdObj (+1 more)
 
 ### Community 115 - "Map"
@@ -910,24 +901,24 @@ Cohesion: 0.11
 Nodes (18): Map, Area, Cells, EmptyCells, File, FilePath, ID, Instance (+10 more)
 
 ### Community 116 - "Tagged Windows Build"
-Cohesion: 0.17
-Nodes (11): Release Compatibility Smoke Suite, GitHub Release Publication, Release Package Build, Release SHA-256 Checksums, Tagged Windows Build, Grimoire Doctor Compatibility Checks, Grimoire Exodus v1.5.0 Release Notes, Searchable Quick Load Selector (+3 more)
+Cohesion: 0.14
+Nodes (10): Release Compatibility Smoke Suite, GitHub Release Publication, Release Package Build, Release SHA-256 Checksums, Tagged Windows Build, Privacy-Filtered Support Report, Grimoire Exodus v1.4.0 Release Notes, Desktop Rendering Controls (+2 more)
 
-### Community 117 - "SmokeApplication"
-Cohesion: 0.11
-Nodes (13): IRuffleFrame, PendingRuffleFrame, Completion, FrameName, HostObject, SessionId, Source, NativeFrame (+5 more)
+### Community 117 - "IEnumerable"
+Cohesion: 0.26
+Nodes (4): ApplicationProcessTuner, Lease, Sample, Key
 
 ### Community 118 - "BotData"
-Cohesion: 0.13
-Nodes (15): BotData, BotCell, BotMap, BotPad, BotQuests, BotSkill, BotState, SkillSet (+7 more)
+Cohesion: 0.09
+Nodes (22): BotData, BotCell, BotMap, BotPad, BotQuests, BotSkill, BotState, SkillSet (+14 more)
 
 ### Community 119 - "Grimoire Exodus"
-Cohesion: 0.09
-Nodes (19): Private Registration-Free Flash Runtime, App-Local Flash Runtime Guide, Connect, Official Grimoire MCP plugin, Tools, Develop plugins, Install and load, Official plugins — Grimoire Exodus 1.10.0 prerelease (+11 more)
+Cohesion: 0.14
+Nodes (13): Private Registration-Free Flash Runtime, App-Local Flash Runtime Guide, Connect, Official Grimoire MCP plugin, Tools, Review, SDK 1.1 review and implementation plan, Validation and limits (+5 more)
 
-### Community 120 - "ModernUiProtocolSmoke"
-Cohesion: 0.18
-Nodes (3): CmdLabel, Name, ModernUiProtocolSmoke
+### Community 120 - "CompatibilityCheckContext"
+Cohesion: 0.13
+Nodes (15): CompatibilityCheckContext, ApplicationDirectory, ApplicationVersion, ClientState, DataDirectory, GameEngine, GameEngineAvailabilityError, GameLoadProgress (+7 more)
 
 ### Community 121 - "ref_node_assert"
 Cohesion: 0.13
@@ -942,8 +933,8 @@ Cohesion: 0.18
 Nodes (8): AutoBuyBack, Password, Username, BuyBackPage, EventArgument, EventValidation, ViewState, ViewStateGenerator
 
 ### Community 124 - "Grimoire Exodus desktop multi-client research and implementation plan"
-Cohesion: 0.12
-Nodes (15): 10. Validation plan, 11. Risk register, 12. Compatibility and rollback strategy, 14. Final recommendation, 1. Executive summary, 2. Product outcome, 5. Toolbar isolation contract, 7. Single-application behavior (+7 more)
+Cohesion: 0.10
+Nodes (19): 10. Validation plan, 11. Risk register, 12. Compatibility and rollback strategy, 14. Final recommendation, 1. Executive summary, 2. Product outcome, 3.2 The packet layer has no local listening-port conflict, 3.3 ActiveX hosting is the first technical gate (+11 more)
 
 ### Community 125 - "attributes"
 Cohesion: 0.12
@@ -969,57 +960,61 @@ Nodes (15): description, label, options, value, body, attributes, id, type (+7 m
 Cohesion: 0.11
 Nodes (15): keyringProvider(), ready(), createFileActions(), GameAdmissions, admissions, directory, primary, serverMap (+7 more)
 
-### Community 131 - "JObject"
-Cohesion: 0.08
-Nodes (15): AccountSummary, CharacterClass, CharacterLevel, CharacterName, HasPortrait, Id, Label, PortraitDataUri (+7 more)
+### Community 131 - "Root"
+Cohesion: 0.04
+Nodes (27): AccountCredentials, Id, Label, Password, Username, AccountSummary, CharacterClass, CharacterLevel (+19 more)
 
 ### Community 132 - "Grimoire Exodus Agent Guide"
 Cohesion: 0.12
 Nodes (11): Grimoire Exodus Agent Guide, Desktop Architecture Map, Flash and ActionScript Bridge Contract, Graphify Project Policy, Legacy GBot Compatibility Contract, Update and Release Contract, User Data and Recovery Contract, Build and Validation Policy (+3 more)
 
 ### Community 133 - "Root.InvokeWorkbench"
-Cohesion: 0.07
-Nodes (8): PluginExamples, PluginStudio, BuildJob, RunJob, ModernShellFeature, AppPreferences, IsOnboardingRequired, AppPreferencesSmoke
+Cohesion: 0.09
+Nodes (7): PluginExamples, PluginStudio, BuildJob, RunJob, AppPreferences, IsOnboardingRequired, AppPreferencesSmoke
 
 ### Community 134 - "BotSkillsEditor.vue"
 Cohesion: 0.16
 Nodes (19): BotRecord, createSkillEntry(), skillKind(), addSet(), addSkill(), changeType(), duplicate(), emit (+11 more)
 
 ### Community 135 - "Context"
-Cohesion: 0.03
-Nodes (40): IBotService, GameSnapshot, Engine, IsLoggedIn, IsReady, MapId, ObservedAtUtc, PingMilliseconds (+32 more)
+Cohesion: 0.02
+Nodes (70): PluginAutomation, BotSnapshot, CommandCount, CommandIndex, IsLoggedIn, IsReady, IsRunning, Name (+62 more)
 
 ### Community 136 - "prepare.mjs"
 Cohesion: 0.07
 Nodes (26): members, namespaces, normalized, output, result, root, ./components/NativeBots.vue, ./components/NativePlugins.vue (+18 more)
 
 ### Community 137 - "ShopInfo"
-Cohesion: 0.20
-Nodes (10): ShopInfo, Field, House, Id, Index, Items, Location, Member (+2 more)
+Cohesion: 0.15
+Nodes (12): ShopInfo, Field, House, Id, Index, Items, Location, Member (+4 more)
 
 ### Community 138 - "JsonMessage"
-Cohesion: 0.06
-Nodes (28): HandlerDrops, HandledCommands, HandlerGetQuests, HandledCommands, HandlerArea, HandledCommands, HandlerBuyItem, HandledCommands (+20 more)
+Cohesion: 0.08
+Nodes (21): HandlerDrops, HandledCommands, HandlerGetQuests, HandledCommands, HandlerArea, HandledCommands, HandlerBuyItem, HandledCommands (+13 more)
 
 ### Community 139 - "CmdKillFor"
-Cohesion: 0.11
-Nodes (12): CmdKill, Monster, Packet, CmdKillFor, ItemName, ItemType, Monster, Quantity (+4 more)
+Cohesion: 0.17
+Nodes (9): CmdKillFor, ItemName, ItemType, Monster, Quantity, ItemType, Items, TempItems (+1 more)
 
 ### Community 141 - "ClientSession"
-Cohesion: 0.11
-Nodes (14): ClientSession, ClientSessionManager, Implemented Multi-Client Isolation, Instance Flash Bridge, Per-Session Bot Model, Per-Session Game State and Packet Dispatch, Desktop Multi-Client Research and Implementation Plan, Opt-In Multi-Client Support (+6 more)
+Cohesion: 0.20
+Nodes (9): ClientSession, ClientSessionManager, Implemented Multi-Client Isolation, Instance Flash Bridge, Per-Session Bot Model, Per-Session Game State and Packet Dispatch, Desktop Multi-Client Research and Implementation Plan, Opt-In Multi-Client Support (+1 more)
 
-### Community 142 - "Func"
-Cohesion: 0.16
-Nodes (7): PluginAutomation, IPluginContext, ApiVersion, Bot, DataDirectory, IsTestMode, SessionId
+### Community 142 - "CompatibilityCheckOperation"
+Cohesion: 0.19
+Nodes (10): CompatibilityCheckOperation, Checks, Completed, Failed, Message, Passed, Report, RequestId (+2 more)
 
-### Community 143 - "PluginSdkSmoke.Run"
-Cohesion: 0.16
-Nodes (3): IPluginStorage, PluginStorage, PluginSdkSmoke
+### Community 143 - "Bridge"
+Cohesion: 0.14
+Nodes (9): IGameReadyBridge, IsGameReady, F10 — Callback readiness separated from download completion in P0.2, PluginGameplaySmoke, Bridge, Control, Engine, HostControl (+1 more)
 
 ### Community 144 - "BotRepository.vue"
 Cohesion: 0.06
 Nodes (33): BotRepository, account, busy, canSubmit, confirmPassword, email, failed, lifetime (+25 more)
+
+### Community 145 - "IBotEngine"
+Cohesion: 0.10
+Nodes (5): CmdRestart, LegacyStatementValues, GameBridgeOperationContext, Ownership, Scope
 
 ### Community 146 - "LockActions"
 Cohesion: 0.12
@@ -1030,8 +1025,8 @@ Cohesion: 0.02
 Nodes (127): AccountSnapshot, actionNotice, actionNoticeId, actionPending, activateSession(), activeRuffleFrame, activeSession, applyHomeState() (+119 more)
 
 ### Community 149 - "Bot.Value"
-Cohesion: 0.04
-Nodes (41): CmdJoin2, Cell, _cell, Map, _map, Pad, _pad, Room (+33 more)
+Cohesion: 0.03
+Nodes (47): CmdJoin2, Cell, _cell, Map, _map, Pad, _pad, Room (+39 more)
 
 ### Community 150 - "UltraKitForm"
 Cohesion: 0.19
@@ -1045,21 +1040,25 @@ Nodes (18): CmdIndex, Index, IndexCommand, Down, Goto, Up, Type, CmdQuestAvailab
 Cohesion: 0.10
 Nodes (16): busy, choices, dialog, emit, error, finish(), loaded, loading (+8 more)
 
-### Community 153 - "ItemBase"
-Cohesion: 0.15
-Nodes (12): ItemBase, Category, Coins, Description, File, ID, Link, MaxStack (+4 more)
+### Community 153 - "JToken"
+Cohesion: 0.23
+Nodes (4): BotDocument, NativeRecord, Data, SetItem
 
 ### Community 154 - "UltraMonsterSnapshot"
 Cohesion: 0.14
 Nodes (15): clamp(), edgeRef, falloff(), grainRef, lightRef, Palette, palette, props (+7 more)
 
+### Community 155 - "UltraMonsterSnapshot"
+Cohesion: 0.17
+Nodes (8): UltraMonsterSnapshot, Health, Id, Level, MaxHealth, Name, Race, State
+
 ### Community 156 - "IntPtr"
-Cohesion: 0.09
-Nodes (8): GrimoireForm, BoundClientSession, CanChangeClientSessionBinding, SafeWinEventHookHandle, SupportsClientSessionBinding, WinEventDelegate, LegionnairePreviewSmoke, ModernTooltipSmoke
+Cohesion: 0.08
+Nodes (9): KeyboardHook, CallbackDelegate, Instance, NativeCallbackDelegate, SuppressHotkeyEvents, LegionnairePreviewSmoke, ModernToastSmoke, ModernTooltipSmoke (+1 more)
 
 ### Community 157 - "PacketSpammer"
-Cohesion: 0.15
-Nodes (4): PacketSpammer, CanChangeClientSessionBinding, Instance, SupportsClientSessionBinding
+Cohesion: 0.06
+Nodes (13): Spammer, Instance, IsRunning, LastError, PacketSpammer, CanChangeClientSessionBinding, Instance, SupportsClientSessionBinding (+5 more)
 
 ### Community 158 - "Grimoire Exodus v1.6.0"
 Cohesion: 0.50
@@ -1074,32 +1073,36 @@ Cohesion: 0.22
 Nodes (3): StartupDiagnostics, PreviousSession, StartupLogFile
 
 ### Community 161 - "ClientSessionIsolationSmoke.Run"
-Cohesion: 0.07
+Cohesion: 0.08
 Nodes (14): ClientLoginState, IsBusy, ClientSurfacePolicy, ClientSessionIsolationSmoke, FakeFlashBridge, Control, Disposed, Engine (+6 more)
 
-### Community 162 - "KeyboardHook"
-Cohesion: 0.12
-Nodes (9): KeyboardHook, CallbackDelegate, Instance, NativeCallbackDelegate, SuppressHotkeyEvents, HotkeyBindingDefinition, ActionIndex, DefaultKey (+1 more)
+### Community 162 - "HotkeyBindingDefinition"
+Cohesion: 0.33
+Nodes (4): HotkeyBindingDefinition, ActionIndex, DefaultKey, DisplayName
 
 ### Community 163 - "desktop-ui/package.json"
 Cohesion: 0.05
 Nodes (48): dependencies, @hugeicons/core-free-icons@^4.5.1, @hugeicons/vue@^1.0.9, @lucide/vue@^1.69.0, markdown-it@15.1.1, monaco-editor@0.52.2, motion@^14.9.1, motion-v@2.15.0 (+40 more)
 
-### Community 164 - "CmdUseSkill"
+### Community 164 - "5. Checks performed for this review"
 Cohesion: 0.15
 Nodes (13): 5. Checks performed for this review, Historical revalidation before P0.1, P0.1 validation, P0.2 validation, P0.3 implementation and validation, P1.1 implementation and validation, P1.2 implementation and validation, P1.3 implementation and validation (+5 more)
 
-### Community 165 - "RuffleLocalHost.ProxyOfficialGameRequestCoreAsync"
-Cohesion: 0.16
-Nodes (7): RuffleAssetStreaming, HttpRequest, Body, Headers, Method, PathAndQuery, NativeDictionary
+### Community 165 - "UpdateRelease"
+Cohesion: 0.13
+Nodes (11): UpdateRelease, BuildManifestAsset, HtmlUrl, InstallerAsset, IsPrerelease, IsRefresh, Name, PortableAsset (+3 more)
 
 ### Community 166 - "UpdateService"
-Cohesion: 0.07
-Nodes (26): PreparedUpdate, InstallerMode, PackagePath, PayloadDirectory, Release, RequiresElevation, UpdaterPath, UpdateAsset (+18 more)
+Cohesion: 0.16
+Nodes (4): UpdateService, CurrentDisplayVersion, CurrentIsPrerelease, CurrentVersion
+
+### Community 167 - "BotDocumentState"
+Cohesion: 0.16
+Nodes (10): BotDocumentChangedEventArgs, ConfigurationChanged, MetadataChanged, BotDocumentState, Configuration, DisplayName, HasSnapshot, IsDirty (+2 more)
 
 ### Community 168 - "IFlashBridge"
 Cohesion: 0.02
-Nodes (20): IFlashBridge, Control, Engine, HostControl, 13. Recommended first implementation slice, FakeFlashBridge, Control, Engine (+12 more)
+Nodes (28): IFlashBridge, Control, Engine, HostControl, 13. Recommended first implementation slice, FakeFlashBridge, Control, Engine (+20 more)
 
 ### Community 169 - "system_threading_tasks"
 Cohesion: 0.03
@@ -1122,16 +1125,12 @@ Cohesion: 0.22
 Nodes (4): Game-Engine Compatibility Requirements, Desktop Game-Engine Architecture, Experimental Ruffle in WebView2 Engine, Experimental Ruffle Engine
 
 ### Community 175 - "RuffleDiagnosticOptions"
-Cohesion: 0.10
-Nodes (18): RuffleDiagnosticOptions, Quality, Renderer, RequestedQuality, RequestedRenderer, RuffleQualityPreference, Automatic, Best (+10 more)
+Cohesion: 0.08
+Nodes (19): RuffleDiagnosticOptions, Quality, Renderer, RequestedQuality, RequestedRenderer, RuffleQualityPreference, Automatic, Best (+11 more)
 
-### Community 176 - "ClientOption"
-Cohesion: 0.12
-Nodes (11): ClientOption, AntiAfk, DisableAnimations, EnemyMagnet, FastWalk, HidePlayers, InfiniteRange, LagKiller (+3 more)
-
-### Community 178 - "FakeBotEngine"
-Cohesion: 0.06
-Nodes (16): CmdFollow, Name, CmdPacket, Client, Packet, RegularExpression, FakeBotEngine, Configuration (+8 more)
+### Community 178 - "SyntheticBot"
+Cohesion: 0.14
+Nodes (5): SyntheticBot, Configuration, CurrentConfiguration, Index, IsRunning
 
 ### Community 180 - "ItemBase"
 Cohesion: 0.13
@@ -1146,7 +1145,7 @@ Cohesion: 0.53
 Nodes (6): Ashfall Dragons Battle, Black Fire Dragon, Dragon Confrontation, Foreground Armored Dragon, Multi-Headed Brown Hydra, Volcanic Ashfall Landscape
 
 ### Community 183 - "StatementCommand"
-Cohesion: 0.05
+Cohesion: 0.04
 Nodes (5): IBotEngine, Configuration, CurrentConfiguration, Index, IsRunning
 
 ### Community 184 - "Grimoire Exodus GitHub Banner"
@@ -1154,8 +1153,8 @@ Cohesion: 0.53
 Nodes (6): Grimoire Exodus GitHub Banner, Celestial and Arcane Symbols, Dark Fantasy Identity, Opposing Dragon Guardians, Enchanted Grimoire Emblem, Grimoire Exodus Wordmark
 
 ### Community 185 - "Server"
-Cohesion: 0.06
-Nodes (18): Server, Ip, IsChatRestricted, IsMemberOnly, IsOnline, Language, List, MaxCount (+10 more)
+Cohesion: 0.12
+Nodes (11): Server, Ip, IsChatRestricted, IsMemberOnly, IsOnline, Language, List, MaxCount (+3 more)
 
 ### Community 186 - "Grimoire Exodus v1.3.0 Release Notes"
 Cohesion: 0.33
@@ -1178,24 +1177,24 @@ Cohesion: 0.17
 Nodes (16): createShards(), prefersReduced(), preparedShader(), random(), start(), ensureCapacity(), groupSize(), levelSize() (+8 more)
 
 ### Community 191 - "ModernToastPresenter"
-Cohesion: 0.21
+Cohesion: 0.18
 Nodes (4): ModernToastPresenter, Popup, CreateParams, ShowWithoutActivation
 
 ### Community 192 - "BotJson.CreateSettings"
 Cohesion: 0.20
 Nodes (10): release_tag, on, push, workflow_dispatch, tags, default, description, required (+2 more)
 
+### Community 193 - "2. Findings, in development order"
+Cohesion: 0.14
+Nodes (15): open(), ready(), unlock(), 2. Findings, in development order, F11 — Effective stage cap acknowledged before caching in P0.2, F12 — Shared-shell ingress and scheduling bounded in P1.5, F1 — Acceptance test repaired; performance evidence remains open, F2 — Synchronous boundary crossings are a likely avoidable cost (P1) (+7 more)
+
 ### Community 194 - "development-roadmap-research.md"
 Cohesion: 0.25
 Nodes (6): net10.0, Microsoft.CodeAnalysis.CSharp (4.14.0), Newtonsoft.Json (13.0.3), Microsoft.NET.Sdk, net10.0, Microsoft.NET.Sdk
 
-### Community 196 - "SingleInstanceBroker"
-Cohesion: 0.20
+### Community 197 - "SingleInstanceBroker"
+Cohesion: 0.18
 Nodes (3): SingleInstanceBroker, IsPrimaryInstance, SingleInstanceBrokerSmoke
-
-### Community 197 - "BotDocumentState"
-Cohesion: 0.16
-Nodes (10): BotDocumentChangedEventArgs, ConfigurationChanged, MetadataChanged, BotDocumentState, Configuration, DisplayName, HasSnapshot, IsDirty (+2 more)
 
 ### Community 198 - "botManagerV2.ts"
 Cohesion: 0.19
@@ -1210,24 +1209,28 @@ Cohesion: 0.40
 Nodes (4): Compatibility, Downloads, Grimoire Exodus v1.3.0, Highlights
 
 ### Community 201 - "IEnumerable"
-Cohesion: 0.10
-Nodes (18): ApplicationProcessTuner, IProcessHandle, CpuMilliseconds, Id, Name, Priority, Started, WorkingSet (+10 more)
-
-### Community 202 - "QuickBotSelectorForm"
-Cohesion: 0.13
-Nodes (7): QuickBotSelectorForm, BotListItem, Name, Path, ListBoxThemeAdapter, NativeScrollBars, SelectedBotPath
+Cohesion: 0.12
+Nodes (14): IProcessHandle, CpuMilliseconds, Id, Name, Priority, Started, WorkingSet, NativeProcess (+6 more)
 
 ### Community 203 - "AppPaths"
 Cohesion: 0.70
 Nodes (4): AppPaths, CrashReportsDirectory, LogsDirectory, RecoveryDirectory
 
-### Community 204 - "Faction"
-Cohesion: 0.27
-Nodes (8): Faction, ID, Name, Rank, RemainingRep, Rep, RequiredRep, TotalRep
+### Community 204 - "bot-repository-refresh.md"
+Cohesion: 0.22
+Nodes (6): Checks, Repository browsing, validation and previews, Repository upvotes and Contribution Points, Verification, Checks, Withdrawal points and seven-day retention
 
-### Community 207 - "Program.RunApplication"
-Cohesion: 0.17
+### Community 205 - "Program.RunApplication"
+Cohesion: 0.21
 Nodes (3): RuffleAssetOptions, PublicCacheEnabled, Program
+
+### Community 206 - "Hotkeys"
+Cohesion: 0.20
+Nodes (3): Hotkeys, configPath, Instance
+
+### Community 207 - "GameRuntimeManager"
+Cohesion: 0.17
+Nodes (5): GameRuntimeManager, Is64BitOperatingSystem, Is64BitProcess, NativeRuffleAvailable, SelectedEngine
 
 ### Community 208 - "BotSubmissionPreview.vue"
 Cohesion: 0.25
@@ -1237,17 +1240,17 @@ Nodes (12): filteredCatalog, page, presentation, props, tab, visible, botList(),
 Cohesion: 0.33
 Nodes (5): blank_issues_enabled, contact_links, about, name, url
 
-### Community 211 - "CombatSnapshot"
-Cohesion: 0.24
-Nodes (7): CombatSnapshot, HasTarget, Health, IsAlive, Mana, MaximumHealth, MaximumMana
+### Community 211 - "5.3 Major workspaces"
+Cohesion: 0.14
+Nodes (14): 5.1 What to adopt, 5.2 Proposed component hierarchy, 5.3 Major workspaces, 5.4 Design tokens, 5.5 Responsive behavior, 5.6 Interaction, loading, and errors, 5. UI structure based on the reference image, Accounts (+6 more)
 
 ### Community 213 - "IContainer"
 Cohesion: 0.05
-Nodes (7): CommandNode, activeControl, NodeEditor, TypedCommand, EyeDropper, Instance, Notepad
+Nodes (8): CommandNode, activeControl, NodeEditor, TypedCommand, Loaders, Instance, TreeType, Notepad
 
 ### Community 214 - "XtMessage"
 Cohesion: 0.08
-Nodes (18): HandlerAFK, HandledCommands, HandlerChat, HandledCommands, HandlerWarningsXt, HandledCommands, HandlerConnection, HandledCommands (+10 more)
+Nodes (19): HandlerAFK, HandledCommands, HandlerChat, HandledCommands, HandlerLogin, HandledCommands, HandlerWarningsXt, HandledCommands (+11 more)
 
 ### Community 215 - "CmdEquipSet"
 Cohesion: 0.29
@@ -1261,17 +1264,17 @@ Nodes (4): Connect an AI client to Grimoire MCP, Permissions and shutdown, Start
 Cohesion: 0.13
 Nodes (13): CompilerMessage, Column, EndColumn, EndLine, Id, Line, Message, Severity (+5 more)
 
-### Community 218 - "ModernUiRequest"
-Cohesion: 0.22
-Nodes (6): ModernUiRequest, Id, Method, Parameters, PerformanceEnqueued, PerformanceOwner
+### Community 218 - "PreparedUpdate"
+Cohesion: 0.29
+Nodes (7): PreparedUpdate, InstallerMode, PackagePath, PayloadDirectory, Release, RequiresElevation, UpdaterPath
 
 ### Community 219 - "Grimoire Emblem"
 Cohesion: 0.67
 Nodes (4): Arcane Energy, Celestial Magic, Grimoire Emblem, Open Spellbook
 
-### Community 221 - "ResizableUserControl"
-Cohesion: 0.10
-Nodes (9): ResizableUserControl, Bottom, BottomLeft, BottomRight, Left, Right, Top, TopLeft (+1 more)
+### Community 221 - "SessionState"
+Cohesion: 0.18
+Nodes (11): SessionState, BotWasRunning, ExecutablePath, LastBotPath, LastStage, LastUpdatedUtc, ProcessId, ProcessStartedUtc (+3 more)
 
 ### Community 223 - "Grimoire Exodus v1.5.0"
 Cohesion: 0.50
@@ -1317,9 +1320,9 @@ Nodes (14): CmdBlank, CmdMonstersLessThan, CmdPlayerAuraLessThan, CmdTargetAuraG
 Cohesion: 0.22
 Nodes (8): Accounts controls and preview refinement, Connection-state recovery, Implementation and verification, Implemented result, Navigation and preview lifecycle, State and migration, Unified Accounts workspace plan, User workflow
 
-### Community 243 - "Spammer"
-Cohesion: 0.23
-Nodes (4): Spammer, Instance, IsRunning, LastError
+### Community 243 - "FakeBotEngine"
+Cohesion: 0.20
+Nodes (5): FakeBotEngine, Configuration, CurrentConfiguration, Index, IsRunning
 
 ### Community 244 - "scheduleAutoLocationRefresh"
 Cohesion: 0.29
@@ -1329,13 +1332,17 @@ Nodes (7): Cooperative native callback turns, Diagnostics and measurement, P2.2:
 Cohesion: 0.18
 Nodes (8): ProcessTunerSmoke, Fake, CpuMilliseconds, Id, Name, Priority, Started, WorkingSet
 
-### Community 249 - "CompletedQuest"
-Cohesion: 0.18
-Nodes (10): CompletedQuest, Id, Name, Reward, Success, QuestReward, ClassPoints, Experience (+2 more)
+### Community 247 - "EyeDropper"
+Cohesion: 0.09
+Nodes (3): FontInfo, EyeDropper, Instance
 
-### Community 253 - "CmdQuestlist"
+### Community 249 - "CompletedQuest"
 Cohesion: 0.15
-Nodes (9): CmdQuestlist, ItemID, _itemID, QuestID, _questID, State, Add, Clear (+1 more)
+Nodes (12): CompletedQuest, Id, Name, Reward, Success, QuestReward, ClassPoints, Experience (+4 more)
+
+### Community 253 - "Faction"
+Cohesion: 0.27
+Nodes (8): Faction, ID, Name, Rank, RemainingRep, Rep, RequiredRep, TotalRep
 
 ### Community 254 - "Grimoire Exodus v1.10.0 — Pre-release"
 Cohesion: 0.40
@@ -1343,15 +1350,15 @@ Nodes (4): Before updating, Fixes, Grimoire Exodus v1.10.0 — Pre-release, High
 
 ### Community 260 - "IBotCommand"
 Cohesion: 0.03
-Nodes (43): CmdAttack, Monster, CmdCancelAutoAttack, CmdCancelTarget, CmdSkillSet, Name, CmdBuyFast, ItemName (+35 more)
+Nodes (50): CmdAttack, Monster, CmdCancelAutoAttack, CmdCancelTarget, CmdSkillSet, Name, CmdBuyFast, ItemName (+42 more)
 
 ### Community 261 - "McpServer"
-Cohesion: 0.10
-Nodes (10): PluginUi, OfficialMcp, Author, Description, McpServer, AccessToken, AllowControl, Endpoint (+2 more)
+Cohesion: 0.11
+Nodes (10): OfficialMcp, Author, Description, McpServer, AccessToken, AllowControl, Endpoint, Session (+2 more)
 
-### Community 266 - "ModernShellHost.ProcessRequestAsync"
-Cohesion: 0.13
-Nodes (13): ModernGameViewport, Height, ViewportHeight, ViewportWidth, Width, X, Y, ModernTooltipRequest (+5 more)
+### Community 266 - "ModernGameViewport"
+Cohesion: 0.09
+Nodes (15): ModernShellFeature, ModernGameViewport, Height, ViewportHeight, ViewportWidth, Width, X, Y (+7 more)
 
 ### Community 267 - "ClientSessionState"
 Cohesion: 0.22
@@ -1361,45 +1368,49 @@ Nodes (8): ClientSessionState, Closing, Created, Disposed, Faulted, Initializing
 Cohesion: 0.60
 Nodes (3): Conditions(), Summary(), Value()
 
+### Community 269 - "AccountCharacterVisual"
+Cohesion: 0.23
+Nodes (3): AccountCharacterVisual, ControlUtils, Native UI
+
 ### Community 270 - "Contribution Guide"
 Cohesion: 0.15
 Nodes (8): Issue Intake Configuration, Private Security Reporting, Contributor Covenant Code of Conduct, Harassment-Free Community, Contribution Guide, Contribution Testing Policy, Security Policy, Trusted AQW Content Only
 
 ### Community 271 - "system_threading"
-Cohesion: 0.04
-Nodes (16): FlashBridgeCallHandler, FlashBridgeErrorHandler, PluginStorageLimits, FlashCallHandler, FlashErrorHandler, CompatibilityCheckStatus, NetworkUtils, Grimoire.Updater (+8 more)
+Cohesion: 0.05
+Nodes (12): FlashBridgeCallHandler, FlashBridgeErrorHandler, PluginEntryAttribute, PluginStorageLimits, FlashCallHandler, FlashErrorHandler, GrimoirePluginEntry, Grimoire.Clients (+4 more)
 
-### Community 273 - "CmdIsMaxStack"
-Cohesion: 0.10
-Nodes (15): Home and documentation, Native toast reliability and Home cleanup, Root cause and correction, Verification, Checks completed, Limits, Plugin Manager and native plugin theme validation, Behavior and compatibility (+7 more)
+### Community 272 - "UpdateAsset"
+Cohesion: 0.40
+Nodes (4): UpdateAsset, DownloadUrl, Name, Sha256
+
+### Community 273 - "Local 1.10.0 prerelease validation"
+Cohesion: 0.07
+Nodes (23): Home and documentation, Native toast reliability and Home cleanup, Root cause and correction, Verification, Checks completed, Limits, Plugin Manager and native plugin theme validation, Behavior and compatibility (+15 more)
 
 ### Community 274 - "CmdIntNotEqualInt"
 Cohesion: 0.29
 Nodes (7): Candidate and integrity contract, Compatibility checks completed, Fixture and measured scope, P2.3: pinned runtime comparison and animation fixture, Production and promotion boundary, Reproduce an isolated comparison, Results recorded for this milestone
 
-### Community 275 - "TooltipWindow"
-Cohesion: 0.18
-Nodes (4): ModernTooltipPresenter, TooltipWindow, CreateParams, ShowWithoutActivation
+### Community 275 - "ResizableUserControl"
+Cohesion: 0.07
+Nodes (13): ResizableUserControl, Bottom, BottomLeft, BottomRight, Left, Right, Top, TopLeft (+5 more)
 
 ### Community 277 - "CmdBlank2"
 Cohesion: 0.13
 Nodes (14): KillForRecoverySmoke, CombatScenario, RuffleStaleTargetWithAnotherMonster, SingleUnavailablePulse, StaleTargetAfterRoomClear, ValidLongFight, FakeFlashBridge, AttackCount (+6 more)
 
-### Community 279 - "4. Recommended architecture"
-Cohesion: 0.29
-Nodes (7): 4.1 `ClientSession`, 4.2 `ClientSessionManager`, 4.3 Instance Flash bridge, 4.5 Per-session game state and packet dispatch, 4.6 Per-session bot model, 4.7 Client workspace and selector, 4. Recommended architecture
-
-### Community 281 - "Ruffle performance review and development roadmap"
-Cohesion: 0.29
-Nodes (7): 1. What is implemented, 3. Benchmark plan: define “surpass Flash” fairly, 4. Implementation backlog and decision gates, 6. Presentation outline, Decision brief, Ruffle performance review and development roadmap, Working-tree revalidation
+### Community 281 - "AccountRecord"
+Cohesion: 0.25
+Nodes (8): AccountRecord, CharacterClass, CharacterLevel, CharacterName, Id, Label, ProtectedPassword, Username
 
 ### Community 282 - "Ruffle / Flash benchmark captures (P0.3)"
 Cohesion: 0.50
 Nodes (4): Report contents and interpretation, Ruffle / Flash benchmark captures (P0.3), Run a comparable pair, Validity gates before drawing a conclusion
 
-### Community 283 - "BotUtilities.WaitUntil"
-Cohesion: 0.08
-Nodes (9): CmdJoin, Cell, Map, Pad, ChatCommand, cmdCombat, Engine, ShouldCombat (+1 more)
+### Community 283 - "CmdJoin"
+Cohesion: 0.40
+Nodes (4): CmdJoin, Cell, Map, Pad
 
 ### Community 284 - "v1.7.0.md"
 Cohesion: 0.40
@@ -1413,17 +1424,13 @@ Nodes (10): scripts, build:backend, pack:dir, pack:linux, prepare:assets, setup:
 Cohesion: 0.18
 Nodes (8): Immediate deletion of private submissions, 1.9.0 prerelease validation, Accounts and workspace refresh, Desktop and Linux package refresh, 2026-12-26, Refreshed v1.9.0 packages: repository deletion and desktop changes, 1.9.0 stable publication, Limits, Validation
 
-### Community 289 - "LocationSnapshot"
-Cohesion: 0.40
-Nodes (5): LocationSnapshot, Cell, Cells, Map, Pad
-
 ### Community 290 - "P1.4: async UI reads and bridge compatibility"
-Cohesion: 0.29
-Nodes (7): GameBridgeUiAdapter, IAsyncModernUiApplication, Diagnostics and acceptance, Invocation ownership and ordering, P1.4: async UI reads and bridge compatibility, Session, run and document lifetimes, Validation commands
+Cohesion: 0.33
+Nodes (6): GameBridgeUiAdapter, Diagnostics and acceptance, Invocation ownership and ordering, P1.4: async UI reads and bridge compatibility, Session, run and document lifetimes, Validation commands
 
-### Community 291 - "GameRuntimeManager"
-Cohesion: 0.19
-Nodes (5): GameRuntimeManager, Is64BitOperatingSystem, Is64BitProcess, NativeRuffleAvailable, SelectedEngine
+### Community 291 - "6. Home, accounts, tools, and plugins"
+Cohesion: 0.50
+Nodes (4): 6. Home, accounts, tools, and plugins, Home bridge, Plugins, Tool windows
 
 ### Community 294 - "FAQ behavior audit"
 Cohesion: 0.50
@@ -1432,10 +1439,6 @@ Nodes (3): FAQ behavior audit, Source review, Validation
 ### Community 295 - "CmdIsNotMember"
 Cohesion: 0.27
 Nodes (4): RuffleServerEndpoint, Host, Port, RuffleServerMap
-
-### Community 296 - "JObject"
-Cohesion: 0.06
-Nodes (11): IModernUiApplication, ModernUiActionException, Code, Retryable, RootModernUiApplication, Root, FooterProcessTuner, IsModernShellActive (+3 more)
 
 ### Community 297 - "CmdBankSwap"
 Cohesion: 0.50
@@ -1470,16 +1473,16 @@ Cohesion: 0.50
 Nodes (3): CmdBankTransfer, ItemName, TransferFromBank
 
 ### Community 310 - "StatementCommand"
-Cohesion: 0.03
-Nodes (30): CmdAvailableMonstersGreaterThan, CmdInTemp, CmdIntEqualInt, CmdLevelIs, CmdLevelLessThan, CmdManaLessThan, CmdMapIsNot, CmdMonsterHealthGreaterThan (+22 more)
+Cohesion: 0.02
+Nodes (34): CmdFactionRankLessThan, CmdIntIsNot, CmdIntLessThan, CmdIsMaxStack, CmdLevelGreaterThan, CmdLevelIs, CmdListInInv, CmdMapIs (+26 more)
 
-### Community 314 - "StatusIcon"
-Cohesion: 0.15
-Nodes (11): StatusIcon, Cpu, EyeClosed, EyeOpen, Network, Ping, QuickLoad, Settings (+3 more)
+### Community 314 - "RecoveryInfo"
+Cohesion: 0.29
+Nodes (7): RecoveryInfo, BotWasRunning, LastBotPath, LastStage, LastUpdatedUtc, StartedUtc, WasHiddenToTray
 
-### Community 315 - "Local 1.10.0 prerelease validation"
-Cohesion: 0.14
-Nodes (12): Limits, Local 1.10.0 prerelease packages, Payload, Verification, Backend deployment verification, Behavior, Checks performed, Current publication status (+4 more)
+### Community 315 - "Grimoire Exodus v1.5.0 Release Notes"
+Cohesion: 0.29
+Nodes (6): Grimoire Doctor Compatibility Checks, Grimoire Exodus v1.5.0 Release Notes, Searchable Quick Load Selector, Single-Key and Multi-Key Shortcut Capture, Grimoire Doctor, Searchable Quick Load GBot Selector
 
 ### Community 317 - "CmdUseSkill2"
 Cohesion: 0.25
@@ -1494,8 +1497,8 @@ Cohesion: 0.50
 Nodes (3): DISPLAY, test-launcher.sh script, XDG_DATA_HOME
 
 ### Community 320 - "Grimoire Exodus UI Modernization and Framework Migration Plan"
-Cohesion: 0.05
-Nodes (40): 10. Decisions required before implementation, 11. Recommended first implementation slice, 3. Vue versus Nuxt, 4.1 Target layers, 4.2 Transport contract, 4.3 Suggested method domains, 4.4 State ownership, 4.5 Hosting and native game airspace (+32 more)
+Cohesion: 0.07
+Nodes (29): 10. Decisions required before implementation, 11. Recommended first implementation slice, 2.3 Game and multi-client boundaries, 2.5 Current feature surfaces, 2. Evidence from the current repository, 3. Vue versus Nuxt, 4.1 Target layers, 4.2 Transport contract (+21 more)
 
 ### Community 342 - "Types"
 Cohesion: 0.50
@@ -1504,6 +1507,10 @@ Nodes (4): Types, Lower, Set, Upper
 ### Community 343 - "simulate"
 Cohesion: 0.24
 Nodes (8): clamp(), latticeHash(), ribbonPoint(), buildPaths(), ensureMarkers(), rayAt(), simulate(), smoother()
+
+### Community 347 - "Official plugins — Grimoire Exodus 1.10.0 prerelease"
+Cohesion: 0.50
+Nodes (4): Develop plugins, Install and load, Official plugins — Grimoire Exodus 1.10.0 prerelease, Stop, change clients or update
 
 ### Community 348 - "v1.8.0.md"
 Cohesion: 0.40
@@ -1514,7 +1521,7 @@ Cohesion: 0.40
 Nodes (5): Benchmarking and diagnostics, P2.1: bounded asset streaming and public-cache experiment, Public-cache contract, Streaming contract, Validation scope
 
 ### Community 350 - "NativeRuntimeLifecycleSmoke.Main"
-Cohesion: 0.11
+Cohesion: 0.12
 Nodes (11): state, Add, Clear, Off, On, Remove, LightMode, NativeRuntimeLifecycleSmoke (+3 more)
 
 ### Community 353 - "CmdIntLessThan"
@@ -1525,29 +1532,21 @@ Nodes (6): CmdUseSkill, Index, SafeHp, SafeMp, Skill, Wait
 Cohesion: 0.40
 Nodes (4): CmdBuy2, ItemName, Manual, ShopId
 
-### Community 355 - "State"
+### Community 355 - "Grimoire Exodus SDK 1.1 — Unreleased"
 Cohesion: 0.50
-Nodes (4): State, Dead, Idle, InCombat
+Nodes (3): Before updating, Grimoire Exodus SDK 1.1 — Unreleased, Highlights
 
 ### Community 356 - "CmdSkillIsNotAvailable"
 Cohesion: 0.40
 Nodes (5): Measurement and acceptance, Option-write contract, Read contract, Scoped Ruffle reads and scalar option transitions (P1.2), Validation
 
-### Community 360 - "CmdEquip"
-Cohesion: 0.50
-Nodes (3): CmdEquip, ItemName, Safe
+### Community 359 - "Ruffle performance review and development roadmap"
+Cohesion: 0.29
+Nodes (7): 1. What is implemented, 3. Benchmark plan: define “surpass Flash” fairly, 4. Implementation backlog and decision gates, 6. Presentation outline, Decision brief, Ruffle performance review and development roadmap, Working-tree revalidation
 
 ### Community 362 - "AccountProfileCaptureDisposition"
 Cohesion: 0.50
 Nodes (4): AccountProfileCaptureDisposition, Complete, Pause, Retry
-
-### Community 363 - "SessionState"
-Cohesion: 0.18
-Nodes (11): SessionState, BotWasRunning, ExecutablePath, LastBotPath, LastStage, LastUpdatedUtc, ProcessId, ProcessStartedUtc (+3 more)
-
-### Community 364 - "BotSnapshot"
-Cohesion: 0.09
-Nodes (20): BotSnapshot, CommandCount, CommandIndex, IsLoggedIn, IsReady, IsRunning, Name, ObservedAtUtc (+12 more)
 
 ### Community 365 - "CmdListInInv"
 Cohesion: 0.40
@@ -1561,10 +1560,6 @@ Nodes (3): CmdBuy, ItemName, ShopId
 Cohesion: 0.50
 Nodes (3): CmdBuyBack, ItemName, PageNumberCap
 
-### Community 368 - "CmdChange"
-Cohesion: 0.50
-Nodes (3): CmdChange, Guild, Text
-
 ### Community 369 - "CmdClientMessage"
 Cohesion: 0.50
 Nodes (3): CmdClientMessage, IsWarning, Messages
@@ -1572,10 +1567,6 @@ Nodes (3): CmdClientMessage, IsWarning, Messages
 ### Community 370 - "CmdItemNotPickupable"
 Cohesion: 0.33
 Nodes (5): CmdBuyFastByID, ItemID, Manual, ShopID, ShopItemID
-
-### Community 371 - "2. Findings, in development order"
-Cohesion: 0.14
-Nodes (15): open(), ready(), unlock(), 2. Findings, in development order, F11 — Effective stage cap acknowledged before caching in P0.2, F12 — Shared-shell ingress and scheduling bounded in P1.5, F1 — Acceptance test repaired; performance evidence remains open, F2 — Synchronous boundary crossings are a likely avoidable cost (P1) (+7 more)
 
 ### Community 373 - "Native Linux preview validation"
 Cohesion: 0.50
@@ -1585,9 +1576,9 @@ Nodes (3): Checks, Native Linux preview validation, Remaining qualification
 Cohesion: 0.60
 Nodes (3): download_verified(), build-packages.sh script, usage()
 
-### Community 375 - "Loaders"
-Cohesion: 0.10
-Nodes (11): Loaders, Instance, TreeType, Type, BankItems, InventoryItems, Monsters, QuestIDs (+3 more)
+### Community 375 - "Type"
+Cohesion: 0.25
+Nodes (8): Type, BankItems, InventoryItems, Monsters, QuestIDs, Quests, ShopItems, TempItems
 
 ### Community 379 - "CmdNotInTemp"
 Cohesion: 0.40
@@ -1597,13 +1588,13 @@ Nodes (4): Bot reliability review, Decisions on the remaining candidate areas, I
 Cohesion: 0.21
 Nodes (7): UltraKitSnapshot, ClientName, Connected, Location, Monsters, Players, Status
 
-### Community 381 - "AppPaths"
-Cohesion: 0.50
-Nodes (4): AppPaths, ConfigFile, DataDirectory, ExternalBotsDirectory
+### Community 384 - "SDK 1.2 review and independent MCP client verification"
+Cohesion: 0.33
+Nodes (4): Bugs fixed by review, Commands and results, SDK 1.2 review and independent MCP client verification, Verified flows
 
-### Community 385 - "RecoveryInfo"
-Cohesion: 0.29
-Nodes (7): RecoveryInfo, BotWasRunning, LastBotPath, LastStage, LastUpdatedUtc, StartedUtc, WasHiddenToTray
+### Community 385 - "WebSocketFrame"
+Cohesion: 0.40
+Nodes (4): WebSocketFrame, Final, Opcode, Payload
 
 ### Community 387 - "RuffleBackgroundPolicy"
 Cohesion: 0.40
@@ -1617,21 +1608,29 @@ Nodes (5): FlashRenderQuality, Automatic, High, Low, Medium
 Cohesion: 0.11
 Nodes (14): Arch runtime validation, Build and regression checks, Embedded browser repair, 2026-12-26, Limits, Linux package validation, Runtime coverage, Checks, Publication and limits (+6 more)
 
+### Community 402 - "CmdChange"
+Cohesion: 0.50
+Nodes (3): CmdChange, Guild, Text
+
 ### Community 404 - "ClientLoading.vue"
 Cohesion: 0.29
 Nodes (6): AeroShards, failed, gpuAvailable, phase, progress, props
 
+### Community 411 - "State"
+Cohesion: 0.50
+Nodes (4): State, Dead, Idle, InCombat
+
 ### Community 412 - "bot-repository-refresh.md"
-Cohesion: 0.09
-Nodes (13): AtomicFile, Bot Repository submissions and moderation, Checks, Repository browsing, validation and previews, Validation, Bot Repository authentication, Checks run, Repository upvotes and Contribution Points (+5 more)
+Cohesion: 0.14
+Nodes (7): AtomicFile, Bot Repository submissions and moderation, Validation, Bot Repository authentication, Checks run, Bot reports and moderator resolution, Verification
 
 ### Community 414 - "Ruffle renderer and quality diagnostics (P1.1)"
 Cohesion: 0.67
 Nodes (3): Compare a renderer pair, Requested versus observed, Ruffle renderer and quality diagnostics (P1.1)
 
 ### Community 428 - "AxShockwaveFlash"
-Cohesion: 0.09
-Nodes (10): GameBridgeOperationContext, Ownership, Scope, HotStateCoordinator, Available, EmptyScope, OptionAck, ReadScope (+2 more)
+Cohesion: 0.05
+Nodes (19): GameBridgeStatus, AssetBase, ByteLoaded, FrameRate, HotStateProtocol, IsRuffle, HotStateCoordinator, Available (+11 more)
 
 ### Community 445 - "go"
 Cohesion: 0.40
@@ -1645,21 +1644,13 @@ Nodes (4): ease(), runTransition(), setupGlider(), place()
 Cohesion: 0.40
 Nodes (5): Bounds and failure behavior, Measuring the change, P1.3: bounded Ruffle notification batches, Transport and ordering, Verification
 
-### Community 455 - "AppPaths"
-Cohesion: 0.67
-Nodes (3): AppPaths, ApplicationDirectory, ModernUiWebViewDataDirectory
-
 ### Community 457 - "STAThread"
 Cohesion: 0.11
-Nodes (7): FlashActivationSmoke, LinuxBrowserSmoke, LinuxBrowserSmokeBridge, RenderingProfileSmoke, RuffleAnimationSmoke, RuffleBridgeResponsivenessSmoke, RuffleNotificationBatchSmoke
+Nodes (11): PerformanceCapture, Aggregate, ElapsedMilliseconds, Enabled, Generation, PerformanceStamp, FlashActivationSmoke, FlashLoadProgressSmoke (+3 more)
 
 ### Community 460 - "v1.10.0 Home and process-performance validation"
 Cohesion: 0.40
 Nodes (4): Behavior, Checks, Limits, v1.10.0 Home and process-performance validation
-
-### Community 461 - "AppPaths"
-Cohesion: 0.67
-Nodes (3): AppPaths, CrashReportsDirectory, LogsDirectory
 
 ### Community 473 - "State"
 Cohesion: 0.50
@@ -1676,22 +1667,22 @@ Nodes (3): labelled, stepLabel(), stepProps()
 ## Knowledge Gaps
 - **1718 isolated node(s):** `Full`, `Item`, `Int`, `type`, `Value` (+1713 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3750 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **200 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **196 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ClientSession` connect `ClientSession` to `Root`, `Exception`, `Bridge`, `BotManager.BindToSession`, `n`, `ClientWorkspaceState`, `NativeRuffleFlashBridge`, `PerformanceCaptureController`, `Proxy`, `OptionsManager`, `GrimoirePlugin`, `RuffleFlashBridge`, `PacketTamperer`, `Dictionary`, `ClientSession.ClientSession`, `CancellationToken`, `MultiClientBotIsolationSmoke.Run`, `PluginStudioSmoke.Main`, `Configuration`, `ActiveXFlashBridge`, `BotReliabilitySmoke.cs`, `UltraKitForm`, `AsyncGameUiSmoke.Run`, `FakeFlashBridge`, `FakeBridge`, `Grimoire Exodus desktop multi-client research and implementation plan`, `JObject`, `Root.InvokeWorkbench`, `Context`, `JsonMessage`, `IBotEngine`, `IFlashBridge.Call`, `IntPtr`, `ClientSessionIsolationSmoke.Run`, `IFlashBridge`, `BotDocumentState`, `ModernUiRequest`, `9. Implementation phases and gates`, `GameUiReadOperation`, `LegacyStatementCommandsSmoke.CheckExecution`, `Spammer`, `CmdBlank2`, `4. Recommended architecture`, `BotUtilities.WaitUntil`, `JObject`, `BotJson`, `UltraKitForm`, `RuffleBackgroundPolicy`, `AxShockwaveFlash`, `STAThread`?**
-  _High betweenness centrality (0.076) - this node is a cross-community bridge._
+- **Why does `ClientSession` connect `ClientSession` to `Root`, `Exception`, `BotManager.BindToSession`, `n`, `ClientWorkspaceState`, `NativeRuffleFlashBridge`, `Proxy`, `JsonSerializer`, `OptionsManager`, `GrimoirePlugin`, `RuffleFlashBridge`, `PacketTamperer`, `Dictionary`, `ClientSession.ClientSession`, `CancellationToken`, `RuffleAssetCache`, `GrimoireForm`, `PluginStudioSmoke.Main`, `ModernShellHost`, `Configuration`, `ActiveXFlashBridge`, `ClientLimitSmoke.Main`, `UltraKitForm`, `AsyncGameUiSmoke.Run`, `FakeFlashBridge`, `FakeBridge`, `BotData`, `Grimoire Exodus desktop multi-client research and implementation plan`, `Root`, `Root.InvokeWorkbench`, `Context`, `Bridge`, `IBotEngine`, `ClientSessionIsolationSmoke.Run`, `BotDocumentState`, `IFlashBridge`, `RuffleDiagnosticOptions`, `PluginCatalog`, `XtMessage`, `9. Implementation phases and gates`, `LegacyStatementCommandsSmoke.CheckExecution`, `RuntimePerformanceSmoke.Main`, `system_threading`, `CmdBlank2`, `RuffleNotificationBatchSmoke.Main`, `GameUiReadOperation`, `BotJson`, `Grimoire Exodus UI Modernization and Framework Migration Plan`, `UltraKitForm`, `RuffleBackgroundPolicy`, `AxShockwaveFlash`, `STAThread`?**
+  _High betweenness centrality (0.099) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `BotManager` (e.g. with `4.6 Per-session bot model` and `2.4 Bot and legacy GBot boundaries`) actually correct?**
   _`BotManager` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `Full`, `Item`, `Int` to the rest of the system?**
   _1718 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Bot Manager Editing` be split into smaller, more focused modules?**
-  _Cohesion score 0.020851267336202774 - nodes in this community are weakly interconnected._
-- **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `ModernTooltipPresenter.Hide`, `GrimoirePlugin`, `List`, `ClientWorkspaceState`, `OptionsManager`, `ClientSession`, `Travel`, `SettingsForm`, `Set`, `Assembly`, `PacketTamperer`, `Grabber`, `RuffleAssetCache`, `Configuration`, `BotReliabilitySmoke.cs`, `Control`, `QuickBotSelectorForm`, `IBotEngine`, `UltraKitForm`, `FakeBridge`, `BotManager.BindToSession`, `StatementCommand`, `Server`, `QuickBotSelectorForm`, `IContainer`, `EyeDropper`, `CmdQuestlist`, `McpServer`, `4. Recommended architecture`, `Loaders`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
-- **Should `Hotkeys` be split into smaller, more focused modules?**
-  _Cohesion score 0.06778476589797344 - nodes in this community are weakly interconnected._
-- **Why does `Root` connect `Root` to `Exception`, `List`, `ClientWorkspaceState`, `OptionsManager`, `SettingsForm`, `CompatibilityCheckService`, `Grabber`, `Configuration`, `BotReliabilitySmoke.cs`, `Root.SetDRM`, `SmokeApplication`, `JObject`, `Root.InvokeWorkbench`, `Func`, `UltraKitForm`, `StartupDiagnostics`, `StartupDiagnostics.RecordException`, `StatementCommand`, `Server`, `ModernToastPresenter`, `QuickBotSelectorForm`, `AxShockwaveFlash`, `Program.RunApplication`, `IContainer`, `ResizableUserControl`, `PurpleMenuRenderer`, `GameUiReadOperation`, `EyeDropper`, `AccountCharacterVisual`, `StatusIcon`, `NativeRuntimeLifecycleSmoke.Main`, `Loaders`?**
-  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+  _Cohesion score 0.02056496135443504 - nodes in this community are weakly interconnected._
+- **Why does `BotManager` connect `Bot Manager Editing` to `Root`, `ModernTooltipPresenter.Hide`, `GrimoirePlugin`, `List`, `ClientWorkspaceState`, `OptionsManager`, `Travel`, `SettingsForm`, `Set`, `PacketTamperer`, `Grabber`, `RuffleAssetCache`, `Configuration`, `BotReliabilitySmoke.cs`, `Action`, `CommandColorForm`, `QuickBotSelectorForm`, `BotData`, `IBotEngine`, `FakeBridge`, `PacketSpammer`, `QuickBotSelectorSmoke`, `BotManager.OnBotExecute`, `LegionnaireCharacterPreview`, `StatementCommand`, `IContainer`, `EyeDropper`, `AccountCharacterVisual`?**
+  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+- **Should `gc` be split into smaller, more focused modules?**
+  _Cohesion score 0.06666666666666667 - nodes in this community are weakly interconnected._
+- **Why does `IBotCommand` connect `IBotCommand` to `Bot Manager Editing`, `Root`, `Flash.Call`, `Configuration`, `Travel`, `PacketTamperer`, `PluginStudioSmoke.Main`, `ClientLimitSmoke.Main`, `CmdBlank3`, `BotEngine.StartAsync`, `FakeBridge`, `QuickBotSelectorForm`, `Grimoire Exodus desktop multi-client research and implementation plan`, `CmdKillFor`, `IBotEngine`, `Bot.Value`, `FakeBridge`, `system_threading_tasks`, `StatementCommand`, `LegacyStatementCommandsSmoke.CheckExecution`, `CmdJoin`, `CmdIsNotMaxStack`, `CmdBankSwap`, `CmdBuyByID`, `BotJson`, `CmdBankTransfer`, `StatementCommand`, `CmdUseSkill2`, `CmdIntLessThan`, `CmdBuy2`, `BotEngine.Skill`, `CmdAvailableMonstersGreaterThan`, `CmdBuy`, `CmdBuyBack`, `CmdInTemp`, `CmdClientMessage`, `CmdItemNotPickupable`, `CmdLevelLessThan`, `CmdAvailableMonstersLessThan`, `CmdEquipped`, `CmdNotInBank`, `CmdGetClassWithVar`, `CmdPlayerAuraValIsGreaterThan`, `CmdPlayerAuraValIsNot`, `CmdHealthPercentageLessThan`, `CmdHealthPercentageGreaterThan`, `CmdChange`, `CmdIntGreaterThan`, `CmdPlayersInMyCellLessThan`, `CmdCellIsNot`, `CmdQuestInProgress`, `CmdMonsterHealthLessThan`, `CmdTargetAuraStringValIsNot`, `CmdGoldGreaterThan`, `CmdGoldLessThan`, `CmdIntNotEqualInt`, `CmdHealthLessThan`, `CmdFactionRankGreaterThan`, `CmdHealthGreaterThan`, `CmdIsNotMember`, `CmdInBank`, `CmdInCombat`, `CmdVisibleMonstersGreaterThan`, `CmdInHouse`, `CmdInInventory`, `CmdPlayersLessThan`, `CmdItemPickupable`, `CmdIntEqualInt`, `CmdItemNotPickupable`, `CmdPlayerNotEquippedClass`, `CmdManaGreaterThan`, `CmdQuestNotCompleted`, `CmdSkillIsNotAvailable`, `CmdManaLessThan`, `CmdPlayerInCombat`, `CmdMonsterNotInRoom`, `CmdPlayerAuraStringValIsNot`, `CmdNotInHouse`, `CmdPlayerAuraValIs`, `CmdNotInInventory`, `CmdPlayerAuraIsNotActive`, `CmdPlayerInRoom`, `CmdTargetAuraIsNotActive`, `CmdPlayersGreaterThan`, `CmdUpdateVar`, `CmdPlayerNotInRoom`, `CmdSkillIsAvailable`, `CmdTargetAuraValIsNot`, `CmdIntIs`, `CmdIsMember`, `CmdVisibleMonstersLessThan`, `CmdNotEquipped`, `CmdQuestNotAvailable`, `CmdTargetAuraStringValIs`?**
+  _High betweenness centrality (0.039) - this node is a cross-community bridge._

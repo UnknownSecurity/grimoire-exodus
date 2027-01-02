@@ -13,13 +13,21 @@ internal static class FarmSelfTest
     {
         public readonly ConcurrentQueue<string> Trace=new();
         public readonly object Sync=new();
-        public JArray Inventory=new(),Bank=new(),Temp=new();
+        public JArray Inventory=new(),Bank=new(),Temp=new(),PlayerAuras=new(),TargetAuras=new(),VisibleMonsters=new();
+        public int TargetHealth=100;
         public bool LoggedIn=true,Target,QuestComplete=true,QuestAccepted,BoostActive,DropVisible,FillRest=true;
         public int Health=100,Skills,Completes,Accepts;
         public readonly ConcurrentQueue<string> SkillIndexes=new();
         public Func<string,CancellationToken,Task> Before;
         public async Task<JToken> Call(string session,string method,object[] args,CancellationToken token){token.ThrowIfCancellationRequested();Trace.Enqueue(method);if(Before!=null)await Before(method,token);token.ThrowIfCancellationRequested();lock(Sync){
             JToken result=method switch{
+                "GetVisibleMonstersInCell"=>VisibleMonsters.DeepClone(),
+                "Username"=>new JValue("SyntheticPlayer"),
+                "getGameObject"=>args[0]?.ToString() switch{
+                    "world.myAvatar.dataLeaf.auras"=>PlayerAuras.DeepClone(),
+                    "world.myAvatar.target.dataLeaf.auras"=>TargetAuras.DeepClone(),
+                    "world.myAvatar.target.dataLeaf.intHP"=>new JValue(TargetHealth),
+                    _=>JValue.CreateNull()},
                 "IsLoggedIn"=>new JValue(LoggedIn),"State"=>new JValue(1),"GetServerName"=>new JValue("SyntheticServer"),"Health"=>new JValue(Health),"HealthMax" or "Mana" or "ManaMax"=>new JValue(100),"Gold"=>new JValue(20),"Level"=>new JValue(10),"Cell"=>new JValue("Enter"),"Pad"=>new JValue("Spawn"),"Map"=>new JValue("syntheticmap"),"Class"=>new JValue("SyntheticClass"),"GetInventoryItems"=>Inventory.DeepClone(),"GetBankItems"=>Bank.DeepClone(),"GetTempItems"=>Temp.DeepClone(),"GetHouseItems"=>new JArray(),"GetQuestTree"=>new JArray(new JObject{["QuestID"]=7}),"CanComplete"=>new JValue(QuestComplete),"IsInProgress"=>new JValue(QuestAccepted),"HasActiveBoost"=>new JValue(BoostActive),"HasDrop"=>new JValue(DropVisible),"HasTarget"=>new JValue(Target),"SkillAvailable" or "AllSkillsAvailable"=>new JValue(0),"GetFactions"=>new JArray(new JObject{["sName"]="SyntheticFaction",["iRep"]=10000}),"AvatarsInMap"=>new JArray(new JObject{["strFrame"]="Enter",["strUsername"]="synthetic",["uoName"]="Synthetic"}),"PlayersInMap"=>new JArray("synthetic"),_=>new JValue(true)};
             switch(method){
                 case "AttackMonster":Target=true;break;
@@ -41,6 +49,37 @@ internal static class FarmSelfTest
         }}
     }
     private static async Task<(BotEngine bot,string session)> Start(Game game,JObject document,string storage=null){var bot=new BotEngine(game.Call,()=>{},storage);string session=Guid.NewGuid().ToString();await bot.OpenSessionAsync(session);await bot.LoadAsync(document.ToString(),"Synthetic fixture.gbot");await bot.StartAsync(session);return(bot,session);}
+    private static async Task LegacyStatements(){
+        async Task Check(string kind,string left,string right,Game game,bool expected,params JObject[] prefix){
+            var data=new JObject{["Value1"]=left};if(right!=null)data["Value2"]=right;
+            var commands=prefix.Concat(new[]{Command("Misc.Statements."+kind,data),Command("Combat.CmdAttack",new{Monster="Marker"}),Command("Misc.CmdStop",new{})}).ToArray();
+            var run=await Start(game,Document(commands));await Until(()=>!run.bot.IsRunning);
+            Assert(game.Trace.Contains("AttackMonster")==expected,"legacy "+kind+" boundary and skip ordering");await run.bot.StopAsync();
+        }
+        await Check("CmdMonstersLessThan","1","",new Game(),true);
+        await Check("CmdMonstersLessThan","1","",new Game{VisibleMonsters=new JArray(new JObject())},false);
+        foreach(string kind in new[]{"CmdPlayerAuraLessThan","CmdTargetAuraLessThan","CmdTargetAuraGreaterThan"}){
+            bool greater=kind.EndsWith("GreaterThan",StringComparison.Ordinal);
+            await Check(kind,"Synthetic Aura","1",new Game{Target=true},!greater);
+            var aura=new JArray(new JObject{["nam"]="syntheticAura",["val"]="1.2 stacks"});
+            await Check(kind,"Synthetic Aura","2",new Game{Target=true,PlayerAuras=aura,TargetAuras=aura},false);
+            await Check(kind,"Synthetic Aura",greater?"1":"3",new Game{Target=true,PlayerAuras=aura,TargetAuras=aura},true);
+            var malformed=new JArray(new JObject{["nam"]="Synthetic Aura",["val"]="invalid"});
+            await Check(kind,"Synthetic Aura","1",new Game{Target=true,PlayerAuras=malformed,TargetAuras=malformed},false);
+        }
+        await Check("CmdTargetAuraLessThan","Synthetic Aura","1",new Game(),true);
+        await Check("CmdTargetHealthLessThan","50",null,new Game(),false);
+        await Check("CmdTargetHealthLessThan","50","true",new Game(),true);
+        await Check("CmdTargetHealthLessThan","50","false",new Game{Target=true,TargetHealth=50},true);
+        await Check("CmdTargetHealthLessThan","50","false",new Game{Target=true,TargetHealth=51},false);
+        await Check("CmdVarEqualVar","Case","case",new Game(),false);
+        await Check("CmdVarEqualVar","[unknown]","[unknown]",new Game(),true);
+        await Check("CmdVarEqualVar","{PLAYERNAME}","SyntheticPlayer",new Game(),true);
+        await Check("CmdVarEqualVar","[outer]+[number]","5",new Game(),true,
+            Command("Misc.Statements.CmdSetVar",new{Value1="outer",Value2="[inner]"}),
+            Command("Misc.Statements.CmdSetVar",new{Value1="inner",Value2="2"}),
+            Command("Misc.CmdInt",new{Int="number",type=0,Value=3}));
+    }
     public static async Task Run(string root){
         var game=new Game();var kill=Document(Command("Combat.CmdKillFor",new{Monster="SyntheticMonster",ItemName="SyntheticLoot",Quantity="3",ItemType=0}),Command("Misc.CmdStop",new{}));
         var first=await Start(game,kill);await Until(()=>!first.bot.IsRunning);Assert(game.Skills>=2&&game.Trace.Contains("AttackMonster"),"kill-for uses skills and observes inventory progress");await first.bot.StopAsync();
@@ -57,10 +96,11 @@ internal static class FarmSelfTest
         foreach(var sample in new[]{("CmdGoldGreaterThan","20",false),("CmdGoldGreaterThan","19",true),("CmdGoldLessThan","20",false),("CmdLevelIs","10",true),("CmdHealthPercentageGreaterThan","100",false),("CmdFactionRankGreaterThan","3",true),("CmdFactionRankLessThan","4",false),("CmdCellIs","Blank",true),("CmdIsNotMember","",false)}){
             game=new Game();object data=sample.Item1.Contains("Faction")?new{Value1="SyntheticFaction",Value2=sample.Item2}:new{Value1=sample.Item2,Value2=""};var doc=Document(Command("Misc.Statements."+sample.Item1,data),Command("Combat.CmdAttack",new{Monster="Marker"}),Command("Misc.CmdStop",new{}));var condition=await Start(game,doc);await Until(()=>!condition.bot.IsRunning);Assert(game.Trace.Contains("AttackMonster")==sample.Item3,"legacy conditional equality and skip ordering");await condition.bot.StopAsync();
         }
+        await LegacyStatements();
         string owned=Path.Combine(root,"linux-native/generated/tests/farming-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(Path.Combine(owned,"Bots"));
         try{await File.WriteAllTextAsync(Path.Combine(owned,"Bots","Child.gbot"),Document(Command("Misc.CmdReturn",new{})).ToString());game=new Game();var nested=await Start(game,Document(Command("Misc.CmdLoadBot",new{BotFileName="Child.gbot",BotFilePath="Child.gbot"}),Command("Combat.CmdAttack",new{Monster="Marker"}),Command("Misc.CmdStop",new{})),owned);await Until(()=>!nested.bot.IsRunning);Assert(game.Trace.Count(method=>method=="AttackMonster")==1,"nested calls return in order");await nested.bot.StopAsync();}finally{Directory.Delete(owned,true);}
         var unsupported=typeof(BotEngine).Assembly.GetTypes().Where(type=>type!=typeof(NativeCommand)&&typeof(NativeCommand).IsAssignableFrom(type)).Select(type=>(Grimoire.Botting.IBotCommand)Activator.CreateInstance(type)).Where(command=>BotEngine.Unsupported(new Grimoire.Botting.Configuration{Commands=new(){command}}).Length>0).Select(command=>command.GetType().Name).Order().ToArray();
-        Assert(unsupported.Length==0,"every checked-in command is accounted for by a native executor");
+        Assert(unsupported.Length==0,"every checked-in command is accounted for by a native executor: "+string.Join(", ",unsupported));
         Console.WriteLine("PASS: farming workers, combat/skills, rest/boost/quest/drop services, pause/stop ownership, relogin, conditional boundaries, nested bots, and command coverage.");
     }
 }

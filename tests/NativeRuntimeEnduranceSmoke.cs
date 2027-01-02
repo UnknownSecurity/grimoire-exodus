@@ -32,6 +32,8 @@ internal static class NativeRuntimeEnduranceSmoke
         Form host = null;
         string failure = null;
         int replacements = 0;
+        string stage = "initialization";
+        int observedClient = -1;
         try
         {
             int seconds = int.Parse(args[2]), count = int.Parse(args[3]);
@@ -87,12 +89,14 @@ internal static class NativeRuntimeEnduranceSmoke
                     if (elapsed.ElapsedMilliseconds >= nextReplacement)
                     {
                         int index = replacements % count;
+                        stage = "scene replacement"; observedClient = index;
                         expected[index] = (replacements / count) % 2 == 0 ? 250 : 10;
                         engines[index].Call<object>("FixtureDensity", expected[index]);
                         replacements++; nextReplacement = elapsed.ElapsedMilliseconds + 500;
                     }
                     for (int i = 0; i < count; i++)
                     {
+                        stage = "frame probe"; observedClient = i;
                         if (sessions[i].State == ClientSessionState.Faulted) throw new InvalidOperationException("A native session faulted.");
                         var call = Stopwatch.StartNew();
                         JObject state = JObject.Parse(engines[i].Call<string>("FixtureStats"));
@@ -105,6 +109,7 @@ internal static class NativeRuntimeEnduranceSmoke
                     }
                     if (elapsed.ElapsedMilliseconds >= nextSample)
                     {
+                        stage = "process sample"; observedClient = -1;
                         using (var process = Process.GetCurrentProcess())
                         {
                             lastPrivate = process.PrivateMemorySize64 / 1048576.0;
@@ -134,7 +139,17 @@ internal static class NativeRuntimeEnduranceSmoke
                 host.Hide();
             }
         }
-        catch (Exception exception) { failure = exception is InvalidOperationException ? exception.Message : "An endurance probe failed."; }
+        catch (Exception exception)
+        {
+            failure = exception is InvalidOperationException ? exception.Message : "An endurance probe failed.";
+            // Preserve diagnostic categories without exception text, paths, or game data.
+            report["failureType"] = exception.GetType().FullName;
+            report["failureHResult"] = exception.HResult;
+            report["failureStage"] = stage;
+            report["failureClientIndex"] = observedClient;
+            report["measuredSeconds"] = elapsed.Elapsed.TotalSeconds;
+            report["sceneReplacements"] = replacements;
+        }
         finally
         {
             foreach (var session in sessions) session.Dispose();

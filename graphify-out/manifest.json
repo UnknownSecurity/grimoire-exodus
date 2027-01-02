@@ -3930,9 +3930,9 @@
     "semantic_hash": ""
   },
   "linux-native/backend/FarmSelfTest.cs": {
-    "mtime": 1798644557.3396888,
-    "seen": 1798644602.0578032,
-    "ast_hash": "b452b1ea549ced6329f52f960342ee89",
+    "mtime": 1798853757.1438384,
+    "seen": 1798853779.9504266,
+    "ast_hash": "c8caf99caa65a4b92a0d46bc49f7fc03",
     "semantic_hash": ""
   },
   "linux-native/backend/Farming.cs": {
@@ -3948,9 +3948,9 @@
     "semantic_hash": ""
   },
   "linux-native/backend/Statements.cs": {
-    "mtime": 1798644557.343199,
-    "seen": 1798644602.0578032,
-    "ast_hash": "639758655d5e70d2093b2319a3b6c62b",
+    "mtime": 1798853686.9074059,
+    "seen": 1798853746.7848854,
+    "ast_hash": "9c1c54fde67c7a27642ae841c87e8475",
     "semantic_hash": ""
   },
   "linux-native/src/buyback.mjs": {
@@ -4476,9 +4476,9 @@
     "semantic_hash": ""
   },
   "tests/NativeRuntimeEnduranceSmoke.cs": {
-    "mtime": 1798830183.9493656,
-    "seen": 1798830694.7766488,
-    "ast_hash": "a196be9212af5e9c13c1280dcc25e16f",
+    "mtime": 1798853831.7809653,
+    "seen": 1798853856.7945614,
+    "ast_hash": "0056c513f79005bdcea02a26466ed548",
     "semantic_hash": ""
   },
   "tests/Test-NativeRuntimeBranding.ps1": {
@@ -4494,9 +4494,15 @@
     "semantic_hash": ""
   },
   "docs/validation/native-ruffle-release-validation.json": {
-    "mtime": 1798852419.9909568,
-    "seen": 1798852549.154936,
-    "ast_hash": "990378efba85643398314e305d5051a6",
+    "mtime": 1798853832.167791,
+    "seen": 1798853856.7945614,
+    "ast_hash": "b76717a939be6623993d57b43ee7b6a7",
+    "semantic_hash": ""
+  },
+  "linux-native/backend/LegacyStatementCompatibility.cs": {
+    "mtime": 1798853720.8818533,
+    "seen": 1798853746.7848854,
+    "ast_hash": "b48d38da5050942fb6f2f13cc3e63386",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {
