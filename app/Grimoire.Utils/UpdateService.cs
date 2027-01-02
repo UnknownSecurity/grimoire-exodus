@@ -64,9 +64,9 @@ namespace Grimoire.Utils
                     response.EnsureSuccessStatusCode();
                     string json = await response.Content.ReadAsStringAsync();
                     var releases = ParseAvailableReleases(json, includePrereleases);
-                    foreach (var release in releases.Where(item => item.IsPrerelease && item.Version == CurrentVersion && item.BuildManifestAsset != null))
+                    foreach (var release in releases.Where(item => item.Version == CurrentVersion && item.BuildManifestAsset != null))
                     {
-                        try { await CheckPrereleaseRefreshAsync(release, timeout.Token); }
+                        try { await CheckReleaseRefreshAsync(release, timeout.Token); }
                         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { break; }
                         catch (OperationCanceledException) { throw; }
                         catch (Exception exception) when (exception is IOException || exception is HttpRequestException
@@ -248,7 +248,7 @@ namespace Grimoire.Utils
             };
         }
 
-        private static async Task CheckPrereleaseRefreshAsync(UpdateRelease release, CancellationToken token)
+        private static async Task CheckReleaseRefreshAsync(UpdateRelease release, CancellationToken token)
         {
             Directory.CreateDirectory(AppPaths.UpdatesDirectory);
             string temporary = Path.Combine(AppPaths.UpdatesDirectory, "build-" + Guid.NewGuid().ToString("N") + ".json");
@@ -268,8 +268,9 @@ namespace Grimoire.Utils
 
         private static void ApplyBuildManifest(UpdateRelease release, string json, string applicationDirectory)
         {
-            if (!release.IsPrerelease || release.Version != CurrentVersion || json.Length > MaximumBuildManifestBytes)
-                throw new InvalidDataException("The build manifest does not describe this prerelease.");
+            release.IsRefresh = false;
+            if (release.Version != CurrentVersion || json.Length > MaximumBuildManifestBytes)
+                throw new InvalidDataException("The build manifest does not describe this release.");
             JObject manifest = JObject.Parse(json);
             Version version;
             if (manifest.Value<int?>("schemaVersion") != 1 || !TryParseReleaseVersion(manifest.Value<string>("version"), out version)

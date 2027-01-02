@@ -105,7 +105,7 @@ test.beforeEach(async ({ page }) => {
           ], source: 'https://www.artix.com/calendar/', fetchedAt: new Date().toISOString() }
           : message.params.operationId === "check"
           ? { diagnostics: [] } : message.params.operationId === "versions" ? { releases: [
-            { tag: "v1.9.0", version: "1.9.0", current: !location.search.includes('refreshed'), refresh: location.search.includes('refreshed'), prerelease: location.search.includes('refreshed'), canInstall: true },
+            { tag: "v1.9.0", version: "1.9.0", current: !location.search.includes('refreshed'), refresh: location.search.includes('refreshed'), prerelease: location.search.includes('refreshed') && !location.search.includes('stable'), canInstall: true },
             { tag: "v1.8.0", version: "1.8.0", current: false, prerelease: false, canInstall: true },
             { tag: "v2.0.0", version: "2.0.0", current: false, prerelease: true, canInstall: true }
           ] } : message.params.operationId === "install" ? { installed: false } : { releases: [release], source: "https://github.com/UnknownSecurity/grimoire-exodus/releases", fetchedAt: "2026-12-21T00:00:00Z", hasMore: false } };
@@ -675,13 +675,15 @@ test("Plugin documentation has collapsible section navigation", async ({page})=>
   await expect(navigation).toBeVisible();
 });
 
-test("same-version refreshed prerelease can be selected for installation", async ({page}) => {
+for (const channel of ["stable", "prerelease"] as const) test(`same-version refreshed ${channel} can be selected for installation`, async ({page}) => {
   await page.setViewportSize({width:960,height:620});
-  await page.goto("/?refreshed");
+  await page.emulateMedia({colorScheme:channel === "stable" ? "dark" : "light"});
+  await page.goto("/?refreshed&channel=" + channel);
   await page.getByRole("button",{name:"Open settings",exact:true}).click();
   await page.getByRole("navigation",{name:"Settings actions"}).getByRole("button",{name:"Version",exact:true}).click();
   const row=page.getByRole("table",{name:"Available versions"}).getByRole("row").filter({hasText:"1.9.0"});
-  await expect(row).toContainText("Refreshed prerelease");
+  await expect(row).toContainText("Refreshed build");
+  await expect(row).toContainText(channel === "stable" ? "Stable" : "Experimental");
   await expect(row.getByRole("button",{name:"Use version 1.9.0",exact:true})).toBeEnabled();
   await row.getByRole("button",{name:"Use version 1.9.0",exact:true}).click();
   expect(await page.evaluate(()=>(window as any).nativeRequests.some((request:any)=>request.method==="settings.install"&&request.params.tag==="v1.9.0"))).toBe(true);

@@ -21,7 +21,7 @@ concurrency:
 
 env:
   # GitHub release status is independent of the numeric application version.
-  PUBLISH_PRERELEASE: "true"
+  PUBLISH_PRERELEASE: "false"
   RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
 
 jobs:
@@ -124,9 +124,7 @@ jobs:
           .\tests\Test-ReleasePackages.ps1
           .\tests\Test-BundledPlugins.ps1 -OutputDirectory app/bin/Release
           .\tests\Test-OfficialMcpClient.ps1 -Configuration Release -PluginPath installer/obj/stage/OfficialPlugins/Grimoire.Official.Mcp.dll
-          if ($env:PUBLISH_PRERELEASE -eq 'true') {
-            .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
-          }
+          .\scripts\Write-ReleaseBuildManifest.ps1 -StageDirectory installer/obj/stage -PortablePackage "dist/Grimoire-Exodus-Portable-$version.zip" -InstallerPackage $installer -Version $version -Destination "dist/Grimoire-Exodus-Build-$version.json"
       - uses: actions/upload-artifact@v4
         with:
           name: Windows-packages
@@ -160,7 +158,7 @@ jobs:
           version="${RELEASE_TAG#v}"
           cd dist
           files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
-          if [ "$PUBLISH_PRERELEASE" = true ]; then files+=("Grimoire-Exodus-Build-$version.json"); fi
+          files+=("Grimoire-Exodus-Build-$version.json")
           for file in "${files[@]}"; do test -s "$file"; done
           test "$(find . -maxdepth 1 -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
@@ -177,14 +175,14 @@ jobs:
           test -f "$notes_source"
           notes="$RUNNER_TEMP/release-notes.md"
           cp "$notes_source" "$notes"
-          printf '\n\n[Source for this prerelease build](https://github.com/%s/tree/%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
+          printf '\n\n[Source for this release build](https://github.com/%s/tree/%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
           case "$PUBLISH_PRERELEASE" in
             true) release_flags=(--prerelease=true --latest=false); release_title="Grimoire Exodus $tag — Ruffle Beta Preview" ;;
             false) release_flags=(--prerelease=false --latest); release_title="Grimoire Exodus $tag" ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
           files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
-          if [ "$PUBLISH_PRERELEASE" = true ]; then files+=("Grimoire-Exodus-Build-$version.json"); fi
+          files+=("Grimoire-Exodus-Build-$version.json")
           files+=(SHA256SUMS.txt)
           packages=()
           for file in "${files[@]}"; do packages+=("dist/$file"); done
@@ -209,7 +207,6 @@ jobs:
           done < <(jq -r --argjson allowed "$allowed" '.assets[] | select(.name as $name | $allowed | index($name)) | .id' <<< "$metadata")
           # Remove retired asset names only after verifying their replacements.
           obsolete_files=("Grimoire-Exodus-$version-x86_64.AppImage" "grimoire-exodus-linux-native_${version}_amd64.deb" "grimoire-exodus-native-preview-$version-1-x86_64.pkg.tar.zst")
-          if [ "$PUBLISH_PRERELEASE" = false ]; then obsolete_files+=("Grimoire-Exodus-Build-$version.json"); fi
           obsolete="$(jq -nc --args '$ARGS.positional' "${obsolete_files[@]}")"
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"

@@ -1716,9 +1716,9 @@
     "semantic_hash": "b0df1b17a533ff47e38b69c7ce5a82bb"
   },
   "app/Grimoire.Utils/UpdateService.cs": {
-    "mtime": 1798728228.5897853,
-    "seen": 1798761138.4153466,
-    "ast_hash": "2d0bad9b9fd6fc34bfa5f98f2435894b",
+    "mtime": 1798881047.1656518,
+    "seen": 1798881329.0545619,
+    "ast_hash": "842f4fbf4cd303b6994a6d862e5f49e6",
     "semantic_hash": ""
   },
   "app/Grimoire.csproj": {
@@ -1818,9 +1818,9 @@
     "semantic_hash": ""
   },
   "tests/UpdateServiceSmoke.cs": {
-    "mtime": 1798644557.375218,
-    "seen": 1798644602.0578032,
-    "ast_hash": "9145cd44ce921810c1dd422c0bc6ee5c",
+    "mtime": 1798881047.1666567,
+    "seen": 1798881329.0545619,
+    "ast_hash": "bcd838788dc1534f637c500f00247624",
     "semantic_hash": ""
   },
   ".github/ISSUE_TEMPLATE/bug_report.yml": {
@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1798852741.725518,
-    "seen": 1798852749.319149,
-    "ast_hash": "92a22461a88c741650c7551c8de9578a",
+    "mtime": 1798881047.1688278,
+    "seen": 1798881329.0540395,
+    "ast_hash": "284d69cae8b3098cee451b995c03980b",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -1872,9 +1872,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798852647.6713638,
-    "seen": 1798852749.3196516,
-    "ast_hash": "3b750850e30d6df13283d41341683fbe",
+    "mtime": 1798881104.7152815,
+    "seen": 1798881329.0545619,
+    "ast_hash": "72d93f1945ab72fa77093e7b6fe88963",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -1956,9 +1956,9 @@
     "semantic_hash": "199d3daf752beb46089a647034586b1d"
   },
   "app/Grimoire.UI/SettingsForm.cs": {
-    "mtime": 1798760853.7738361,
-    "seen": 1798761138.4153466,
-    "ast_hash": "d4de903d5e6bee555d1349b39e411b0c",
+    "mtime": 1798881047.1676579,
+    "seen": 1798881329.0545619,
+    "ast_hash": "9c9a7eb617207542834b1494e9d2f09b",
     "semantic_hash": ""
   },
   "app/Grimoire.Utils/AppPreferences.cs": {
@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "app/Resources/Shell/index.html": {
-    "mtime": 1798852381.3951893,
-    "seen": 1798852549.154936,
-    "ast_hash": "e98ff63cc5bf2ed01aac456ffe211a40",
+    "mtime": 1798881138.9946735,
+    "seen": 1798881329.0545619,
+    "ast_hash": "a4c0b45f8c745561f600f21798e27afc",
     "semantic_hash": ""
   },
   "desktop-ui/README.md": {
@@ -2796,9 +2796,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/src/components/ModernSettings.vue": {
-    "mtime": 1798728524.7345843,
-    "seen": 1798761138.4153466,
-    "ast_hash": "ab5ef6a6bb5b471e45eb98f5ff03e10e",
+    "mtime": 1798881047.5445096,
+    "seen": 1798881329.0545619,
+    "ast_hash": "77e01c59c00eb3c08ddbe195e44969b1",
     "semantic_hash": ""
   },
   "desktop-ui/src/components/PluginDocumentation.vue": {
@@ -2940,9 +2940,9 @@
     "semantic_hash": ""
   },
   "desktop-ui/tests/ui/home.spec.ts": {
-    "mtime": 1798728550.989602,
-    "seen": 1798761138.4153466,
-    "ast_hash": "11a0c63b42483729daa8e6943a9cab42",
+    "mtime": 1798881104.714013,
+    "seen": 1798881329.0545619,
+    "ast_hash": "7f21fdf0d78ae00812bd710d2299b143",
     "semantic_hash": ""
   },
   "docs/ruffle-performance-review.md": {
@@ -3618,9 +3618,9 @@
     "semantic_hash": ""
   },
   "docs/prerelease-refresh.md": {
-    "mtime": 1798644557.279952,
-    "seen": 1798644602.058803,
-    "ast_hash": "462baefb7a96d353c7b836b5312f2a6d",
+    "mtime": 1798881104.7162795,
+    "seen": 1798881329.0545619,
+    "ast_hash": "86cd775a747aca6eae7b71b2b745ab6a",
     "semantic_hash": ""
   },
   "docs/legionnaire-operations.md": {
@@ -4026,9 +4026,9 @@
     "semantic_hash": ""
   },
   "docs/releases/v1.10.0.md": {
-    "mtime": 1798855381.900357,
-    "seen": 1798855691.510916,
-    "ast_hash": "c7d981ecb3157f7080f077e6ca4a0ff8",
+    "mtime": 1798881318.9236789,
+    "seen": 1798881329.0545619,
+    "ast_hash": "400873829530baecfa3ca2bbcdf52d12",
     "semantic_hash": ""
   },
   "docs/validation/v1.10.0-prerelease.md": {
@@ -4515,6 +4515,12 @@
     "mtime": 1798854122.5776746,
     "seen": 1798854143.7596939,
     "ast_hash": "cdaea39bdaba878217f084059e71ffab",
+    "semantic_hash": ""
+  },
+  "docs/validation/v1.10.0-stable.md": {
+    "mtime": 1798881408.3307397,
+    "seen": 1798881413.6439056,
+    "ast_hash": "a94a53c169bdab491be80b0d9ebaf275",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {

@@ -1,18 +1,20 @@
-# Same-version prerelease refreshes
+# Same-version release refreshes
 
-With experimental updates enabled, the updater checks a verified build manifest
-for a published prerelease whose numeric version matches the installed client.
+The updater checks a verified build manifest for a published release whose
+numeric version matches the installed client. Stable refreshes use the normal
+update channel; prereleases still require experimental updates to be enabled.
 Different application content offers a refresh through the existing download,
 SHA-256 verification, restart confirmation and updater flow. Matching content
-remains installed. Stable releases retain numeric-version comparison.
+remains installed. Releases without valid build metadata retain numeric-version
+comparison.
 
-For prereleases only (`PUBLISH_PRERELEASE=true`), the tagged workflow creates
+For both stable releases and prereleases, the tagged workflow creates
 `Grimoire-Exodus-Build-<version>.json` after packaging Windows. The manifest
 contains the version, both Windows package digests and hashes for the main
 executable, game bridge, plugin SDK and packaged Shell entry point. It is included
-in the combined checksums and published beside the prerelease packages. Stable
-releases publish the four application packages and `SHA256SUMS.txt`, without a
-manifest.
+in the combined checksums and published beside the four application packages and
+`SHA256SUMS.txt`. Promotion to stable retains the manifest. GitHub release status
+does not change the manifest schema or numeric application version.
 Only these fixed application files are read locally; account and bot data are
 outside the comparison. Local development builds may differ from published builds.
 
@@ -28,9 +30,14 @@ behavior. A running bot still requires the existing restart confirmation.
 
 Older clients need this updater installed once, either manually or through a
 higher numeric version. Publishing metadata cannot change their version-only
-comparison remotely. Enable experimental updates for subsequent prerelease checks.
+comparison remotely. The earlier v1.10.0 implementation checked build metadata
+only for prereleases; promoting that release to stable also requires those clients
+to install this updated build once. No server metadata can retrofit the old
+client's stable version comparison. Experimental updates are required only for
+subsequent prerelease checks.
 
-Validation covers unchanged and changed content (including Shell-only changes),
+Validation covers stable and prerelease channel gating, unchanged and changed
+content (including Shell-only changes),
 missing files, malformed hashes, unsupported schema, wrong versions, package digest
 mismatches and escaping file keys. The Settings UI covers an enabled same-version
 refresh action. Actual MSI installation and authenticated gameplay are not part

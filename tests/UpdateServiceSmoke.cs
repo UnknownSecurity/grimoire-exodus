@@ -58,7 +58,8 @@ internal static class UpdateServiceSmoke
             }
 
             VerifyVersionAwarePayloadValidation();
-            VerifyPrereleaseRefresh();
+            VerifyReleaseRefresh(true);
+            VerifyReleaseRefresh(false);
             VerifyLinuxPackageUpdateBoundary();
 
             Console.WriteLine("GitHub release selection and validation passed.");
@@ -133,7 +134,7 @@ internal static class UpdateServiceSmoke
         }
     }
 
-    private static void VerifyPrereleaseRefresh()
+    private static void VerifyReleaseRefresh(bool prerelease)
     {
         string directory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "refresh-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(directory, "Resources", "Shell"));
@@ -142,7 +143,7 @@ internal static class UpdateServiceSmoke
             string version = UpdateService.CurrentDisplayVersion;
             JObject releaseJson = JObject.Parse(Release("v" + version, "Grimoire-Exodus-Portable-" + version + ".zip",
                 "Grimoire-Exodus-Portable-" + version + ".zip", Digest, false));
-            releaseJson["prerelease"] = true;
+            releaseJson["prerelease"] = prerelease;
             var assets = (JArray)releaseJson["assets"];
             foreach (string name in new[] { "Grimoire-Exodus-Setup-" + version + ".msi", "Grimoire-Exodus-Build-" + version + ".json" })
             {
@@ -154,8 +155,8 @@ internal static class UpdateServiceSmoke
             string json = new JArray(releaseJson).ToString();
             var release = UpdateService.ParseAvailableReleases(json, true)[0];
             if (release.BuildManifestAsset == null || !UpdateService.IsInstalledRelease(release)
-                || UpdateService.ParseAvailableReleases(json, false).Count != 0)
-                throw new Exception("An unverified equal-version prerelease bypassed installation or channel gating.");
+                || UpdateService.ParseAvailableReleases(json, false).Count != (prerelease ? 0 : 1))
+                throw new Exception("An unverified equal-version release bypassed installation or channel gating.");
             var files = new JObject();
             foreach (string name in new[] { "Grimoire Exodus.exe", "grimoire-exodus.swf", "Grimoire.PluginSdk.dll", "Resources/Shell/index.html" })
             {
@@ -184,7 +185,11 @@ internal static class UpdateServiceSmoke
                 catch (TargetInvocationException exception) { if (exception.InnerException is InvalidDataException && !release.IsRefresh) return; throw; }
                 throw new Exception("Invalid build metadata authorized a refresh.");
             };
+            string mainPath = Path.Combine(directory, "Grimoire Exodus.exe");
+            File.WriteAllText(mainPath, "synthetic-refreshed-build"); verify();
+            if (!release.IsRefresh) throw new Exception("The stale metadata fixture did not start as a valid refresh.");
             manifest["portableSha256"] = new string('b', 64); reject(); manifest["portableSha256"] = Digest;
+            File.WriteAllText(mainPath, "synthetic-build");
             manifest["installerSha256"] = new string('b', 64); reject(); manifest["installerSha256"] = Digest;
             manifest["version"] = "9.9.9"; reject(); manifest["version"] = version;
             manifest["schemaVersion"] = 99; reject(); manifest["schemaVersion"] = 1;
