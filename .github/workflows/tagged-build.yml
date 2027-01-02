@@ -177,8 +177,8 @@ jobs:
           cp "$notes_source" "$notes"
           printf '\n\n[Source for this release build](https://github.com/%s/tree/%s)\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> "$notes"
           case "$PUBLISH_PRERELEASE" in
-            true) release_flags=(--prerelease=true --latest=false); release_title="Grimoire Exodus $tag — Ruffle Beta Preview" ;;
-            false) release_flags=(--prerelease=false --latest); release_title="Grimoire Exodus $tag" ;;
+            true) release_title="Grimoire Exodus $tag — Ruffle Beta Preview" ;;
+            false) release_title="Grimoire Exodus $tag" ;;
             *) echo "PUBLISH_PRERELEASE must be true or false." >&2; exit 1 ;;
           esac
           files=("Grimoire-Exodus-Setup-$version.msi" "Grimoire-Exodus-Portable-$version.zip" "grimoire-exodus_${version}-1_amd64.deb" "grimoire-exodus-$version-1-x86_64.pkg.tar.zst")
@@ -191,7 +191,11 @@ jobs:
           else
             gh release create "$tag" "${packages[@]}" --title "$release_title" --notes-file "$notes" --draft --prerelease --latest=false --verify-tag --repo "$GITHUB_REPOSITORY"
           fi
-          metadata="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag")"
+          # The by-tag REST endpoint does not expose a newly created draft.
+          # Resolve its numeric ID through the authenticated release list.
+          release_id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')"
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          metadata="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")"
           for file in "${files[@]}"; do
             expected="sha256:$(sha256sum "dist/$file" | cut -d ' ' -f 1)"
             actual="$(jq -r --arg name "$file" '.assets[] | select(.name == $name) | .digest' <<< "$metadata")"
@@ -211,4 +215,6 @@ jobs:
           while read -r id; do
             gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
           done < <(jq -r --argjson obsolete "$obsolete" '.assets[] | select(.name as $name | $obsolete | index($name)) | .id' <<< "$metadata")
-          gh release edit "$tag" --title "$release_title" --notes-file "$notes" --draft=false "${release_flags[@]}" --repo "$GITHUB_REPOSITORY"
+          jq -n --arg name "$release_title" --rawfile body "$notes" --argjson prerelease "$PUBLISH_PRERELEASE" \
+            '{name:$name,body:$body,draft:false,prerelease:$prerelease,make_latest:(if $prerelease then "false" else "true" end)}' > "$RUNNER_TEMP/publish-release.json"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" --input "$RUNNER_TEMP/publish-release.json" >/dev/null

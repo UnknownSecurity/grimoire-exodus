@@ -1848,9 +1848,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/tagged-build.yml": {
-    "mtime": 1798884051.559847,
-    "seen": 1798884259.328696,
-    "ast_hash": "3b85ac208858a223ed370ab9d188cd64",
+    "mtime": 1798886254.8500023,
+    "seen": 1798886323.0218914,
+    "ast_hash": "43464c9c6d7b135c92ce380db425ad14",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -4530,9 +4530,9 @@
     "semantic_hash": ""
   },
   "docs/validation/v1.10.1-stable.md": {
-    "mtime": 1798884312.6751916,
-    "seen": 1798884321.0305717,
-    "ast_hash": "4340fee3fe5c54de2a8903eb1a119a29",
+    "mtime": 1798886315.4634004,
+    "seen": 1798886323.022893,
+    "ast_hash": "ad76ea96d906f0b4d84cdffa89a94167",
     "semantic_hash": ""
   },
   "desktop-ui/package-lock.json": {
