@@ -45,6 +45,13 @@ internal static class UpdateServiceSmoke
             if (equalVersion != null)
                 return Fail("An equal release version was incorrectly offered as an update.");
 
+            UpdateRelease patchUpgrade = UpdateService.SelectUpdate(
+                "[" + Release("v1.10.1", "Grimoire-Exodus-Portable-1.10.1.zip", "Grimoire-Exodus-Portable-1.10.1.zip", Digest, false) + "]",
+                new Version(1, 10, 0, 0), false);
+            if (patchUpgrade == null || patchUpgrade.Version != new Version(1, 10, 1, 0)
+                || patchUpgrade.IsPrerelease || patchUpgrade.IsRefresh)
+                return Fail("Existing v1.10.0 clients were not offered the stable v1.10.1 upgrade.");
+
             IList<UpdateRelease> stableReleases = UpdateService.ParseAvailableReleases(releases, false);
             if (stableReleases.Count != 1 || stableReleases[0].Version != new Version(1, 1, 0, 0))
                 return Fail("The stable version list did not retain the verified older release.");

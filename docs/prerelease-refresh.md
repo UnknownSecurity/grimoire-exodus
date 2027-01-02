@@ -36,6 +36,10 @@ to install this updated build once. No server metadata can retrofit the old
 client's stable version comparison. Experimental updates are required only for
 subsequent prerelease checks.
 
+v1.10.1 supplies the higher-version upgrade path for earlier v1.10.0 clients.
+Those clients can install v1.10.1 through the normal in-app stable update check
+without manually reinstalling v1.10.0.
+
 Validation covers stable and prerelease channel gating, unchanged and changed
 content (including Shell-only changes),
 missing files, malformed hashes, unsupported schema, wrong versions, package digest

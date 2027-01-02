@@ -20,7 +20,7 @@ export class NativeController {
     backend?.on('unavailable',()=>{this.botState={...this.botState,running:false,error:'Native backend unavailable.'};if(this.session)this.session.botRunning=false;this.publish();});
   }
   event(event,payload){this.send({protocol:'1.0',event,sequence:++this.sequence,payload});}
-  snapshot(){return {version:'1.9.0',onboardingRequired:false,homeVisible:this.homeVisible,workspace:this.workspace,
+  snapshot(){return {version:'1.10.1',onboardingRequired:false,homeVisible:this.homeVisible,workspace:this.workspace,
     hideDeviceStats:true,windowState:this.windowState,activeSessionId:this.session?.id??null,multiClientEnabled:false,
     canCreateClient:false,nativeTooltips:false,sessions:this.session?[{...this.session}]:[],accountsRuntime:this.session&&this.accountId?[{sessionId:this.session.id,accountId:this.accountId,loggedIn:this.session.isLoggedIn,active:true,master:true,support:false}]:[],accountPreviews:{},
     activeBot:this.botState,
@@ -86,7 +86,7 @@ export class NativeController {
       case 'settings.load':return {preferences:{InterfaceMode:1,EnableMultiClient:false,AllowUnlimitedClients:false,
         UsePrereleaseUpdates:true,GameEngine:1,RenderingProfile:0,SkipHomePage:false,HideDeviceStats:true,ConfirmOnClose:true,
         ThrottleInactiveClients:true,InactiveClientFramesPerSecond:10,UseActiveClientFrameRate:false,ActiveClientFramesPerSecond:30},
-        bindings:[],currentVersion:'1.9.0'};
+        bindings:[],currentVersion:'1.10.1'};
       default:throw new NativePreviewError('This feature is not yet available in the Linux native preview.');
     }
   }

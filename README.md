@@ -4,17 +4,17 @@
 
 Grimoire Exodus is a maintained AQW automation client based on Grimlite Rev. It is developed and maintained by **dsenin**.
 
-The **1.10.0 release** brings [Plugin SDK 1.2](docs/sdk-1.2.md), official Control Center and [MCP plugins](docs/official-mcp.md), and a Vue Plugin Manager drawer. It also includes notification overlays that preserve the game viewport, client options restored after relogin/reload, a packet-spammer reliability fix, and Bot Repository support for GBots up to **4 MiB**. Home → Release Notes opens without a hero banner, and **Account Manager** manages saved characters.
+The **1.10.1 stable release** provides the normal in-app upgrade path for existing 1.10.0 users. It carries [Plugin SDK 1.2](docs/sdk-1.2.md), official Control Center and [MCP plugins](docs/official-mcp.md), and a Vue Plugin Manager drawer. It also includes notification overlays that preserve the game viewport, client options restored after relogin/reload, a packet-spammer reliability fix, and Bot Repository support for GBots up to **4 MiB**. Home → Release Notes opens without a hero banner, and **Account Manager** manages saved characters.
 
-> **Ruffle is entering Beta in the 1.10.0 release.** Windows gameplay now uses the native engine. Beta development focuses on smoother busy-room performance, lower memory use and reliable multi-client sessions. Short controlled tests show lower memory use and faster game communication. Crowded-room freezes, an intermittent multi-client crash, and substantial memory growth during extended gameplay remain under investigation.
+> **Ruffle remains Beta in the 1.10.1 release.** Windows gameplay now uses the native engine. Beta development focuses on smoother busy-room performance, lower memory use and reliable multi-client sessions. Short controlled tests show lower memory use and faster game communication. Crowded-room freezes, an intermittent multi-client crash, and substantial memory growth during extended gameplay remain under investigation.
 
 **Bot Manager has been tested and is stable in the workflows checked so far.** Legacy GBot loading, command compatibility, and saved-file round trips pass the current checks; longer farming runs continue to receive testing.
 
-The [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) carries the native Windows Ruffle Beta engine. The updated in-app updater detects verified same-version refreshes on the stable channel without enabling experimental updates. Clients with the earlier v1.10.0 updater need one manual install of this build to gain that behavior. The release page links the exact source for each published build. The [previous stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.9.0) remains available. Linux remains beta.
+The [current stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.1) carries the native Windows Ruffle Beta engine. Existing v1.10.0 users can update through the app without a manual reinstall or experimental updates. The updated updater also detects verified same-version stable refreshes for future builds. The release page links the exact source for each published build. The [previous stable release](https://github.com/UnknownSecurity/grimoire-exodus/releases/tag/v1.10.0) remains available. Linux remains beta.
 
-Build 1.10.0 Windows packages with `exodus.ps1 installer`. The MSI and matching portable ZIP include both official plugin DLLs and offline setup guides in `OfficialPlugins`. Open **Plugins → Plugin Manager**, choose a client, and select **Load** beside **Official MCP** or **Control Center**. Use **Browse DLL** for other trusted plugins. The Legacy UI retains its native plugin manager. Read the [installation guide](docs/official-plugins/README.md) and [MCP setup guide](docs/official-mcp.md); MCP starts only when you choose **Start server**, and game control requires explicit permission in its window.
+Build 1.10.1 Windows packages with `exodus.ps1 installer`. The MSI and matching portable ZIP include both official plugin DLLs and offline setup guides in `OfficialPlugins`. Open **Plugins → Plugin Manager**, choose a client, and select **Load** beside **Official MCP** or **Control Center**. Use **Browse DLL** for other trusted plugins. The Legacy UI retains its native plugin manager. Read the [installation guide](docs/official-plugins/README.md) and [MCP setup guide](docs/official-mcp.md); MCP starts only when you choose **Start server**, and game control requires explicit permission in its window.
 
-Existing SDK interfaces, legacy DLL plugins, and `.gbot` files remain supported. See the [1.10.0 release notes](docs/releases/v1.10.0.md) and [1.9.0 stable notes](docs/releases/v1.9.0.md) for version details.
+Existing SDK interfaces, legacy DLL plugins, and `.gbot` files remain supported. See the [1.10.1 release notes](docs/releases/v1.10.1.md) and [1.10.0 release notes](docs/releases/v1.10.0.md) for version details.
 
 > [!WARNING]
 > Only download Grimoire Exodus from the [official GitHub Releases page](https://github.com/UnknownSecurity/grimoire-exodus/releases). Third-party mirrors, repacks, and unofficial installers are not maintained or verified by this project and may contain malware, credential stealers, cryptocurrency miners, or other unwanted modifications.
@@ -91,9 +91,9 @@ See the [native validation record](docs/validation/linux-native-preview.md).
 
 ```bash
 # Debian / Ubuntu
-sudo apt install ./grimoire-exodus_1.9.0-1_amd64.deb
+sudo apt install ./grimoire-exodus_1.10.1-1_amd64.deb
 # Arch
-sudo pacman -U ./grimoire-exodus-1.9.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./grimoire-exodus-1.10.1-1-x86_64.pkg.tar.zst
 ```
 
 Native build commands are documented in [linux-native/README.md](linux-native/README.md).
