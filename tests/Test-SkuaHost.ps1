@@ -12,6 +12,14 @@ if (-not (Test-Path -LiteralPath $client)) {
     if (Test-Path -LiteralPath $branded) { $client = $branded } else { throw "Grimoire.exe bulunamadi: $testOutput" }
 }
 $smoke = Join-Path $testOutput ("SkuaHostSmoke-" + $PID + ".exe")
+$legacyClient = Join-Path $testOutput 'Grimoire.exe'
+$createdLegacyClient = $false
+if (-not (Test-Path -LiteralPath $legacyClient)) {
+    # Official builds rename Grimoire.exe to "Grimoire Exodus.exe"; the CLR still probes for the
+    # assembly name "Grimoire", so provide a temporary copy for the smoke run.
+    Copy-Item -LiteralPath $client -Destination $legacyClient
+    $createdLegacyClient = $true
+}
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
 try {
     $references = @($client, 'Grimoire.SkuaCompat.dll', 'Grimoire.SkuaScripting.dll', 'Newtonsoft.Json.dll') | ForEach-Object {
@@ -24,7 +32,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Skua host smoke failed.' }
 }
 finally {
-    foreach ($temporary in @($smoke, "$smoke.config")) {
+    $temporaryFiles = @($smoke, "$smoke.config")
+    if ($createdLegacyClient) { $temporaryFiles += $legacyClient }
+    foreach ($temporary in $temporaryFiles) {
         if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary -Force }
     }
 }
