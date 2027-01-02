@@ -26,3 +26,6 @@ linux/*.md text eol=lf
 # Keep Vite HTML injection from mixing CRLF and LF in generated entry points.
 desktop-ui/index.html text eol=lf
 app/Resources/Shell/index.html text eol=lf
+
+# Unified-diff context lines contain intentional spaces; preserve exact patch bytes.
+native-runtime/*.patch -text -whitespace
